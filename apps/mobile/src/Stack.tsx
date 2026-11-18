@@ -191,6 +191,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsNotifications: msg("Notifications"),
   SettingsThreads: msg("Threads"),
+  SettingsThisPhone: msg("This phone"),
   SettingsAbout: msg("About"),
   SettingsEnvironmentNew: msg("Add Environment"),
   SettingsArchive: msg({ context: "noun, settings page of archived threads" })`Archive`,
@@ -318,7 +319,7 @@ const SETTINGS_SCREENS = {
   SettingsThisPhone: createNativeStackScreen({
     screen: ThisPhoneRouteScreen,
     linking: "settings/this-phone",
-    options: settingsPage("This phone"),
+    options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({
     screen: SettingsAboutRouteScreen,
