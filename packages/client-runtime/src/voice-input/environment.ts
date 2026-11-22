@@ -22,6 +22,7 @@ import type {
   SpeechAcceleration,
   SpeechModelUnloadTimeout,
   SpeechTranscriptionOptions,
+  EnvironmentSpeechSynthesizeRequest,
   SpeechPostProcessingOptions,
 } from "@t3tools/contracts";
 
@@ -413,6 +414,19 @@ export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
     method: "POST",
     path: (urls) => urls.unloadModel(),
     run: ({ client, headers }) => client.unloadModel({ headers }),
+export const synthesizeEnvironmentSpeech = (
+  prepared: PreparedConnection,
+  payload: EnvironmentSpeechSynthesizeRequest,
+  canSend?: () => boolean,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.synthesize(),
+    ...(canSend ? { canSend } : {}),
+    timeoutMs: 45_000,
+    run: ({ client, headers }) => client.synthesize({ headers, payload }),
   });
 
 export const getSpeechSynthesisModels = (
