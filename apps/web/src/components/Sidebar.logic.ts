@@ -65,6 +65,7 @@ import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPic
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isCommanderThread, type CommanderThreadLike } from "../skofo/commander/commanderConstants";
 
 export function shouldNavigateAfterThreadPark(input: {
   readonly threadKey: string;
@@ -1569,9 +1570,14 @@ export function sortSidebarV2ProjectGroups<
 ): TProject[] {
   return sortLogicalProjectsForSidebar(
     projects,
-    filterVisibleThreadListThreads(threads, { delegatedUnderParent }),
+    filterVisibleThreadListThreads(withoutCommanderThreads(threads), { delegatedUnderParent }),
     sortOrder,
   );
+}
+
+/** Skofo: the Computer thread has its own sidebar card and never sits in the thread lists. */
+export function withoutCommanderThreads<T extends CommanderThreadLike>(threads: readonly T[]): T[] {
+  return threads.filter((thread) => !isCommanderThread(thread));
 }
 
 export function sortScopedProjectsForSidebar<
