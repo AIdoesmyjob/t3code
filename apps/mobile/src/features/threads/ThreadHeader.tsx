@@ -41,6 +41,7 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly activityAction?: AppBarAction | null;
+  readonly voiceChatAction?: AppBarAction | null;
   readonly voiceAction?: AppBarAction | null;
 }) {
   const gt = useGT();
@@ -56,6 +57,7 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const primaryActions: AppBarAction[] = [
+    ...(props.voiceChatAction ? [props.voiceChatAction] : []),
     ...(props.voiceAction ? [props.voiceAction] : []),
     ...(props.hasThreadCwd
       ? [
