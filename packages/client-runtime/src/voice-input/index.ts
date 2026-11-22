@@ -34,6 +34,7 @@ export {
   selectEnvironmentSpeechModel,
   unloadEnvironmentSpeechModel,
   transcribeEnvironmentPcm,
+  synthesizeEnvironmentSpeech,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "./environment.ts";
