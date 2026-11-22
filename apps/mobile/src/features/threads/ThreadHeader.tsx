@@ -41,6 +41,7 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly activityAction?: AppBarAction | null;
+  readonly voiceAction?: AppBarAction | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -54,18 +55,21 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const primaryActions: AppBarAction[] = props.hasThreadCwd
-    ? [
-        {
-          accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
-          icon: "folder",
-          selected: filesVisible,
-          disabled: !props.gitControls.canOpenFiles,
-          separateBackground: false,
-          onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-        },
-      ]
-    : [];
+  const primaryActions: AppBarAction[] = [
+    ...(props.voiceAction ? [props.voiceAction] : []),
+    ...(props.hasThreadCwd
+      ? [
+          {
+            accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
+            icon: "folder" as const,
+            selected: filesVisible,
+            disabled: !props.gitControls.canOpenFiles,
+            separateBackground: false,
+            onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+          },
+        ]
+      : []),
+  ];
   if (props.activityAction) primaryActions.push(props.activityAction);
   const overflowActions: AppBarAction[] = [];
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {

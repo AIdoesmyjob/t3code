@@ -763,7 +763,7 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
-    }
+    "./skofoSpeech": "./src/skofoSpeech.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
