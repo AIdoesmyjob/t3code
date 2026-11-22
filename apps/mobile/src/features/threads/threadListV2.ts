@@ -62,6 +62,7 @@ import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { ThreadMoveAvailability } from "./threadOrder";
 
 import { relativeTime } from "../../lib/time";
+import { isCommanderThread } from "../commander/commander";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -355,9 +356,12 @@ export function getThreadListV2OrderedSection(input: {
   readonly queuedThreadKeys?: ReadonlySet<string>;
 }): EnvironmentThreadShell[] {
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
-  const visible = filterVisibleThreadListThreads(input.threads, {
-    delegatedUnderParent: input.delegatedUnderParent,
-  });
+  const visible = filterVisibleThreadListThreads(
+    input.threads.filter((thread) => !isCommanderThread(thread)),
+    {
+      delegatedUnderParent: input.delegatedUnderParent,
+    },
+  );
   const threads = visible.filter((thread) => {
     const snoozed =
       (input.snoozeEnvironmentIds?.has(thread.environmentId) ?? true) &&
@@ -743,7 +747,7 @@ export function buildThreadListV2Items(input: {
   const projectFolders = input.projectFolders ?? null;
   const workingShelfEnabled = input.workingShelfEnabled === true && projectFolders === null;
   const partition = partitionThreadList({
-    threads: input.threads,
+    threads: input.threads.filter((thread) => !isCommanderThread(thread)),
     now,
     environmentId: input.environmentId,
     scopedProjectKeys,
