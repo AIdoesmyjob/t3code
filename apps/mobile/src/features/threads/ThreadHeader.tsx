@@ -44,6 +44,7 @@ export function ThreadHeader(props: {
   readonly activityAction?: AppBarAction | null;
   readonly hasSubagents?: boolean;
   readonly onOpenAgentsInspector?: () => void;
+  readonly voiceChatAction?: AppBarAction | null;
   readonly voiceAction?: AppBarAction | null;
 }) {
   const gt = useGT();
@@ -60,6 +61,7 @@ export function ThreadHeader(props: {
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
   const primaryActions: AppBarAction[] = [
+    ...(props.voiceChatAction ? [props.voiceChatAction] : []),
     ...(props.voiceAction ? [props.voiceAction] : []),
     ...(props.hasThreadCwd
       ? [

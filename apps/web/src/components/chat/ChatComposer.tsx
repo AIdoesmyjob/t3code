@@ -189,9 +189,10 @@ import {
 } from "../../speech/useEnvironmentSpeechInput";
 import {
   consumeCommanderDictation,
+  isCommanderThread,
   subscribeCommanderDictation,
 } from "../../skofo/commander/commanderConstants";
-import { commanderSpeechController } from "../../skofo/commander/commanderSpeech";
+import { commanderSpeechController, useThreadVoiceSpeechOutput } from "../../skofo/commander/commanderSpeech";
 import { COMPOSER_PILL_SLOT_BUTTON_CLASS_NAME } from "./ComposerPrimaryActions";
 import {
   ComposerSpeechButton,
@@ -461,6 +462,7 @@ export interface ChatComposerHandle {
     clipboardData: DataTransfer,
     options: { bypassAutoAttachment: boolean },
   ) => boolean;
+  submitPromptText: (text: string) => boolean;
   citeAssistantText: (
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
@@ -2544,9 +2546,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     </div>
   ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
-  const commanderDictationThreadKey = activeThread
-    ? `${activeThread.environmentId}:${activeThread.id}`
-    : null;
+  const commanderVoiceChatAvailable =
+    useThreadVoiceSpeechOutput(
+      activeThread && isCommanderThread(activeThread) ? activeThread.environmentId : null,
+    ) !== null;
+  const commanderDictationThreadKey =
+    activeThread && !commanderVoiceChatAvailable
+      ? `${activeThread.environmentId}:${activeThread.id}`
+      : null;
   const startCommanderDictation = useStableCallback(() => {
     if (
       hiddenThread ||
@@ -4236,6 +4243,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
       insertTextAtEnd: insertComposerTextAtEndStable,
+      submitPromptText: (text: string) => {
+        const clean = text.trim();
+        if (!clean || submissionBlocked) return false;
+        const snapshot = readComposerSnapshotStable();
+        const applied = applyPromptReplacementStable(0, snapshot.value.length, clean, {
+          expectedText: snapshot.value,
+          focusEditorAfterReplace: false,
+        });
+        if (!applied) return false;
+        promptRef.current = clean;
+        window.setTimeout(() => {
+          submitComposerRef.current();
+        }, 0);
+        return true;
+      },
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
         const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
