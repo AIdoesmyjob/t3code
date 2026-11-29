@@ -6,6 +6,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
+  type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -20,6 +21,10 @@ const state = vi.hoisted(() => ({
   projection: null as unknown,
   commandSucceeds: false,
   relatedShells: [] as unknown[],
+  remoteShells: new Map<string, { title: string }>(),
+  connectedEnvironment: null as EnvironmentId | null,
+  family: null as OrchestrationV2ThreadFamily | null,
+  familyQuery: {},
   providers: new Map<EnvironmentId, ReadonlyArray<ServerProvider>>(),
   threadTitles: {} as Record<string, string>,
   archivedThreads: [] as unknown[],
@@ -30,8 +35,23 @@ vi.mock(import("../../state/query"), async (original) => ({
   useEnvironmentQuery: ((atom: unknown) =>
     atom === null
       ? { data: null, isSuccess: false, isPending: false }
-      : { data: state.threadTitles, isSuccess: true, isPending: false }) as never,
+      : {
+          data: atom === state.familyQuery ? state.family : state.threadTitles,
+          isSuccess: true,
+          isPending: false,
+        }) as never,
 }));
+
+vi.mock(import("../../state/orchestration"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    orchestrationEnvironment: {
+      ...actual.orchestrationEnvironment,
+      threadFamily: () => state.familyQuery as never,
+    },
+  };
+});
 
 vi.mock(import("@effect/atom-react"), async (original) => ({
   ...(await original()),
@@ -39,7 +59,8 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
 }));
 
 vi.mock(import("../../state/entities"), () => ({
-  useQuietThreadShell: (() => null) as never,
+  useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
+    ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
   useThreadRelationshipShells: (() =>
@@ -54,7 +75,10 @@ vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
   useEnvironments: (() => []) as never,
   usePrimaryEnvironment: (() => null) as never,
-  useEnvironment: (() => null) as never,
+  useEnvironment: ((id: EnvironmentId | null) =>
+    id !== null && id === state.connectedEnvironment
+      ? { label: "Linked machine", connection: { phase: "connected" } }
+      : null) as never,
   useEnvironmentMachines: (() => new Map()) as never,
   useEnvironmentProviders: () => state.providers,
 }));
@@ -79,7 +103,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { act, fakeTimers, render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
-import { makeThreadProjectionFixture } from "../../test-fixtures";
+import { makeThreadFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { ScrollArea } from "../ui/scroll-area";
 import { ToastProvider } from "../ui/toast";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -91,6 +115,9 @@ function setup() {
   useRightPanelStore.setState(useRightPanelStore.getInitialState());
   state.commandSucceeds = false;
   state.relatedShells = [];
+  state.remoteShells.clear();
+  state.connectedEnvironment = null;
+  state.family = null;
   state.providers = new Map();
   state.threadTitles = { source: "Source" };
   state.archivedThreads = [];
@@ -325,7 +352,7 @@ it("shows a lineage thread's full title in its tooltip", async () => {
   );
 });
 
-it("updates the lineage hover card when a delegated child changes Fast mode", async () => {
+it("shows the current Fast mode while a child runs and after its shell is omitted", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
   const childId = ThreadId.make("opus-child");
@@ -360,7 +387,7 @@ it("updates the lineage hover card when a delegated child changes Fast mode", as
     skills: [],
   };
   state.providers.set(environmentId, [provider]);
-  state.projection = {
+  const running = {
     ...projection,
     subagents: [
       {
@@ -387,14 +414,19 @@ it("updates the lineage hover card when a delegated child changes Fast mode", as
       },
     ],
   } satisfies OrchestrationV2ThreadProjection;
-  const childShell = (fastMode: boolean) => ({
-    ...projection.thread,
-    id: childId,
-    title,
-    providerInstanceId: instanceId,
-    modelSelection: selection(fastMode),
-    lineage: { parentThreadId: projection.thread.id, relationshipToParent: "subagent" },
-  });
+  state.projection = running;
+  const childShell = (fastMode: boolean) =>
+    makeThreadFixture({
+      id: childId,
+      title,
+      providerInstanceId: instanceId,
+      modelSelection: selection(fastMode),
+      lineage: {
+        parentThreadId: projection.thread.id,
+        rootThreadId: projection.thread.id,
+        relationshipToParent: "subagent",
+      },
+    }).source;
   const panel = () => (
     <ThreadRelationshipsPanel
       environmentId={environmentId}
@@ -407,7 +439,8 @@ it("updates the lineage hover card when a delegated child changes Fast mode", as
   state.relatedShells = [childShell(true)];
   await using screen = await render(panel());
   await userEvent.hover(screen.getByText(title, { exact: true }));
-  const popup = page.getByText("Opus 5.5", { exact: true });
+  // The redesign's row also names the model; the hover card is portaled after it.
+  const popup = page.getByText("Opus 5.5", { exact: true }).last();
   const fast = page.getByText("Fast mode on", { exact: true });
   await expect.element(fast).toBeInTheDocument();
 
@@ -415,6 +448,25 @@ it("updates the lineage hover card when a delegated child changes Fast mode", as
   await screen.rerender(panel());
   await expect.element(popup).toBeVisible();
   await expect.element(fast).not.toBeInTheDocument();
+
+  state.relatedShells = [childShell(true)];
+  await screen.rerender(panel());
+  await expect.element(fast).toBeInTheDocument();
+
+  state.projection = {
+    ...running,
+    subagents: running.subagents.map((agent) => ({
+      ...agent,
+      status: "completed",
+      completedAt: projection.thread.updatedAt,
+    })),
+  } satisfies OrchestrationV2ThreadProjection;
+  state.relatedShells = [];
+  state.family = { snapshotSequence: 1, threads: [childShell(true)] };
+  await screen.rerender(panel());
+  await screen.getByRole("button", { name: /Previous agents/ }).click();
+  await userEvent.hover(screen.getByText(title, { exact: true }));
+  await expect.element(fast).toBeInTheDocument();
 });
 
 it("shows a side chat's full title in its tooltip", async () => {
@@ -448,7 +500,7 @@ it("shows a side chat's full title in its tooltip", async () => {
   );
 });
 
-it("folds a finished remote subagent into previous agents with its full title in its tooltip", async () => {
+it("shows a remote subagent's current title and falls back when disconnected", async () => {
   setup();
   const longTitle = "Investigate a remote subagent issue across linked environments";
   const remoteEnvId = EnvironmentId.make("remote-env");
@@ -485,7 +537,7 @@ it("folds a finished remote subagent into previous agents with its full title in
       },
     ],
   };
-  await using screen = await render(
+  const panel = () => (
     <div style={{ width: 320 }}>
       <ThreadRelationshipsPanel
         environmentId={environmentId}
@@ -493,9 +545,9 @@ it("folds a finished remote subagent into previous agents with its full title in
         showLineage
         showSideChats={false}
       />
-    </div>,
-    { router: "/environment/fork" },
+    </div>
   );
+  await using screen = await render(panel(), { router: "/environment/fork" });
 
   await expect
     .element(page.getByRole("button", { name: new RegExp(longTitle) }))
@@ -517,6 +569,25 @@ it("folds a finished remote subagent into previous agents with its full title in
 
   await row.click({ force: true });
   expect(screen.router?.state.location.pathname).toBe("/environment/fork");
+
+  const renamed = "Renamed remote child";
+  state.connectedEnvironment = remoteEnvId;
+  state.remoteShells.set(`${remoteEnvId}/${remoteThreadId}`, { title: renamed });
+  await screen.rerender(panel());
+  const renamedRow = screen.getByRole("button", { name: new RegExp(renamed) });
+  await expect.element(renamedRow).toBeVisible();
+  await userEvent.hover(screen.getByRole("button", { name: /Previous agents/ }));
+  await userEvent.hover(renamedRow);
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(renamed),
+  );
+
+  state.remoteShells.clear();
+  state.threadTitles[remoteThreadId] = "Renamed idle remote child";
+  await screen.rerender(panel());
+  await expect
+    .element(screen.getByRole("button", { name: /Renamed idle remote child/ }))
+    .toBeVisible();
 });
 
 it("shows how long a running remote subagent has been running, as a local one does", async () => {
