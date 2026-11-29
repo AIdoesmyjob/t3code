@@ -170,6 +170,8 @@ export function NoProjectsComposer({
           resumeCompactionTokens={null}
           keepFullHistory={false}
           onToggleKeepFullHistory={() => {}}
+          // A first thread has no queue to steer from.
+          onSteerNextQueuedMessage={() => false}
           attachmentUploadsCapabilityKnown={serverConfig !== null}
           supportsAttachmentUploads={capabilities?.attachmentUploads === true}
           supportsQuestionAttachments={capabilities?.questionAttachments === true}

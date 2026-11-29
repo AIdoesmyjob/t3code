@@ -94,6 +94,7 @@ describe("AuthorizedClientsHeaderAction", () => {
     state.createPairingCredential.mockReturnValue(new Promise(() => {}));
     await using screen = await render(
       <AuthorizedClientsHeaderAction
+        part="create"
         environmentId={localId}
         onPairingLinkCreated={() => {}}
         clientSessions={null}
@@ -102,7 +103,8 @@ describe("AuthorizedClientsHeaderAction", () => {
         delegatableScopes={[...AuthStandardClientScopes]}
       />,
     );
-    await screen.getByRole("button", { name: "Create link" }).click();
+    // The redesign names its trigger for what it makes.
+    await screen.getByRole("button", { name: "Create pairing link" }).click();
     const label = screen.getByPlaceholder("e.g. Living room iPad");
     await expect.element(label).toHaveFocus();
     await userEvent.keyboard("iPad{Enter}");
