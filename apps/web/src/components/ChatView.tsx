@@ -2155,6 +2155,9 @@ export default function ChatView(props: ChatViewProps) {
     return result._tag === "Success" ? messageId : null;
   });
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
+  const steerNextQueuedMessage = (repeat = false) =>
+    routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
+  const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
 
   const {
     startTerminal,
@@ -3219,8 +3222,7 @@ export default function ChatView(props: ChatViewProps) {
       "chat.citeSelection": ({ event }) => {
         if (!event.repeat) citeAssistantSelection();
       },
-      "thread.steerQueuedMessage": ({ event }) =>
-        routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(event.repeat) === true,
+      "thread.steerQueuedMessage": ({ event }) => steerNextQueuedMessage(event.repeat),
       "thread.editQueuedMessage": ({ event }) =>
         routeKind !== "draft" &&
         composerRef.current?.isCaretAtStart() === true &&
@@ -4313,6 +4315,7 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               canMoveEditingQueuedMessageToStash={queuedRunEdit.canMoveEditToStash}
                               onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
+                              onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                             />
                           )}
                         </div>
