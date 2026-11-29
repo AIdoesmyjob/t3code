@@ -78,6 +78,7 @@ export function WorktreeBaseBranchPicker({
   const items = orderRefNamesByGroup(branches.refs);
   const groupLabels = groupLabelsForPickerItems(items, (name) =>
     branchByName.get(name)?.isRemote ? "Remote" : "Local",
+  );
   const normalizedQuery = query.trim().toLowerCase();
   const filteredItems = items.filter((itemValue) =>
     shouldIncludeBranchPickerItem({
