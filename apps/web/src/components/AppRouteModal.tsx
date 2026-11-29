@@ -19,6 +19,7 @@ import { GlobalVoiceInputIndicator } from "./chat/GlobalVoiceInputIndicator";
 import { useThemeEditorStore } from "./settings/themeEditorStore";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogPopup } from "./ui/dialog";
+import { closeOpenPopups } from "./ui/open-popups";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 /** Settings and Usage own their shortcuts inside `[data-app-modal]` and return to the opener. */
@@ -52,6 +53,8 @@ export function AppRouteModal({
   // 1.5rem inset is shorter than the strip.
   const nativeTitlebarHeight = useNativeTitlebarHeight();
   const router = useRouter();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- popups opened before a keyboard shortcut opened the modal would stay drawn above it
+  useEffect(closeOpenPopups, []);
   // Leaving the page without closing (Navigation: Back) unmounts a focused field during a
   // commit, when React no longer delivers its blur, so commit-on-blur rows would drop what was
   // typed. Blur text fields before the navigation renders; other controls keep their focus.
