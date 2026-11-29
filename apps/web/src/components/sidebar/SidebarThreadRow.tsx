@@ -312,6 +312,7 @@ function SidebarWokeLabel(props: { onDismiss: (event: ReactMouseEvent) => void }
   const gt = useGT();
   return (
     <SharedTooltipTrigger
+      holdPositionOnExit
       render={
         <InlineButton aria-label={gt("Dismiss Woke notification")} onClick={props.onDismiss} />
       }
@@ -1393,6 +1394,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const pinButton =
     !props.isPinned && props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
       <SharedTooltipTrigger
+        holdPositionOnExit
         render={
           <InlineButton
             tone="ghost-dim"
