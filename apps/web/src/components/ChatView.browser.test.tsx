@@ -1690,6 +1690,7 @@ it("/clear with a still-compressing image offers to steer or queue during a runn
 });
 
 it("the alternate steer shortcut sends the first queued message from an empty composer", async () => {
+  await using _viewport = await appViewport();
   const history = threadWithHistory("steer-first-queued", 3);
   const [active, first, second] = history.runs;
   const thread = {
@@ -1717,10 +1718,14 @@ it("the alternate steer shortcut sends the first queued message from an empty co
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
+    container: appContainer(),
     router: false,
   });
-  await expect.element(page.getByRole("button", { name: "Send now" }).first()).toBeEnabled();
-  await page.getByTestId("composer-editor").click();
+  // The redesign labels the queued action Steer while the active run is still starting.
+  await expect
+    .element(page.getByRole("button", { name: /^(Send now|Steer)$/ }).first())
+    .toBeEnabled();
+  await page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true }).click();
   await userEvent.keyboard("{ControlOrMeta>}{Enter}{/ControlOrMeta}");
 
   await vi.waitFor(() => {
