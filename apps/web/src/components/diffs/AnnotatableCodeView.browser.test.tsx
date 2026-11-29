@@ -185,7 +185,8 @@ describe("diff comment drafts", () => {
       "additions:3",
     );
     await typeComment("Check lines 1-3");
-    await click("Comment");
+    // The redesign's file-comment form saves with Done.
+    await click("Done");
     expect(container.querySelector("[data-annotation]")?.getAttribute("data-annotation")).toBe(
       "additions:3",
     );
