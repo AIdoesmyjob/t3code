@@ -16,7 +16,7 @@ import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
-import { Profiler, useState, type ComponentProps } from "react";
+import { createRef, Profiler, useState, type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   workflow: null as unknown,
   commandResult: undefined as unknown,
   command: vi.fn(async (_input: unknown) => undefined),
+  commandCalls: 0,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -76,6 +77,7 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: (() => async (input: unknown) => {
+    state.commandCalls += 1;
     await state.command(input);
     return state.commandResult;
   }) as never,
@@ -94,7 +96,7 @@ import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { ToastProvider } from "../ui/toast";
-import { QueuedRunsControl } from "./QueuedRunsControl";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 import { ExpandedImageDialog } from "./ExpandedImageDialog";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 
@@ -102,6 +104,7 @@ function setup() {
   state.workflow = null;
   state.commandResult = undefined;
   state.command.mockClear();
+  state.commandCalls = 0;
 }
 
 const baseProps = {
@@ -515,6 +518,26 @@ it("lets a message that is still saving be removed, on the same fill as a saved 
   await expect.element(remove).toBeEnabled();
   await remove.click();
   expect(onRemovePending).toHaveBeenCalledExactlyOnceWith("message:saving");
+it("keeps the send shortcut from the composer while Stop blocks the queued message", async () => {
+  setup();
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: true,
+    queuedRuns: [
+      {
+        run: { id: "run:queued", userMessageId: "message:queued" },
+        text: "Follow up",
+        attachments: [],
+        stopBlocksPromotion: true,
+      },
+    ],
+  };
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using _screen = await renderQueue({ ref });
+
+  await expect.element(page.getByText("Follow up", { exact: true })).toBeVisible();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commandCalls).toBe(0);
 });
 
 it("shares the hover tooltip between Remove and Edit and keeps it when Edit is disabled", async () => {
