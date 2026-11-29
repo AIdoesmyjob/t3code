@@ -997,15 +997,12 @@ export function ThreadRelationshipsPanel(props: {
         threadId,
       isSubagent,
     });
-    const provider = providers?.find(
-      (entry) =>
-        entry.instanceId === (agent?.providerInstanceId ?? node?.thread?.providerInstanceId),
-    );
-    const providerDriver = agent?.driver ?? provider?.driver;
-    const providerEntry = providerEntries.find(
-      (entry) =>
-        entry.instanceId === (agent?.providerInstanceId ?? node?.thread?.providerInstanceId),
-    );
+    const childSelection = agent?.origin === "app_owned" ? node?.thread?.modelSelection : undefined;
+    const providerInstanceId =
+      childSelection?.instanceId ?? agent?.providerInstanceId ?? node?.thread?.providerInstanceId;
+    const provider = providers?.find((entry) => entry.instanceId === providerInstanceId);
+    const providerDriver = provider?.driver ?? agent?.driver;
+    const providerEntry = providerEntries.find((entry) => entry.instanceId === providerInstanceId);
     const canStopWorkflow =
       canOperateWorkflow &&
       workflowGroup?.workflow.status === "running" &&
@@ -1026,10 +1023,10 @@ export function ThreadRelationshipsPanel(props: {
     const relationshipTooltip = agent ? (
       <SubagentTooltipContent
         title={threadTitle}
-        model={agent.model}
-        providerInstanceId={agent.providerInstanceId}
+        model={childSelection?.model ?? agent.model}
+        providerInstanceId={childSelection?.instanceId ?? agent.providerInstanceId}
         origin={agent.origin}
-        modelSelection={agent.modelSelection}
+        modelSelection={childSelection ?? agent.modelSelection}
         provider={provider}
         providers={providers}
         driver={providerDriver}
