@@ -2104,6 +2104,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   });
   // Keep close markers in memory so unknown IDs recover after a server restart.
   const closedSessionKeys = new Set<string>();
+  const reservedSessions = new Set<TerminalSessionState>();
   const threadLocks = yield* KeyedLock.make<string>();
   const terminalEventListeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const workerScope = yield* Scope.make("sequential");
@@ -2732,12 +2733,13 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     );
   });
 
+  const canEvictSession = (session: TerminalSessionState) =>
+    (session.status === "exited" || session.status === "error") && !reservedSessions.has(session);
+
   const evictInactiveSessionsIfNeeded = Effect.fn("terminal.evictInactiveSessionsIfNeeded")(
     function* () {
       yield* modifyManagerState((state) => {
-        const inactiveSessions = [...state.sessions.values()].filter(
-          (session) => session.status !== "running",
-        );
+        const inactiveSessions = [...state.sessions.values()].filter(canEvictSession);
         if (inactiveSessions.length <= maxRetainedInactiveSessions) {
           return [undefined, state] as const;
         }
@@ -3516,8 +3518,21 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
     const sessionKey = toSessionKey(requestedInput.threadId, terminalId);
     const input = withSharedGrid(sessionKey, requestedInput);
-    const existing = yield* getSession(input.threadId, terminalId);
-    if (Option.isNone(existing)) {
+    // A reopen can await history writes while its session still appears inactive.
+    const existing = yield* Effect.acquireRelease(
+      modifyManagerState((state) => {
+        const session = state.sessions.get(sessionKey);
+        if (session) reservedSessions.add(session);
+        return [session, state] as const;
+      }),
+      (session) =>
+        Effect.gen(function* () {
+          if (!session) return;
+          reservedSessions.delete(session);
+          if (canEvictSession(session)) yield* evictInactiveSessionsIfNeeded();
+        }),
+    );
+    if (!existing) {
       yield* flushPersist(input.threadId, terminalId);
       const inherited = yield* readHistory(input.threadId, terminalId);
       const history = new BoundedTerminalHistory(
@@ -3570,7 +3585,6 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         closedSessionKeys.delete(sessionKey);
         return [undefined, { ...state, sessions }] as const;
       }).pipe(
-        Effect.andThen(() => evictInactiveSessionsIfNeeded()),
         Effect.andThen(() =>
           startSession(
             session,
@@ -3588,7 +3602,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       return session;
     }
 
-    const liveSession = existing.value;
+    const liveSession = existing;
     if (input.stopOnSettle !== undefined) liveSession.stopOnSettle = input.stopOnSettle;
     const nextRuntimeEnv = normalizedRuntimeEnv(input.env);
     const currentRuntimeEnv = liveSession.runtimeEnv;
@@ -3649,6 +3663,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     withWorkspaceLease(
       path.resolve(input.worktreePath ?? input.cwd),
       openWithWorkspaceLease(input).pipe(
+        Effect.scoped,
         Effect.map((session) => snapshot(session, supportsSnapshotSequenceState)),
       ),
     );
