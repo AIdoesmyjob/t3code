@@ -518,6 +518,8 @@ it("lets a message that is still saving be removed, on the same fill as a saved 
   await expect.element(remove).toBeEnabled();
   await remove.click();
   expect(onRemovePending).toHaveBeenCalledExactlyOnceWith("message:saving");
+});
+
 it("keeps the send shortcut from the composer while Stop blocks the queued message", async () => {
   setup();
   state.workflow = {
