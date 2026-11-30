@@ -5,6 +5,7 @@ import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
+import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -48,6 +49,18 @@ const generatedCeilings = (rule: string) =>
     ];
     return { files: [file], rules: { [rule]: options } };
   });
+// Setting up every package's project costs 5-20 s; a run that names test files
+// only needs the projects that own them.
+const ownedTestProjects = await (async () => {
+  const files = isRepoRootTestRun ? await cliTestFiles() : undefined;
+  if (!files) return undefined;
+  const owner = (file: string) => {
+    if (file.startsWith("native/kde-snap-shot/")) return "apps/desktop";
+    return TEST_CONFIG_PACKAGES.find((dir) => file.startsWith(`${dir}/`)) ?? "root";
+  };
+  return new Set(files.map(owner));
+})();
+const includesTestProject = (project: string) => ownedTestProjects?.has(project) ?? true;
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -175,18 +188,22 @@ export default defineConfig({
     ...(isRepoRootTestRun
       ? {
           projects: [
-            ...TEST_CONFIG_PACKAGES,
-            {
-              extends: true,
-              test: {
-                name: "root",
-                exclude: [
-                  ...TEST_EXCLUDE,
-                  ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`),
-                  "native/kde-snap-shot/**",
-                ],
-              },
-            },
+            ...TEST_CONFIG_PACKAGES.filter(includesTestProject),
+            ...(includesTestProject("root")
+              ? [
+                  {
+                    extends: true,
+                    test: {
+                      name: "root",
+                      exclude: [
+                        ...TEST_EXCLUDE,
+                        ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`),
+                        "native/kde-snap-shot/**",
+                      ],
+                    },
+                  },
+                ]
+              : []),
           ],
         }
       : {}),
