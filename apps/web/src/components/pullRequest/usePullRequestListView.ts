@@ -51,7 +51,7 @@ export interface PullRequestsSearch extends PullRequestListPreferences {
   readonly environmentId?: EnvironmentId;
   readonly projectId?: ProjectId;
   readonly host?: string | undefined;
-  readonly repository?: string;
+  readonly repository?: string | undefined;
   readonly number?: number;
   readonly selectedProjectId?: ProjectId | undefined;
   readonly selectedHost?: string | undefined;
@@ -383,6 +383,11 @@ function pullRequestSearchLabels(raw: unknown): PullRequestsSearch["labels"] {
   return labels.length === 0 ? undefined : labels;
 }
 
+// An explicit undefined replaces a value the URL parser turned into a non-string (repository=123).
+function searchString(value: unknown, maxLength: number) {
+  return typeof value === "string" && value ? value.slice(0, maxLength) : undefined;
+}
+
 export function validatePullRequestsSearch(raw: Record<string, unknown>): PullRequestsSearch {
   return {
     ...(typeof raw.selectedUrl === "string" ? { selectedUrl: raw.selectedUrl.slice(0, 4096) } : {}),
@@ -393,9 +398,7 @@ export function validatePullRequestsSearch(raw: Record<string, unknown>): PullRe
     ...(SORT_OPTIONS.some((option) => option.value === raw.sort)
       ? { sort: raw.sort as PullRequestListSort }
       : {}),
-    ...(typeof raw.repository === "string" && raw.repository
-      ? { repository: raw.repository.slice(0, 200) }
-      : {}),
+    repository: searchString(raw.repository, 200),
     ...(typeof raw.number === "number" && Number.isInteger(raw.number) && raw.number > 0
       ? { number: raw.number }
       : {}),
@@ -408,13 +411,11 @@ export function validatePullRequestsSearch(raw: Record<string, unknown>): PullRe
     ...(typeof raw.projectEnvironmentId === "string" && raw.projectEnvironmentId
       ? { projectEnvironmentId: raw.projectEnvironmentId as EnvironmentId }
       : {}),
-    ...(typeof raw.host === "string" && raw.host ? { host: raw.host.slice(0, 200) } : {}),
+    host: searchString(raw.host, 200),
     ...(typeof raw.selectedProjectId === "string" && raw.selectedProjectId
       ? { selectedProjectId: raw.selectedProjectId as ProjectId }
       : {}),
-    ...(typeof raw.selectedHost === "string" && raw.selectedHost
-      ? { selectedHost: raw.selectedHost.slice(0, 200) }
-      : {}),
+    selectedHost: searchString(raw.selectedHost, 200),
     ...(typeof raw.selectedEnvironmentId === "string" && raw.selectedEnvironmentId
       ? { selectedEnvironmentId: raw.selectedEnvironmentId as EnvironmentId }
       : {}),
