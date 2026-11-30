@@ -51,9 +51,15 @@ describe("withAndroidGatewayCookies", () => {
   it("turns an asset request redirected to the sign-in page into a 401", () => {
     const source = plugin.factorySource("ca.skofo.t3");
     expect(source).toContain(".addInterceptor(GatewayAssetRedirectInterceptor)");
-    expect(source).toContain('contains("/api/assets/")');
+    expect(source).toContain('"/api/assets/"');
     expect(source).toContain('contains("text/html", ignoreCase = true)');
     expect(source).toContain(".code(401)");
+  });
+
+  it("fails an attachment upload the gateway redirected to its sign-in page", () => {
+    const source = plugin.factorySource("ca.skofo.t3");
+    expect(source).toContain('listOf("/api/assets/", "/api/attachments/upload/")');
+    expect(source).toContain("GUARDED_PATHS.none { path.contains(it) }");
   });
 
   it("keeps expo-app-metrics' network observer only when that package is installed", () => {

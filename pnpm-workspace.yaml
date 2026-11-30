@@ -115,6 +115,7 @@ overrides:
   alchemy: "catalog:"
   expo-audio: 58.0.12
   expo-network: 58.0.5
+  expo-file-system: 58.0.14
   "@clerk/expo-native-components": 0.4.8
   "@cursor/sdk": 1.5.2
   expo-sharing: 58.0.23
@@ -324,6 +325,10 @@ patchedDependencies:
   # the files it imports. Config files are now loaded on every run. The cache also re-added each
   # package import on every warm run and grew without bound.
   knip@6.34.0: patches/knip@6.34.0.patch
+  # skofo: the native uploader builds its client from createClientBuilder(), which skips the app's
+  # OkHttpClientFactory, so attachment uploads went out without the sign-in gateway cookie and the
+  # gateway's login redirect looked like a successful upload.
+  expo-file-system@58.0.14: patches/expo-file-system@58.0.14.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
