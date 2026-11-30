@@ -1241,6 +1241,8 @@ describe("MessagesTimeline messages", () => {
         Math.abs(next.getBoundingClientRect().top - first.getBoundingClientRect().bottom),
       ).toBeLessThanOrEqual(1);
     });
+  });
+
   it("shows the empty-response fallback when a whitespace-only reply finishes streaming", async () => {
     const props = baseProps();
     const timeline = (streaming: boolean) => (
