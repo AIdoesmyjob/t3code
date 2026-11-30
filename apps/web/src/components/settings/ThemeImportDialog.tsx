@@ -7,8 +7,10 @@ import { cn } from "../../lib/utils";
 import {
   getCustomThemes,
   installCustomTheme,
+  isReservedThemeId,
   removeCustomTheme,
   renameTheme,
+  themeIdFromName,
   updateCustomTheme,
   type ThemeDefinition,
 } from "../../themePalette";
@@ -202,7 +204,11 @@ function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): T
   // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
   if (preferredName) {
     const name = truncateThemeName(preferredName).trimEnd();
-    if (name && name.toLowerCase() !== theme.label.toLowerCase()) {
+    if (
+      name &&
+      name.toLowerCase() !== theme.label.toLowerCase() &&
+      !isReservedThemeId(themeIdFromName(name))
+    ) {
       const candidate = renameTheme(theme, name);
       if (!isThemeIdTaken(candidate.id)) return candidate;
     }
