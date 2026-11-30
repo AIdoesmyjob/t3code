@@ -4,6 +4,7 @@ import {
   groupIssues,
   holdIssuePages,
   issueCursorsForHost,
+  issueMoreFailureForHost,
   issueFilterScopes,
   issueTrackerKey,
   createIssuePageRereader,
@@ -735,7 +736,8 @@ export function IssuesPage() {
         });
       }
       for (const environmentId of group.more) {
-        const moreFailure = held.get(environmentId)?.moreFailure ?? null;
+        const page = held.get(environmentId);
+        const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
         const loadingThis = loadingMore === `${environmentId} ${group.tracker.host}`;
         items.push({
           key: `${groupKey}:more:${environmentId}`,
