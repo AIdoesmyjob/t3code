@@ -3951,6 +3951,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         environmentLabelById={environmentLabelById}
                         environmentMachineById={environmentMachineById}
                         routeDraftId={routeDraftIdForRows}
+                        layout={rowLayout}
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
