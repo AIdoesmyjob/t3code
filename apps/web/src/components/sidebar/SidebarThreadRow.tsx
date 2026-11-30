@@ -1882,7 +1882,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </div>
   );
   const titleLineItems = renderLine(tokensFor("middle"));
-  const cardHeight = sidebarCardHeight(cardShape, resolvedLines);
+  // Summed in px at the 16px default, then set in rem so the card grows with the interface font
+  // size like its contents do.
+  const cardHeight = `${sidebarCardHeight(cardShape, resolvedLines) / 16}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
   if (variant !== "card") {
@@ -2103,7 +2105,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         "list-none py-0.5 [content-visibility:auto]",
         sortable?.isDragging && "relative z-20",
       )}
-      style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}px` }}
+      style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
     >
       <ThreadHoverCardTrigger
         card={detailsTooltip}
@@ -2134,7 +2136,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         <div
           className={sidebarCardBodyClassName(cardShape)}
-          style={{ "--sidebar-card-height": `${cardHeight}px` } as CSSProperties}
+          style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
           <div className={sidebarCardLineClassName("top", cardShape)}>
             {/* Clipped, so a crowded line cannot push the status slot and its hover controls out of
