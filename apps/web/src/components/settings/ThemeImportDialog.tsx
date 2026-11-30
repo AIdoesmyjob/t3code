@@ -443,7 +443,7 @@ function ThemeImportBody({
     }
     let jsonError: string | null = null;
     if (json.trim()) {
-      const oversized = describeOversizedThemeFile(json.length);
+      const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength);
       if (oversized) jsonError = oversized;
       else {
         try {
