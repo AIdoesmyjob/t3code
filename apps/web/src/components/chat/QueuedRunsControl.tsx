@@ -4,7 +4,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
-import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
+import {
+  assistantCitationsToPlainText,
+  collectAssistantCitations,
+} from "@t3tools/shared/assistantCitations";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -58,6 +61,7 @@ import { AttachmentImage } from "../media/AttachmentImage";
 import { m } from "../../i18n/messages";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { AssistantCitationChip } from "./AssistantCitationChip";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { useScheduledTaskTitle } from "./TimelineUserMessageRow";
@@ -345,10 +349,8 @@ export function QueuedRunsControl({
         {visibleItems.map((item, position) => {
           const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
             ? ""
-            : assistantCitationsToPlainText(
-                composerFileLinksToPlainText(
-                  replaceComposerContextReferences(item.text, (reference) => reference.label),
-                ),
+            : composerFileLinksToPlainText(
+                replaceComposerContextReferences(item.text, (reference) => reference.label),
               ).trim();
           const isEditing = item.runId !== null && item.runId === props.editingRunId;
           // The server decides on the agent's text, and a goal command can stop the turn.
@@ -597,6 +599,26 @@ export function QueuedRunsControl({
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
 
 /** A queued turn wears its sent form's attribution, on one line in the stack's text size. */
+function QueuedMessageText({
+  text,
+  className,
+}: {
+  readonly text: string;
+  readonly className: string;
+}) {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const { citation, start, end } of collectAssistantCitations(text)) {
+    parts.push(
+      text.slice(cursor, start),
+      <AssistantCitationChip key={start} citation={citation} />,
+    );
+    cursor = end;
+  }
+  parts.push(text.slice(cursor));
+  return <p className={className}>{parts}</p>;
+}
+
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
   readonly message: QueuedRunMessage | undefined;
@@ -625,9 +647,9 @@ function QueuedMessage(props: {
   );
   const senderTitle = senderShell?.title.trim() || props.message?.linkedSender?.title.trim();
   // Mentioned macOS paths can be NFD; compose them like the chips in the body.
-  const firstLine = (props.previewText.split(/\r?\n/).find((line) => line.trim()) ?? "").normalize(
-    "NFC",
-  );
+  // Summaries are one plain line; the body shows citations as chips.
+  const summaryText = assistantCitationsToPlainText(props.previewText).trim();
+  const firstLine = (summaryText.split(/\r?\n/).find((line) => line.trim()) ?? "").normalize("NFC");
   const automationName = taskTitle
     ? gt("Automation: {title}", { title: taskTitle })
     : gt("Automation");
@@ -755,9 +777,10 @@ function QueuedMessage(props: {
           <>
             {thumbnailPreview}
             {props.previewText ? (
-              <p className="truncate max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:wrap-anywhere">
-                {props.previewText}
-              </p>
+              <QueuedMessageText
+                className="truncate max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:wrap-anywhere"
+                text={props.previewText}
+              />
             ) : null}
           </>
         )}
@@ -813,7 +836,10 @@ function QueuedMessage(props: {
         <div className="col-span-2 col-start-2 flex max-h-96 min-w-0 flex-col gap-1.5 overflow-auto pb-2 text-muted-foreground">
           {thumbnailPreview}
           {/* In full, like a sent turn: a queued message is read before it is sent. */}
-          <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">{props.previewText}</p>
+          <QueuedMessageText
+            className="min-w-0 whitespace-pre-wrap wrap-anywhere"
+            text={props.previewText}
+          />
         </div>
       ) : null}
     </>
