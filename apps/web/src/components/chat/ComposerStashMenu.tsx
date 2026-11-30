@@ -15,6 +15,7 @@ import { type PromptStashEntry } from "../../promptStashStore";
 import { BackgroundThreadContext } from "./backgroundThread";
 
 const SNIPPET_MAX_CHARS = 90;
+const COMPOSER_TEXTBOX_SELECTOR = 'textarea, [role="textbox"]';
 const snippetGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 function missingImageCount(entry: PromptStashEntry): number {
@@ -105,7 +106,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       (target !== document.body &&
         !(target instanceof Element && target.closest('[data-prompt-stash-badge="true"]')) &&
         !drawer.contains(target) &&
-        !composerFormRef.current?.querySelector('textarea, [role="textbox"]')?.contains(target))
+        !composerFormRef.current?.querySelector(COMPOSER_TEXTBOX_SELECTOR)?.contains(target))
     ) {
       return;
     }
@@ -155,8 +156,24 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     }
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes capture-phase pointerdown and keydown listeners for outside close and keyboard navigation
+  const focusOnOpen = useEffectEvent(() => {
+    const drawer = drawerRef.current;
+    const active = document.activeElement;
+    if (!drawer || !active || active === document.body || drawer.contains(active)) return;
+    if (active.closest('[data-prompt-stash-badge="true"], [role="dialog"], [role="alertdialog"]')) {
+      return;
+    }
+    const textbox = composerFormRef.current?.querySelector<HTMLElement>(COMPOSER_TEXTBOX_SELECTOR);
+    if (textbox?.contains(active)) return;
+    const disabledSelector =
+      ':disabled, [aria-disabled="true"], [aria-readonly="true"], [contenteditable="false"]';
+    if (textbox && !textbox.matches(disabledSelector)) textbox.focus({ preventScroll: true });
+    if (!textbox?.contains(document.activeElement)) drawer.focus({ preventScroll: true });
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves initial focus when opened from outside the composer and subscribes capture-phase listeners
   useEffect(() => {
+    focusOnOpen();
     const onPointerDown = (event: PointerEvent) => closeOnOutsidePointer(event);
     const onKeyDown = (event: KeyboardEvent) => handleKeyDown(event);
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -172,8 +189,9 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
   return (
     <div
       ref={drawerRef}
+      tabIndex={-1}
       data-composer-stash-drawer="true"
-      className="relative isolate flex min-h-0 w-full min-w-0 flex-col gap-px rounded-card p-1.5 kbd-in-popover before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-card before:surface-popover"
+      className="relative isolate flex min-h-0 w-full min-w-0 flex-col gap-px rounded-card p-1.5 focus:outline-none kbd-in-popover before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-card before:surface-popover"
     >
       <div className="flex shrink-0 items-center px-2.5 py-1.5 text-meta">
         <span className="text-foreground">
