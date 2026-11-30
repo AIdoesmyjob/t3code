@@ -1010,20 +1010,8 @@ function KeybindingSourceBadge({ source }: { source: KeybindingRow["source"] }) 
   const m = useMessages();
   if (source === "Default") return null;
   return (
-<<<<<<< HEAD
     <Badge variant="secondary" size="sm">
-      {source === "Custom"
-        ? gt("Custom", { $context: "keybinding source badge" })
-        : gt("Project", { $context: "keybinding source badge" })}
-||||||| parent of 4a00bcf5bc (fix(web): keybindings search matches translated Custom and Project source badges (#45837))
-    <Badge variant="outline" size="sm">
-      {source === "Custom"
-        ? gt("Custom", { $context: "keybinding source badge" })
-        : gt("Project", { $context: "keybinding source badge" })}
-=======
-    <Badge variant="outline" size="sm">
       {m(KEYBINDING_SOURCE_LABELS[source])}
->>>>>>> 4a00bcf5bc (fix(web): keybindings search matches translated Custom and Project source badges (#45837))
     </Badge>
   );
 }
