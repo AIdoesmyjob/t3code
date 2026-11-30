@@ -728,14 +728,8 @@ export function IssuesPage() {
       }
       for (const [index, row] of group.rows.entries()) {
         const key = issueEntryKey(row);
-        const selected =
-          renderedSurface?.kind === "issue" &&
-          renderedSurface.environmentId === row.environmentId &&
-          issueEntryKey({
-            ...renderedSurface,
-            host: renderedSurface.host ?? "",
-            projectId: renderedSurface.projectId as ProjectId,
-          }) === key;
+        // The panel's entry, matched with the row's host when the link omits the public one.
+        const selected = row === panelListEntry;
         items.push({
           key: `${groupKey}:${row.environmentId}:${key}`,
           // One height per type (a row after another carries the separator), so the list's
