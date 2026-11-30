@@ -957,6 +957,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Runs moves that waited for a turn to end, and settles any a restart cut short.
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
+  ),
   // Provisions and monitors the persistent Skofo Computer thread when enabled.
   Layer.effectDiscard(
     CommanderWatchReactor.CommanderWatchReactor.pipe(Effect.flatMap((reactor) => reactor.start())),
@@ -967,16 +968,17 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // delegate_task to a linked environment, from /mcp and the follower above.
   Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
-  // Persistent Skofo Computer watch reactor + service shared by /mcp and /api/skofo/commander.
-  // Skofo Computer: one step, so this pipe stays within its 20-argument overloads.
+  // Persistent Skofo Computer watch reactor + service shared by /mcp and /api/skofo/commander,
+  // then the links agents ask for (shown in a thread from /mcp, answered over WebSocket).
+  // Skofo Computer: one step with PeerLinkRequests, so this pipe stays within its 20-argument
+  // overloads; provideMerge keeps the same order as two provide steps.
   Layer.provide(
     CommanderWatchReactor.layer.pipe(
       Layer.provideMerge(CommanderService.layer),
       Layer.provide(ProjectionStoreV2.layer),
+      Layer.provideMerge(PeerLinkRequests.layer),
     ),
   ),
-  // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
-  Layer.provide(PeerLinkRequests.layer),
   // Moving a thread to a linked environment, from Settings, menus and agents,
   // and applying one moved here (t3_thread_import).
   Layer.provide(
