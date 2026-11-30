@@ -218,13 +218,13 @@ describe("AddProjectToMachineDialog", () => {
   it("drops a clone error once the folder is edited", async () => {
     project.setup(PROJECT);
     clone.mockRejectedValueOnce(new Error("Destination already exists."));
-    await using screen = await render(<AddProjectToMachineDialogHost />);
+    await using _screen = await render(<AddProjectToMachineDialogHost />);
 
     await act(() => openAddProjectToMachine({ projectRef, targetEnvironmentId: null }));
-    const folder = screen.getByRole("textbox", { name: /^Folder on/ });
+    const folder = page.getByRole("textbox", { name: /^Folder on/ });
     await folder.fill("/checkout");
     await userEvent.keyboard("{Enter}");
-    const failed = screen.getByText("Destination already exists.");
+    const failed = page.getByText("Destination already exists.");
     await expect.element(failed).toBeVisible();
     await folder.fill("/checkout-2");
     await expect.element(failed).not.toBeInTheDocument();
