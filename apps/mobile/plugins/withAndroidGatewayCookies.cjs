@@ -6,6 +6,8 @@ const { withDangerousMod, withMainApplication } = require("expo/config-plugins")
 // empty (and expo-app-metrics replaces the factory), so images behind the sign-in gateway got the
 // login page. Install, after the Expo lifecycle listeners, a factory backed by the WebView cookies.
 
+// expo-file-system's uploader skips the factory; patches/expo-file-system@58.0.14.patch fixes that.
+
 const FACTORY_CLASS = "GatewayCookieClientFactory";
 
 function factorySource(packageName, { appMetrics = false } = {}) {
@@ -64,12 +66,17 @@ class ${FACTORY_CLASS} : OkHttpClientFactory {
  * When the gateway session has expired, an asset request ends on the sign-in page (another host,
  * or HTML on this one) with status 200, which Glide would then cache under the image's key. Turn
  * that into a 401 so nothing is cached and the image loads once the user signs in again.
+ * Attachment uploads get the same check: a POST the gateway redirected to its sign-in page never
+ * reached T3, and must fail instead of reporting the sign-in page's 200 as an upload.
  */
 private object GatewayAssetRedirectInterceptor : Interceptor {
+  private val GUARDED_PATHS = listOf("/api/assets/", "/api/attachments/upload/")
+
   override fun intercept(chain: Interceptor.Chain): Response {
     val request = chain.request()
     val response = chain.proceed(request)
-    if (!request.url.encodedPath.contains("/api/assets/")) return response
+    val path = request.url.encodedPath
+    if (GUARDED_PATHS.none { path.contains(it) }) return response
     val redirectedAway = response.request.url.host != request.url.host
     val html = response.header("Content-Type")?.contains("text/html", ignoreCase = true) == true
     if (!redirectedAway && !html) return response
