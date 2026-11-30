@@ -13999,5 +13999,7 @@
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
   "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
-  "e5096c7976a98844": "Copie de {label}"
+  "e5096c7976a98844": "Copie de {label}",
+  "cffe50b67bd844b7": "{n, plural, one {{tokens} token n’a pas de prix connu} other {{tokens} tokens n’ont pas de prix connu}}",
+  "1f72a25fddc7ab59": "{share} du coût · {tokens} {n, plural, one {token} other {tokens}}"
 }

@@ -14006,5 +14006,7 @@
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
   "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
-  "e5096c7976a98844": "{label} kopia"
+  "e5096c7976a98844": "{label} kopia",
+  "cffe50b67bd844b7": "{tokens} token har inget känt pris",
+  "1f72a25fddc7ab59": "{share} av kostnaden · {tokens} token"
 }

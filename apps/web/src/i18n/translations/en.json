@@ -14007,5 +14007,7 @@
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
   "9e91e9a77b664e4e": "Could not start a review guide",
-  "e5096c7976a98844": "{label} copy"
+  "e5096c7976a98844": "{label} copy",
+  "cffe50b67bd844b7": "{n, plural, one {{tokens} token has no known price} other {{tokens} tokens have no known price}}",
+  "1f72a25fddc7ab59": "{share} of cost · {tokens} {n, plural, one {token} other {tokens}}"
 }

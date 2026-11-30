@@ -13999,5 +13999,7 @@
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
   "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
-  "e5096c7976a98844": "Cópia de {label}"
+  "e5096c7976a98844": "Cópia de {label}",
+  "cffe50b67bd844b7": "{n, plural, one {{tokens} token não tem preço conhecido} other {{tokens} tokens não têm preço conhecido}}",
+  "1f72a25fddc7ab59": "{share} do custo · {tokens} {n, plural, one {token} other {tokens}}"
 }

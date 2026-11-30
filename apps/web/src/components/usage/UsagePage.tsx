@@ -902,7 +902,10 @@ function UsageOverview({
                     </TooltipTrigger>
                     <TooltipPopup>
                       {metric === "cost"
-                        ? gt("{tokens} tokens", { tokens: formatTokens(totals?.totalTokens ?? 0) })
+                        ? gt("{tokens} {n, plural, one {token} other {tokens}}", {
+                            n: Math.round(totals?.totalTokens ?? 0),
+                            tokens: formatTokens(totals?.totalTokens ?? 0),
+                          })
                         : formatUsd(totals?.costUsd ?? 0, locale)}
                     </TooltipPopup>
                   </Tooltip>
