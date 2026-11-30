@@ -330,6 +330,7 @@ function useOverflowRows(): SettingsListRow[] {
 
 /** skofo Android builds: the phone-control companion on this phone. */
 function useThisPhoneRows(): SettingsListRow[] {
+  const navigation = useNavigation();
   const { reading, nowMillis, loaded } = usePhoneControlReading();
   if (!phoneControlNative) return [];
   return [
@@ -339,7 +340,8 @@ function useThisPhoneRows(): SettingsListRow[] {
       // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
       label: "This phone",
       value: loaded ? thisPhoneRowValue(summarizeThisPhone(reading, nowMillis)) : "Checking",
-      target: "SettingsThisPhone",
+      // Opened directly: a 26th page target overflows the typed navigate union upstream's rows use.
+      onPress: () => navigation.navigate("SettingsThisPhone"),
     },
   ];
 }
