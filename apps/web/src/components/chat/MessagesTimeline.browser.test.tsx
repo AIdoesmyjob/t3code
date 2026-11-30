@@ -1241,6 +1241,18 @@ describe("MessagesTimeline messages", () => {
         Math.abs(next.getBoundingClientRect().top - first.getBoundingClientRect().bottom),
       ).toBeLessThanOrEqual(1);
     });
+  it("shows the empty-response fallback when a whitespace-only reply finishes streaming", async () => {
+    const props = baseProps();
+    const timeline = (streaming: boolean) => (
+      <MessagesTimeline
+        {...props}
+        timelineEntries={[message("\n", { role: "assistant", streaming })]}
+      />
+    );
+    await using screen = await renderElement(timeline(true));
+    expect(screen.text()).not.toContain("(empty response)");
+    await screen.rerender(timeline(false));
+    await expect.element(screen.getByText("(empty response)", { exact: true })).toBeVisible();
   });
 
   it("settles when equally long messages have very different rendered heights", async () => {
