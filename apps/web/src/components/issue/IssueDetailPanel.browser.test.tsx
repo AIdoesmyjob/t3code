@@ -307,20 +307,25 @@ describe("IssueDetailPanel", () => {
     );
     const body = "The billing portal is available again.";
     await using screen = await render(panel("SUP-12"));
-    const field = screen.getByRole("textbox", { name: "Add a comment" });
-    const send = screen.getByRole("button", { name: "Comment", exact: true });
-    const internal = screen.getByRole("button", { name: "Internal note" });
-    const reply = screen.getByRole("button", { name: "Reply to customer" });
+    // The redesign keeps the comment form in a popover behind the floating button.
+    const openComposer = () => page.getByRole("button", { name: "Add a comment" }).click();
+    const field = page.getByRole("textbox", { name: "Add a comment" });
+    const send = page.getByRole("button", { name: "Comment", exact: true });
+    const internal = page.getByRole("button", { name: "Internal note" });
+    const reply = page.getByRole("button", { name: "Reply to customer" });
 
+    await openComposer();
     await userEvent.fill(field, body);
     await internal.click();
     await page.getByRole("menuitemradio", { name: "Reply to customer" }).click();
 
     await screen.rerender(panel("SUP-13"));
+    await openComposer();
     await expect.element(field).toHaveValue("");
     await expect.element(internal).toBeInTheDocument();
 
     await screen.rerender(panel("SUP-12"));
+    await openComposer();
     await expect.element(field).toHaveValue(body);
     await expect.element(reply).toBeInTheDocument();
     await send.click();
@@ -328,6 +333,8 @@ describe("IssueDetailPanel", () => {
     await expect.element(field).toHaveValue(body);
 
     await send.click();
+    // A posted comment closes the popover; the next one starts empty and internal.
+    await openComposer();
     await expect.element(field).toHaveValue("");
     await expect.element(internal).toBeInTheDocument();
     expect(state.comment).toHaveBeenLastCalledWith(

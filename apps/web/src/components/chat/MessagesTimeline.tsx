@@ -1825,12 +1825,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return next;
     });
   });
-  const gapSeamsByRow = historyGapSeamsByRow(
-    historyControls?.gaps,
-    rows,
-    timelineRowHistoryEndOrdinal,
-  );
-  const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
+  // Most threads have no history gaps; a shared empty map keeps renderItem memoized while a
+  // turn streams, so settled rows (HTML previews) do not render again.
+  const gapSeamsByRow = historyControls?.gaps?.length
+    ? historyGapSeamsByRow(historyControls.gaps, rows, timelineRowHistoryEndOrdinal)
+    : NO_HISTORY_GAP_SEAMS;
+  // Keyed on the gaps alone: a key built from the per-row map follows `rows`, a new array on every
+  // streamed chunk, and the list's extra data would then re-render settled rows (HTML previews).
+  const gapRowsKey = historyControls?.gaps?.length ? JSON.stringify(historyControls.gaps) : "";
   const onLoadGap = historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
@@ -2081,6 +2083,8 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
     </div>
   );
 }
+
+const NO_HISTORY_GAP_SEAMS: ReturnType<typeof historyGapSeamsByRow> = new Map();
 
 function TimelineHistoryGap({ onLoad }: { onLoad: () => Promise<unknown> }) {
   const gt = useGT();

@@ -92,6 +92,7 @@ const fakeSurface: object = new Proxy(
     hasSelection: () => fixture.selection.length > 0,
     getSelection: () => fixture.selection,
     getSelectionPosition: () => ({ start: { y: 0 }, end: { y: 1 } }),
+    getSelectionRows: () => fixture.selection,
     getSelectionEndClientRect: () => null,
     clearSelection: () => {
       fixture.clearSelection();

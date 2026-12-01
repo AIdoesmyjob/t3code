@@ -357,7 +357,13 @@ it("previews Steer only for the modifier that sends the alternate action on macO
     const spy = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     return { [Symbol.dispose]: () => spy.mockRestore() };
   })();
-  const props = { ...setup(), followUpBehavior: "queue" as const, hasSendableContent: true };
+  const props = {
+    ...setup(),
+    // No compaction pending, so the pill shows the plain send action.
+    compactBeforeSendTokens: null,
+    followUpBehavior: "queue" as const,
+    hasSendableContent: true,
+  };
   await using screen = await render(<ComposerPrimaryActions {...props} />);
   const press = (type: "keydown" | "keyup", key: string) =>
     act(() => {
