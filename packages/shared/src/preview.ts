@@ -2,7 +2,7 @@ import type { BrowserSearchEngine } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import { resolveUnderBase } from "./basePath.ts";
-import { isLocalLoopbackHost, normalizeHostname } from "./hostClassification.ts";
+import { isLocalLoopbackHost, isWildcardHost, normalizeHostname } from "./hostClassification.ts";
 
 const TAB_ID_PREFIX = "tab_";
 let nextPreviewTabSequence = 0;
@@ -234,6 +234,7 @@ export function normalizePreviewUrl(rawUrl: string): string {
   // RFC 6761 keeps every *.localhost name on loopback, and Chromium resolves them there.
   const loopback =
     isLocalLoopbackHost(parsed.hostname) ||
+    isWildcardHost(parsed.hostname) ||
     normalizeHostname(parsed.hostname).endsWith(".localhost");
   // Re-parse rather than swap the protocol so an explicit :443 survives as a non-default HTTP port.
   if (!hasExplicitScheme && !useHttp && loopback) {
