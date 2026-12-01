@@ -95,6 +95,15 @@ private object GatewayAssetRedirectInterceptor : Interceptor {
 
 const REGISTRATION = `\n    ${FACTORY_CLASS}.install()`;
 
+function registerLinkedRelay(contents) {
+  if (contents.includes("GatewayLinkedRelayPackage()")) return contents;
+  const anchor = "PackageList(this).packages.apply {";
+  if (!contents.includes(anchor)) {
+    throw new Error("withAndroidGatewayCookies: package-list template changed.");
+  }
+  return contents.replace(anchor, anchor + "\n          add(GatewayLinkedRelayPackage())");
+}
+
 function registerFactory(contents) {
   if (contents.includes(`${FACTORY_CLASS}.install()`)) return contents;
   // After the Expo lifecycle listeners: expo-app-metrics sets its own factory there.
@@ -132,7 +141,9 @@ module.exports = function withAndroidGatewayCookies(config) {
     if (nextConfig.modResults.language !== "kt") {
       throw new Error("withAndroidGatewayCookies: MainApplication must be Kotlin.");
     }
-    nextConfig.modResults.contents = registerFactory(nextConfig.modResults.contents);
+    nextConfig.modResults.contents = registerLinkedRelay(
+      registerFactory(nextConfig.modResults.contents),
+    );
     return nextConfig;
   });
 
@@ -151,6 +162,12 @@ module.exports = function withAndroidGatewayCookies(config) {
           appMetrics: hasPackage("expo-app-metrics", nextConfig.modRequest.projectRoot),
         }),
       );
+      fs.writeFileSync(
+        path.join(directory, "GatewayLinkedRelayModule.kt"),
+        fs
+          .readFileSync(path.join(__dirname, "linked-relay/GatewayLinkedRelayModule.kt"), "utf8")
+          .replace("package TEMPLATE_PACKAGE", `package ${packageName}`),
+      );
       return nextConfig;
     },
   ]);
@@ -158,3 +175,4 @@ module.exports = function withAndroidGatewayCookies(config) {
 
 module.exports.registerFactory = registerFactory;
 module.exports.factorySource = factorySource;
+module.exports.registerLinkedRelay = registerLinkedRelay;
