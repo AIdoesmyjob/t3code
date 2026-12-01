@@ -5937,5 +5937,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "No se pudo iniciar sesión. Revisa el código de vinculación y el acceso a la puerta de enlace.",
+  "53afb19dd5d4c24a": "No se pudieron desconectar los entornos vinculados. Inténtalo de nuevo.",
+  "00960a7e84bfb182": "Desconectar entornos vinculados",
+  "67188fcfac4d9eec": "Conecta este teléfono a los equipos vinculados aquí con un código de vinculación de este entorno.",
+  "b67865fd16914cde": "Código de vinculación de entornos",
+  "dcb37f1f6878146d": "Conectar entornos vinculados"
 }

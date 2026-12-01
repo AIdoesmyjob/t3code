@@ -5943,5 +5943,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "Det gick inte att logga in. Kontrollera parkopplingskoden och inloggningen till gatewayen.",
+  "53afb19dd5d4c24a": "Det gick inte att koppla från länkade miljöer. Försök igen.",
+  "00960a7e84bfb182": "Koppla från länkade miljöer",
+  "67188fcfac4d9eec": "Anslut den här telefonen till datorerna som är länkade här med en parkopplingskod från den här miljön.",
+  "b67865fd16914cde": "Parkopplingskod för länkade miljöer",
+  "dcb37f1f6878146d": "Anslut länkade miljöer"
 }

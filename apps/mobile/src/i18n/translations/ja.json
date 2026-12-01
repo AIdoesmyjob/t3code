@@ -5914,5 +5914,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "サインインできませんでした。ペアリングコードとゲートウェイへのサインインを確認してください。",
+  "53afb19dd5d4c24a": "リンクされた環境を切断できませんでした。もう一度お試しください。",
+  "00960a7e84bfb182": "リンクされた環境を切断",
+  "67188fcfac4d9eec": "この環境のペアリングコードを使って、この電話をリンクされたマシンに接続します。",
+  "b67865fd16914cde": "リンクされた環境のペアリングコード",
+  "dcb37f1f6878146d": "リンクされた環境に接続"
 }

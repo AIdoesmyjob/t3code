@@ -5921,5 +5921,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "로그인하지 못했습니다. 페어링 코드와 게이트웨이 로그인을 확인하세요.",
+  "53afb19dd5d4c24a": "연결된 환경의 연결을 해제하지 못했습니다. 다시 시도하세요.",
+  "00960a7e84bfb182": "연결된 환경 연결 해제",
+  "67188fcfac4d9eec": "이 환경의 페어링 코드를 사용해 이 휴대전화를 여기에 연결된 컴퓨터에 연결하세요.",
+  "b67865fd16914cde": "연결된 환경 페어링 코드",
+  "dcb37f1f6878146d": "연결된 환경에 연결"
 }

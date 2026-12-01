@@ -5924,5 +5924,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "无法登录。请检查配对码和网关登录状态。",
+  "53afb19dd5d4c24a": "无法断开关联环境。请重试。",
+  "00960a7e84bfb182": "断开关联环境",
+  "67188fcfac4d9eec": "使用此环境的配对码，将此手机连接到此处关联的计算机。",
+  "b67865fd16914cde": "关联环境配对码",
+  "dcb37f1f6878146d": "连接关联环境"
 }

@@ -5945,5 +5945,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "Could not sign in. Check the pairing code and gateway sign-in.",
+  "53afb19dd5d4c24a": "Could not disconnect linked environments. Try again.",
+  "00960a7e84bfb182": "Disconnect linked environments",
+  "67188fcfac4d9eec": "Connect this phone to the machines linked here with a pairing code from this environment.",
+  "b67865fd16914cde": "Linked environments pairing code",
+  "dcb37f1f6878146d": "Connect linked environments"
 }

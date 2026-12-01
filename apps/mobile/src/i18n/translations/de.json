@@ -5943,5 +5943,11 @@
   "485bb2354b3b7f31": "Start Voice Chat with Computer",
   "15c8f866ff11c0d5": "Stop Computer voice",
   "3fc6cdca52f3935a": "Mute Computer talk-back",
-  "e662ab6f635cc2bb": "Enable Computer talk-back"
+  "e662ab6f635cc2bb": "Enable Computer talk-back",
+  "eab2bc84cda65a40": "Anmeldung fehlgeschlagen. Prüfe den Kopplungscode und die Gateway-Anmeldung.",
+  "53afb19dd5d4c24a": "Die Verbindung zu verknüpften Umgebungen konnte nicht getrennt werden. Versuche es erneut.",
+  "00960a7e84bfb182": "Verknüpfte Umgebungen trennen",
+  "67188fcfac4d9eec": "Verbinde dieses Telefon mit den hier verknüpften Rechnern über einen Kopplungscode dieser Umgebung.",
+  "b67865fd16914cde": "Kopplungscode für verknüpfte Umgebungen",
+  "dcb37f1f6878146d": "Verknüpfte Umgebungen verbinden"
 }
