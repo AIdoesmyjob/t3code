@@ -5924,5 +5924,11 @@
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Verktygsanrop i chatten",
   "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "f8cfb0a4af931a49": "Favoriter"
+  "f8cfb0a4af931a49": "Favoriter",
+  "eab2bc84cda65a40": "Det gick inte att logga in. Kontrollera parkopplingskoden och inloggningen till gatewayen.",
+  "53afb19dd5d4c24a": "Det gick inte att koppla från länkade miljöer. Försök igen.",
+  "00960a7e84bfb182": "Koppla från länkade miljöer",
+  "67188fcfac4d9eec": "Anslut den här telefonen till datorerna som är länkade här med en parkopplingskod från den här miljön.",
+  "b67865fd16914cde": "Parkopplingskod för länkade miljöer",
+  "dcb37f1f6878146d": "Anslut länkade miljöer"
 }

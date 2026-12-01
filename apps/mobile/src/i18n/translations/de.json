@@ -5924,5 +5924,11 @@
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool-Aufrufe im Chat",
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "f8cfb0a4af931a49": "Favoriten"
+  "f8cfb0a4af931a49": "Favoriten",
+  "eab2bc84cda65a40": "Anmeldung fehlgeschlagen. Prüfe den Kopplungscode und die Gateway-Anmeldung.",
+  "53afb19dd5d4c24a": "Die Verbindung zu verknüpften Umgebungen konnte nicht getrennt werden. Versuche es erneut.",
+  "00960a7e84bfb182": "Verknüpfte Umgebungen trennen",
+  "67188fcfac4d9eec": "Verbinde dieses Telefon mit den hier verknüpften Rechnern über einen Kopplungscode dieser Umgebung.",
+  "b67865fd16914cde": "Kopplungscode für verknüpfte Umgebungen",
+  "dcb37f1f6878146d": "Verknüpfte Umgebungen verbinden"
 }
