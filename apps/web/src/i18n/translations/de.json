@@ -14006,5 +14006,6 @@
   "cffe50b67bd844b7": "{n, plural, one {{tokens} Token hat keinen bekannten Preis} other {{tokens} Tokens haben keinen bekannten Preis}}",
   "1f72a25fddc7ab59": "{share} der Kosten · {tokens} {n, plural, one {Token} other {Tokens}}",
   "83913345842665dd": "Grok Build-Konto",
-  "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast."
+  "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast.",
+  "fe58cbefbe807434": "Versuche fehlgeschlagene Datei-Uploads erneut oder entferne sie, bevor du diesen Prompt ablegst"
 }

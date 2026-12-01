@@ -14013,5 +14013,6 @@
   "cffe50b67bd844b7": "Tokeny: {tokens} bez znanej ceny",
   "1f72a25fddc7ab59": "{share} kosztu · {tokens} {n, plural, one {token} few {tokeny} many {tokenów} other {tokena}}",
   "83913345842665dd": "Konto Grok Build",
-  "c28218a21b0c1bc4": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w T3 Code."
+  "c28218a21b0c1bc4": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w T3 Code.",
+  "fe58cbefbe807434": "Ponów albo usuń nieudane przesyłanie plików przed odłożeniem tego promptu"
 }

@@ -14004,5 +14004,6 @@
   "cffe50b67bd844b7": "{n, plural, one {{tokens} token não tem preço conhecido} other {{tokens} tokens não têm preço conhecido}}",
   "1f72a25fddc7ab59": "{share} do custo · {tokens} {n, plural, one {token} other {tokens}}",
   "83913345842665dd": "Conta do Grok Build",
-  "c28218a21b0c1bc4": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao T3 Code."
+  "c28218a21b0c1bc4": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao T3 Code.",
+  "fe58cbefbe807434": "Tente novamente ou remova os uploads de arquivos que falharam antes de guardar este prompt"
 }

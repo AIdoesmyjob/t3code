@@ -14011,5 +14011,6 @@
   "cffe50b67bd844b7": "{tokens} token har inget känt pris",
   "1f72a25fddc7ab59": "{share} av kostnaden · {tokens} token",
   "83913345842665dd": "Grok Build-konto",
-  "c28218a21b0c1bc4": "Frågar Grok Build om kontots användning med API-nyckeln du gav T3 Code."
+  "c28218a21b0c1bc4": "Frågar Grok Build om kontots användning med API-nyckeln du gav T3 Code.",
+  "fe58cbefbe807434": "Försök igen eller ta bort misslyckade filuppladdningar innan du sparar denna prompt"
 }
