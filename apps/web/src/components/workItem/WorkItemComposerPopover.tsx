@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import type { ReactNode, RefObject } from "react";
 
 import { Button } from "../ui/button";
+import { OpenPopupRegistration } from "../ui/open-popups";
 import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
 /**
@@ -31,6 +32,8 @@ export function WorkItemComposerPopover({
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
+      {/* Registered while open, so opening the command palette closes it. */}
+      {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger render={<Button size="icon" variant="floating" />} aria-label={triggerLabel}>
         <MessageSquareIcon className="size-4" />
         {badge}
