@@ -5,6 +5,7 @@ const require = NodeModule.createRequire(import.meta.url);
 const plugin = require("./withAndroidGatewayCookies.cjs") as {
   registerFactory(contents: string): string;
   factorySource(packageName: string, options?: { appMetrics?: boolean }): string;
+  registerLinkedRelay(contents: string): string;
 };
 
 const MAIN_APPLICATION = `class MainApplication : Application(), ReactApplication {
@@ -17,6 +18,13 @@ const MAIN_APPLICATION = `class MainApplication : Application(), ReactApplicatio
 `;
 
 describe("withAndroidGatewayCookies", () => {
+  it("registers the native linked-session bridge once and refuses an unknown package-list template", () => {
+    const template = "PackageList(this).packages.apply {\n}";
+    const patched = plugin.registerLinkedRelay(template);
+    expect(patched).toContain("add(GatewayLinkedRelayPackage())");
+    expect(plugin.registerLinkedRelay(patched)).toBe(patched);
+    expect(() => plugin.registerLinkedRelay("unknown template")).toThrow(/package-list/);
+  });
   it("installs the gateway cookie handlers after the Expo lifecycle listeners", () => {
     const patched = plugin.registerFactory(MAIN_APPLICATION);
     expect(patched).toContain(
