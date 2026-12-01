@@ -1340,6 +1340,7 @@ export default function DiffPanel({
             <DropdownMenuRadioGroup
               value={selectedSection?.key ?? ALL_REPOSITORIES}
               onValueChange={selectRepository}
+              autoHighlight
             >
               <DropdownMenuRadioItem value={ALL_REPOSITORIES} closeOnClick>
                 <span>
