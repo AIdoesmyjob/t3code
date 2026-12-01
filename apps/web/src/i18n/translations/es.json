@@ -13996,5 +13996,7 @@
   "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
   "e5096c7976a98844": "Copia de {label}",
   "cffe50b67bd844b7": "{n, plural, one {{tokens} token no tiene precio conocido} other {{tokens} tokens no tienen precio conocido}}",
-  "1f72a25fddc7ab59": "{share} del coste · {tokens} {n, plural, one {token} other {tokens}}"
+  "1f72a25fddc7ab59": "{share} del coste · {tokens} {n, plural, one {token} other {tokens}}",
+  "83913345842665dd": "Cuenta de Grok Build",
+  "c28218a21b0c1bc4": "Consulta a Grok Build el uso de tu cuenta con la clave de API que diste a T3 Code."
 }

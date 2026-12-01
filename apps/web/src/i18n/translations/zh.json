@@ -14017,5 +14017,7 @@
   "9e91e9a77b664e4e": "无法开始生成审查导览",
   "e5096c7976a98844": "{label} 副本",
   "cffe50b67bd844b7": "{tokens} token 没有已知价格",
-  "1f72a25fddc7ab59": "占费用的 {share} · {tokens} token"
+  "1f72a25fddc7ab59": "占费用的 {share} · {tokens} token",
+  "83913345842665dd": "Grok Build 账户",
+  "c28218a21b0c1bc4": "使用你提供给 T3 Code 的 API 密钥，向 Grok Build 查询你账户的用量。"
 }
