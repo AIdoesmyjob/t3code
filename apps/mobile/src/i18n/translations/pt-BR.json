@@ -5918,5 +5918,11 @@
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Chamadas de ferramentas no chat",
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "f8cfb0a4af931a49": "Favoritos"
+  "f8cfb0a4af931a49": "Favoritos",
+  "eab2bc84cda65a40": "Não foi possível entrar. Verifique o código de pareamento e o acesso ao gateway.",
+  "53afb19dd5d4c24a": "Não foi possível desconectar os ambientes vinculados. Tente novamente.",
+  "00960a7e84bfb182": "Desconectar ambientes vinculados",
+  "67188fcfac4d9eec": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
+  "b67865fd16914cde": "Código de pareamento dos ambientes vinculados",
+  "dcb37f1f6878146d": "Conectar ambientes vinculados"
 }
