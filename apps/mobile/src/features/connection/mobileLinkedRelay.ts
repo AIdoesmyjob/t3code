@@ -26,3 +26,23 @@ export function mobileLinkedRelayBases(root: string, environmentId: EnvironmentI
   ws.protocol = "wss:";
   return { httpBaseUrl: http.href, wsBaseUrl: ws.href };
 }
+
+export async function disconnectMobileLinkedRelays(options: {
+  readonly root: string;
+  readonly clearSession: () => Promise<void>;
+  readonly pending: Iterable<Promise<unknown>>;
+  readonly attempted: Iterable<EnvironmentId>;
+  readonly saved: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly httpBaseUrl: string;
+  }>;
+  readonly remove: (id: EnvironmentId) => Promise<unknown>;
+}) {
+  await options.clearSession();
+  await Promise.allSettled(options.pending);
+  const ids = new Set(options.attempted);
+  for (const own of options.saved) {
+    if (own.httpBaseUrl.startsWith(options.root + "linked/")) ids.add(own.environmentId);
+  }
+  for (const id of ids) await options.remove(id);
+}
