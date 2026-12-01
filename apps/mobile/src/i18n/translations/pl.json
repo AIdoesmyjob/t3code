@@ -15012,5 +15012,11 @@
   "9cbfb8fc9be6b579": ["Obserwowanie pull requestów ", ["references"]],
   "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska.",
   "af6b4f3907152a1f": "Trzymaj powiązane wątki komputera razem na liście wątków, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Grupy twórz i edytuj w wersji internetowej lub na komputerze.",
-  "2f50aa20dc2b1bf0": "Grupy wątków"
+  "2f50aa20dc2b1bf0": "Grupy wątków",
+  "eab2bc84cda65a40": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy.",
+  "53afb19dd5d4c24a": "Nie udało się odłączyć powiązanych środowisk. Spróbuj ponownie.",
+  "00960a7e84bfb182": "Odłącz powiązane środowiska",
+  "67188fcfac4d9eec": "Połącz ten telefon z powiązanymi tutaj komputerami za pomocą kodu parowania z tego środowiska.",
+  "b67865fd16914cde": "Kod parowania powiązanych środowisk",
+  "dcb37f1f6878146d": "Połącz powiązane środowiska"
 }
