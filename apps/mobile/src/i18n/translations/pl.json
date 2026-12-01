@@ -13841,5 +13841,11 @@
   "adf5b34fa8c2558e": "Nie udało się zapisać filmu",
   "803b8be95bc84f86": ["Zapisano w ", ["folder"]],
   "bfea4e1c08096661": "Zapisywanie filmu…",
-  "aaa8d2ef5b9ce1ab": "Zapisz film"
+  "aaa8d2ef5b9ce1ab": "Zapisz film",
+  "eab2bc84cda65a40": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy.",
+  "53afb19dd5d4c24a": "Nie udało się odłączyć powiązanych środowisk. Spróbuj ponownie.",
+  "00960a7e84bfb182": "Odłącz powiązane środowiska",
+  "67188fcfac4d9eec": "Połącz ten telefon z powiązanymi tutaj komputerami za pomocą kodu parowania z tego środowiska.",
+  "b67865fd16914cde": "Kod parowania powiązanych środowisk",
+  "dcb37f1f6878146d": "Połącz powiązane środowiska"
 }
