@@ -2210,6 +2210,12 @@
     },
     " to add one."
   ],
+  "eab2bc84cda65a40": "Could not sign in. Check the pairing code and gateway sign-in.",
+  "53afb19dd5d4c24a": "Could not disconnect linked environments. Try again.",
+  "00960a7e84bfb182": "Disconnect linked environments",
+  "67188fcfac4d9eec": "Connect this phone to the machines linked here with a pairing code from this environment.",
+  "b67865fd16914cde": "Linked environments pairing code",
+  "dcb37f1f6878146d": "Connect linked environments",
   "9d7fb2ec72ce9693": "Off",
   "d92a43b7bf4c24c8": "Keep source control requests on this environment.",
   "2763012f6869f8d0": "Read PRs",
@@ -5027,6 +5033,7 @@
   "cbc2606e931511dd": "{provider}, {count, plural, one {{count} model} other {{count} models}}",
   "15033b76c4b20e76": "Model unavailable",
   "ed063bb30064ac7e": "Set up this provider on web or desktop, or select another model.",
+  "f8cfb0a4af931a49": "Favorites",
   "440285ac659c7832": "Runtime",
   "a83559c38e1cd470": "Catalog",
   "16839051320ad525": "Manage hidden models",
@@ -5938,6 +5945,5 @@
   "ad208e3e32c85029": "Hide all",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "f8cfb0a4af931a49": "Favorites"
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

@@ -5931,5 +5931,11 @@
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Appels d’outils dans la discussion",
   "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "f8cfb0a4af931a49": "Favoris"
+  "f8cfb0a4af931a49": "Favoris",
+  "eab2bc84cda65a40": "Connexion impossible. Vérifiez le code de jumelage et la connexion à la passerelle.",
+  "53afb19dd5d4c24a": "Impossible de déconnecter les environnements liés. Réessayez.",
+  "00960a7e84bfb182": "Déconnecter les environnements liés",
+  "67188fcfac4d9eec": "Connectez ce téléphone aux machines liées ici avec un code de jumelage de cet environnement.",
+  "b67865fd16914cde": "Code de jumelage des environnements liés",
+  "dcb37f1f6878146d": "Connecter les environnements liés"
 }

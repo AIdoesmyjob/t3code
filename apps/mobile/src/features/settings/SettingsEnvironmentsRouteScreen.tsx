@@ -12,6 +12,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
+import { MobileLinkedEnvironments } from "../connection/MobileLinkedEnvironments";
 import { splitEnvironmentSections } from "../connection/environmentSections";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -157,6 +158,15 @@ export function SettingsEnvironmentsRouteScreen() {
               }
             : {})}
         />
+        {localEnvironments
+          .filter((environment) => environment.connectionState === "connected")
+          .map((environment) => (
+            <MobileLinkedEnvironments
+              key={environment.environmentId}
+              environmentId={environment.environmentId}
+              label={environment.environmentLabel}
+            />
+          ))}
         <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>
