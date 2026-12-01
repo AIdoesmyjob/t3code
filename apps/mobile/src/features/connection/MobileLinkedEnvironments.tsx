@@ -20,7 +20,11 @@ import {
 import { connectLinkedRelay } from "../../connection/onboarding";
 import { environmentCatalog } from "../../connection/catalog";
 import { linkedRelayNative } from "../../native/linkedRelay";
-import { linkedRelayRoot, mobileLinkedRelayBases } from "./mobileLinkedRelay";
+import {
+  disconnectMobileLinkedRelays,
+  linkedRelayRoot,
+  mobileLinkedRelayBases,
+} from "./mobileLinkedRelay";
 
 export function MobileLinkedEnvironments({
   environmentId,
@@ -108,9 +112,8 @@ export function MobileLinkedEnvironments({
       setCredential("");
     } catch {
       setError(gt("Could not sign in. Check the pairing code and gateway sign-in."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   async function signOut() {
     if (root === null || linkedRelayNative === null) return;
@@ -118,19 +121,19 @@ export function MobileLinkedEnvironments({
     setReady(false);
     setBusy(true);
     try {
-      await linkedRelayNative.clearSession(root);
-      await Promise.allSettled(inFlight.current);
-      const ids = new Set(attempted.current);
-      for (const own of Object.values(savedConnectionsById)) {
-        if (own.httpBaseUrl.startsWith(root + "linked/")) ids.add(own.environmentId);
-      }
-      for (const id of ids) await remove(id);
+      await disconnectMobileLinkedRelays({
+        root,
+        clearSession: linkedRelayNative.clearSession.bind(linkedRelayNative, root),
+        pending: inFlight.current,
+        attempted: attempted.current,
+        saved: Object.values(savedConnectionsById),
+        remove,
+      });
       attempted.current.clear();
     } catch {
       setError(gt("Could not disconnect linked environments. Try again."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   return (
     <View className="mt-5 gap-3">

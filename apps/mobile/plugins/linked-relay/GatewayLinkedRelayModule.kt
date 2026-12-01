@@ -83,6 +83,7 @@ class GatewayLinkedRelayModule(private val context: ReactApplicationContext) : R
         client.newCall(request).execute().use { response ->
           if (!response.isSuccessful) throw IllegalStateException("session refused")
           val cookies = response.headers.values("Set-Cookie").mapNotNull { Cookie.parse(root, it) }
+            .filter { it.name.startsWith("t3_session_") }
           require(cookies.size == 1)
           val cookie = cookies.single()
           require(cookie.hostOnly && cookie.domain == root.host && cookie.secure && cookie.httpOnly && cookie.path == "/")
