@@ -2114,15 +2114,13 @@ function TimelineHistoryDivider({
   readonly onClick: () => void;
   readonly "aria-label"?: string;
 }) {
-  const rule = cn(
-    "h-px flex-1",
-    dashed ? "border-border/70 border-t border-dashed" : "bg-border/70",
-  );
+  // A hairline is a top border in the divider color; the dashed one marks a gap in loaded history.
+  const rule = cn("h-0 flex-1 border-t border-divider", dashed && "border-dashed");
   return (
     <button
       type="button"
       {...props}
-      className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+      className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-dim-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
     >
       <span aria-hidden="true" className={rule} />
       <span className="shrink-0">{children}</span>
