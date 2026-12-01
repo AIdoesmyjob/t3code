@@ -1453,7 +1453,9 @@ function deriveMainTurnFolds(input: {
   for (const [runId, group] of groupsByRunId) {
     if (
       input.unfoldedRunIds.has(runId) ||
-      interruptedRunIds.has(runId) ||
+      // A stopped run stays itemized only until a newer run starts.
+      (interruptedRunIds.has(runId) &&
+        (input.latestRun === null || input.latestRun.runId === runId)) ||
       runlessFailedKeys.has(runId) ||
       (input.runlessWorkActive && runId === runlessKey)
     ) {
@@ -1507,8 +1509,9 @@ function deriveMainTurnFolds(input: {
       continue;
     }
 
-    const isLatestInterruptedTurn =
-      input.latestRun?.runId === runId && input.latestRun.status === "interrupted";
+    const isStoppedTurn =
+      interruptedRunIds.has(runId) ||
+      (input.latestRun?.runId === runId && input.latestRun.status === "interrupted");
     // A turn cut short by a steer leaves trailing work entries behind its
     // terminal message — take whichever ended last. A subagent card after it was
     // spawned by background work once the turn settled, so it adds no turn time.
@@ -1534,7 +1537,7 @@ function deriveMainTurnFolds(input: {
           );
     const { resolve } = input;
     const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
-    const label = isLatestInterruptedTurn
+    const label = isStoppedTurn
       ? duration
         ? resolve(msg("You stopped after {duration}", { duration }))
         : resolve(msg("You stopped this response"))
@@ -2781,6 +2784,18 @@ export function deriveMessagesTimelineRows(
         noticeMessage: turnFold.noticeMessage,
         resetAt: turnFold.resetAt,
       });
+    }
+
+    // A stopped compaction's own divider already says it stopped.
+    if (
+      timelineEntry.kind === "event" &&
+      (timelineEntry.projectedItem.item.type === "run_interrupt_request" ||
+        (timelineEntry.projectedItem.item.type === "run_interrupt_result" &&
+          timelineEntry.projectedItem.item.runId !== null &&
+          compactionRuns.has(timelineEntry.projectedItem.item.runId) &&
+          compactedRunIds.has(timelineEntry.projectedItem.item.runId)))
+    ) {
+      continue;
     }
 
     // A turn stopped before any work anchors its fold here, so it goes after it.
