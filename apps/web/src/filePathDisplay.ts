@@ -1,4 +1,5 @@
 import {
+  fileBasename,
   stripSlashPrefixedWindowsDrive,
   isHostPath,
   isWindowsAbsolutePath,
@@ -7,6 +8,11 @@ import { formatFilePathPosition, splitFilePathPosition } from "@t3tools/shared/f
 
 function normalizePathSeparators(path: string): string {
   return path.replaceAll("\\", "/");
+}
+
+// The redesign's workspace-relative detail still trims the root and names its folder.
+function trimTrailingPathSeparators(path: string): string {
+  return path.replace(/[\\/]+$/, "");
 }
 
 function stripRelativePrefixes(path: string): string {

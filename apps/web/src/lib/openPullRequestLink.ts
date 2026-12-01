@@ -98,6 +98,8 @@ export function readThreadPullRequestSurface(
   const target = pullRequestLinkPanelTarget({
     url,
     environmentId: threadRef.environmentId,
+    // The surface is read from a thread ref alone; a folder project's links resolve on click.
+    projectId: undefined,
     primaryEnvironmentId: readPrimaryEnvironmentId(),
     lendHostProject: true,
   });

@@ -164,6 +164,8 @@ it("opens one dialog when another thread's chat view is retained", async () => {
 
   await expect.element(page.getByRole("dialog")).toBeVisible();
   await expect.element(page.getByPlaceholder("Pull request URL or #42")).toHaveFocus();
+});
+
 it("closes when leaving its thread, drops unsaved input, and ignores a left thread's settling submit", async () => {
   await using dialog = await openDialog();
   const dialogPopup = page.getByRole("dialog", { name: "Link pull request" });

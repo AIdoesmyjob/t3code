@@ -328,7 +328,8 @@ describe("scheduled task scope navigation", () => {
     await router.navigate({
       from: "/settings",
       to: "/settings/source-control",
-      search: (prev) => prev,
+      // true keeps the search as is; the redesign's route union makes an identity reducer ill-typed.
+      search: true,
     });
     expect(router.state.location.search).toEqual({ machine: "remote-server" });
   });
