@@ -71,7 +71,11 @@ class GatewayLinkedRelayModule(private val context: ReactApplicationContext) : R
         val root = origin(value)
         require(credential.isNotBlank() && credential.length <= 4096)
         val manager = CookieManager.getInstance()
-        val gatewayCookies = manager.getCookie(root.toString()).orEmpty()
+        // This creates a separate relay session. Forward gateway cookies, never an existing T3
+        // session: the browser-session endpoint replaces the T3 session supplied in its Cookie header.
+        val gatewayCookies = manager.getCookie(root.toString()).orEmpty().split(';')
+          .map { it.trim() }.filter { !it.substringBefore('=').startsWith("t3_session_") }
+          .joinToString("; ")
         // Neither redirects nor the response jar may send this one-time code or store a root cookie.
         val client = OkHttpClient.Builder().cookieJar(CookieJar.NO_COOKIES)
           .followRedirects(false).followSslRedirects(false)
