@@ -129,9 +129,10 @@ it("does not show a dismissed attempt's failure after reopening", async () => {
     );
   }
   await using _screen = await render(<Harness />);
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("textbox", { name: "Repository" }).fill("octo/repo");
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  // The redesigned dialog has no "Next" step and asks for the owner and the name on one page.
+  await page.getByPlaceholder("owner").fill("octo");
+  await page.getByRole("textbox", { name: "Repository" }).fill("repo");
+  await userEvent.keyboard("{Enter}");
   expect(publish.run).toHaveBeenCalledOnce();
 
   await userEvent.keyboard("{Escape}");
@@ -142,7 +143,6 @@ it("does not show a dismissed attempt's failure after reopening", async () => {
   });
 
   await page.getByRole("button", { name: "Reopen" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
   await expect.element(page.getByRole("textbox", { name: "Repository" })).toBeVisible();
   expect(page.getByRole("alert").query()).toBeNull();
 });

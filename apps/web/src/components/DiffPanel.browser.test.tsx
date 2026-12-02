@@ -376,7 +376,8 @@ it.each([
       </div>
     </RegistryContext.Provider>,
   );
-  await userEvent.click(screen.getByText(path, { exact: true }));
+  // The redesign's header shows the basename beside its full-path title.
+  await userEvent.click(screen.getByText(path, { exact: true }).first());
   const { activeSurfaceId } = selectThreadRightPanelState(
     useRightPanelStore.getState().byThreadKey,
     context.threadRef,

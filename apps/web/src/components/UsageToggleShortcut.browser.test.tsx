@@ -80,7 +80,15 @@ describe("usage toggle shortcut on Usage", () => {
       />,
       { router: "/usage" },
     );
-    using _commands = { [Symbol.dispose]: registerNavigationHistoryCommands(screen.router!) };
+    const router = screen.router!;
+    // The redesign only goes back or forward to an app entry, so leave one on each side.
+    using _history = { [Symbol.dispose]: trackNavigationHistory(router.history) };
+    await router.navigate({ to: "/settings" });
+    await router.navigate({ to: "/usage" });
+    await router.navigate({ to: "/settings" });
+    router.history.back();
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/usage"));
+    using _commands = { [Symbol.dispose]: registerNavigationHistoryCommands(router) };
     using back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
     using forward = vi.spyOn(window.history, "forward").mockImplementation(() => undefined);
     await userEvent.click(screen.getByRole("textbox", { name: "Editor" }));
