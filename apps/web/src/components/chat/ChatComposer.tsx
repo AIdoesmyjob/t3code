@@ -891,9 +891,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerDraft = useComposerThreadDraft(composerDraftTarget);
   const composerDraftTargetKeyRef = useRef("");
   const committedComposerDraftTargetRef = useRef(composerDraftTarget);
+  // The draft target this composer showed before the committed one. The editor can apply a draft
+  // switch after this component commits it, so a comment saved for the outgoing draft looks here.
+  const leftComposerDraftTargetRef = useRef<typeof composerDraftTarget | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed draft target to refs read by async handlers
   useLayoutEffect(() => {
     composerDraftTargetKeyRef.current = composerDraftTargetKey;
+    const committed = committedComposerDraftTargetRef.current;
+    if (composerTargetKey(committed) !== composerTargetKey(composerDraftTarget)) {
+      leftComposerDraftTargetRef.current = committed;
+    }
     committedComposerDraftTargetRef.current = composerDraftTarget;
   });
   const questionAttachmentTarget =
@@ -3073,9 +3080,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return;
     }
     if (draftKey !== composerDraftTargetKey) {
-      // The editor's layout effect runs before this component's, so the ref still holds the thread being left.
-      const previousTarget = committedComposerDraftTargetRef.current;
-      if (composerTargetKey(previousTarget) !== draftKey) return;
+      // The editor's switch can run before or after this component commits the new target, so the
+      // thread being left is either the committed target or the one before it.
+      const previousTarget = [
+        committedComposerDraftTargetRef.current,
+        leftComposerDraftTargetRef.current,
+      ].find((target) => target !== null && composerTargetKey(target) === draftKey);
+      if (previousTarget === undefined || previousTarget === null) return;
       const live = resolveLiveComposerDraftTarget(previousTarget);
       if (live === null || readComposerDraftPrompt(live) !== replacedValue) return;
       setComposerDraftPrompt(live, savedValue);
