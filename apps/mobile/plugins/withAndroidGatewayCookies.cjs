@@ -50,6 +50,7 @@ class ${FACTORY_CLASS} : OkHttpClientFactory {
     cookieJar.setCookieJar(JavaNetCookieJar(ForwardingCookieHandler()))
     return OkHttpClientProvider.createClientBuilder()
       .cookieJar(cookieJar)
+      .addNetworkInterceptor(GatewayNativeAuthorizationInterceptor)
       .addInterceptor(GatewayAssetRedirectInterceptor)${metricsBuilder}
       .build()
   }
@@ -67,6 +68,26 @@ class ${FACTORY_CLASS} : OkHttpClientFactory {
       // HttpURLConnection users (Android media) read cookies from the JVM default handler.
       CookieHandler.setDefault(ForwardingCookieHandler())
     }
+  }
+}
+
+/** Run after OkHttp adds jar cookies: an explicit native credential must not be
+ * shadowed by a stale browser T3 session. Keep gateway cookies and /linked/ sessions. */
+private object GatewayNativeAuthorizationInterceptor : Interceptor {
+  override fun intercept(chain: Interceptor.Chain): Response {
+    val request = chain.request()
+    val authorization = request.header("Authorization").orEmpty()
+    val nativeCredential = authorization.startsWith("DPoP ", ignoreCase = true) ||
+      authorization.startsWith("Bearer ", ignoreCase = true)
+    if (!nativeCredential || !request.url.encodedPath.startsWith("/api/")) {
+      return chain.proceed(request)
+    }
+    val cookies = request.headers.values("Cookie").flatMap { it.split(';') }
+      .map { it.trim() }.filter { it.isNotEmpty() && !it.substringBefore('=').startsWith("t3_session_") }
+      .joinToString("; ")
+    val authenticated = request.newBuilder().removeHeader("Cookie")
+    if (cookies.isNotEmpty()) authenticated.header("Cookie", cookies)
+    return chain.proceed(authenticated.build())
   }
 }
 
