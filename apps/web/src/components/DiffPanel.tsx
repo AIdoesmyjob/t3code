@@ -1774,7 +1774,7 @@ export default function DiffPanel({
                   }}
                   onContextMenuCapture={(event) => {
                     const composedPath = event.nativeEvent.composedPath?.() ?? [];
-                    const filePath = diffHeaderTitlePath(composedPath)?.trim();
+                    const filePath = diffHeaderTitlePath(composedPath);
                     if (!filePath) return;
                     event.preventDefault();
                     const repositoryFile = repositoryFileTarget(filePath);
