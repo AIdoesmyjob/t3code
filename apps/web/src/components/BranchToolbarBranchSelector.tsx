@@ -80,6 +80,7 @@ import { resolveDisplayedThreadPr } from "./ThreadStatusIndicators";
 import { ComboboxItem, ComboboxTrigger } from "./ui/combobox";
 import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
+import { closeOpenPopups } from "./ui/open-popups";
 import { Skeleton } from "./ui/skeleton";
 import { BranchPicker, BranchPickerGroupLabel, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -850,12 +851,13 @@ export function BranchToolbarBranchSelector({
     () => ({
       focus: () => triggerRef.current?.focus({ preventScroll: true }),
       open: () => {
-        if (isInitialBranchesLoadPending || isBranchActionPending) return;
+        if (isInitialBranchesLoadPending || isBranchActionPending || isBranchMenuOpen) return;
+        closeOpenPopups();
         setFocusBranchSearch(true);
         handleOpenChange(true);
       },
     }),
-    [handleOpenChange, isBranchActionPending, isInitialBranchesLoadPending],
+    [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
   );
 
   // Until git reports the ref, a placeholder holds the label's place so the
