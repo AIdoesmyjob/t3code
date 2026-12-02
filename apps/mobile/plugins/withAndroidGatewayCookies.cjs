@@ -25,10 +25,12 @@ import expo.modules.appmetrics.networkrequests.NetworkRequestInterceptor
     : "";
   return `package ${packageName}
 
+import android.webkit.CookieManager
 import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientFactory
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.modules.network.ReactCookieJarContainer
+import com.facebook.react.modules.websocket.WebSocketModule
 ${metricsImports}import java.net.CookieHandler
 import okhttp3.Interceptor
 import okhttp3.JavaNetCookieJar
@@ -54,11 +56,30 @@ class ${FACTORY_CLASS} : OkHttpClientFactory {
 
   companion object {
     /** Call from Application.onCreate() after the Expo lifecycle listeners have run. */
+    @OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
     fun install() {
       OkHttpClientProvider.setOkHttpClientFactory(${FACTORY_CLASS}())
+      // RN's WebSocket module disables the cookie jar and asks only for origin cookies.
+      // Supply relay cookies using the full handshake path, without exposing them to JS.
+      WebSocketModule.setCustomClientBuilder { builder ->
+        builder.addInterceptor(GatewayLinkedWebSocketCookieInterceptor)
+      }
       // HttpURLConnection users (Android media) read cookies from the JVM default handler.
       CookieHandler.setDefault(ForwardingCookieHandler())
     }
+  }
+}
+
+private object GatewayLinkedWebSocketCookieInterceptor : Interceptor {
+  override fun intercept(chain: Interceptor.Chain): Response {
+    val request = chain.request()
+    if (!request.url.isHttps || !request.url.encodedPath.startsWith("/linked/")) {
+      return chain.proceed(request)
+    }
+    val cookies = CookieManager.getInstance().getCookie(request.url.toString())
+    val authenticated = if (cookies.isNullOrBlank()) request else
+      request.newBuilder().header("Cookie", cookies).build()
+    return chain.proceed(authenticated)
   }
 }
 
