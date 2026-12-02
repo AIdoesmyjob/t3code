@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { FilePreviewGallery, useFilePreviewGallery } from "./ui/FilePreviewGallery";
 import { composerImageGallery } from "../lib/composerImageGallery";
 import { SymbolView } from "./ui/AppSymbol";
+import { wholeUploadPercent } from "@t3tools/client-runtime/upload-progress";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 import { useAtomValue } from "@effect/atom-react";
@@ -84,7 +85,7 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
               ? gt("Retry uploading {name}", { name: props.attachment.name })
               : gt("Uploading {name}, {percent}%", {
                   name: props.attachment.name,
-                  percent: Math.floor(upload.progress * 100),
+                  percent: wholeUploadPercent(upload.progress),
                 })
           }
           accessibilityHint={upload.status === "failed" ? upload.reason : undefined}
@@ -103,7 +104,7 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
           />
           {!props.compact ? (
             <Text className="text-2xs text-white">
-              {upload.status === "failed" ? gt("Retry") : `${Math.floor(upload.progress * 100)}%`}
+              {upload.status === "failed" ? gt("Retry") : `${wholeUploadPercent(upload.progress)}%`}
             </Text>
           ) : null}
         </Pressable>
