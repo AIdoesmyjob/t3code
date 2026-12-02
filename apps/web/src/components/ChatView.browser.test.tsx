@@ -349,9 +349,15 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
   // The description opens collapsed; read all of it so the issue scrolls.
   await userEvent.click(page.getByRole("button", { name: "Read more" }));
   await expect.element(page.getByText("Reproduction step 40", { exact: true })).toBeVisible();
+  // The panel saves its position from the scroll event, which fires on the next frame. Wait for
+  // it, or a loaded runner can unmount the panel before the position is saved.
+  const scrolled = new Promise((resolve) =>
+    issueScroller().addEventListener("scroll", resolve, { once: true }),
+  );
   prRow.scrollIntoView({ block: "center" });
   const issueScrollTop = issueScroller().scrollTop;
   expect(issueScrollTop).toBeGreaterThan(0);
+  await scrolled;
   await userEvent.click(linkedPr);
   await expect.element(linkedPr).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: issue.key, exact: true }));
@@ -2027,7 +2033,8 @@ it("a folder dropped with the caret inside the prompt keeps its path", async () 
     router: false,
   });
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  const editor = page.getByTestId("composer-editor");
+  // Another composer (a new-thread draft) can stay mounted beside this thread's in the full file.
+  const editor = page.getByRole("textbox", { name: "Message Thread folder-drop" });
   await userEvent.click(editor);
   await userEvent.keyboard("fix this bug{ArrowLeft}{ArrowLeft}{ArrowLeft}");
 
