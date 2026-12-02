@@ -1,7 +1,8 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { m } from "~/i18n/messages";
@@ -106,6 +107,11 @@ export function WorkItemTitleEditor({
   onSave: (draft: string) => void;
 }) {
   const gt = useGT();
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelTitle = () => {
+    flushSync(() => onDraftChange(null));
+    editButtonRef.current?.focus({ preventScroll: true });
+  };
   if (draft === null) {
     return (
       <PullRequestDetailTitleRow className="group gap-1">
@@ -119,6 +125,7 @@ export function WorkItemTitleEditor({
         />
         {canEdit ? (
           <PullRequestEditButton
+            ref={editButtonRef}
             aria-label={gt("Edit title")}
             onClick={() => onDraftChange(title)}
           />
@@ -143,12 +150,12 @@ export function WorkItemTitleEditor({
           } else if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
-            onDraftChange(null);
+            cancelTitle();
           }
         }}
       />
       <div className="flex justify-end gap-2">
-        <Button size="xs" variant="ghost" disabled={saving} onClick={() => onDraftChange(null)}>
+        <Button size="xs" variant="ghost" disabled={saving} onClick={cancelTitle}>
           <T>Cancel</T>
         </Button>
         <Button
