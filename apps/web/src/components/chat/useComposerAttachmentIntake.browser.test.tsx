@@ -483,6 +483,8 @@ it("pasting an image and a file after text inserts a chip for each", async () =>
       references.map(({ kind, label }) => `${kind}:${label}`),
     ),
   ).toEqual([["file:notes.txt"], ["image:shot.png"]]);
+});
+
 it("returns focus to the composer editor after confirming removal of a referenced image", async () => {
   resetConfirmDialogForTests();
   const target = DraftId.make("intake-confirmed-remove-focus");

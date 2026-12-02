@@ -44,7 +44,8 @@ export function PullRequestCommentBody({
   const gt = useGT();
   const maxHeight = Math.max(variant === "description" ? 64 : 240, collapsedHeight);
   const [expanded, setExpandedState] = useState(
-    () => revealCount > 0 || (expandedKey !== undefined && expandedComments.get(expandedKey) === true),
+    () =>
+      revealCount > 0 || (expandedKey !== undefined && expandedComments.get(expandedKey) === true),
   );
   const setExpanded = (next: boolean) => {
     if (expandedKey !== undefined) {

@@ -35,9 +35,11 @@ import { useEnvironmentScope } from "../../state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ComposerSurface } from "./ComposerSurface";
+import type { ComposerPromptHistory } from "./composerPromptHistory";
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_ENTRIES = [] as const;
+const readEmptyPromptHistory = (): ComposerPromptHistory => ({ entries: [], earlier: null });
 const noop = () => {};
 const nothingQueued = () => false;
 // This page opens no terminal, preview or side pane, so only focus decides how Enter resolves.
@@ -187,7 +189,7 @@ export function NoProjectsComposer({
           activeProjectId={null}
           activeThread={undefined}
           activeThreadRuns={EMPTY_ENTRIES}
-          promptHistoryEntries={EMPTY_ENTRIES}
+          readPromptHistory={readEmptyPromptHistory}
           forceExpandedOnMobile={false}
           projectSelectionRequired={false}
           phase="disconnected"

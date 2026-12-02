@@ -282,7 +282,6 @@ it("jumps between a row's side card and its button's tooltip instead of sliding 
           label="Thread details"
           side="right"
           align="start"
-          variant="glass"
           render={<div className="flex w-60 items-center justify-between p-2" />}
         >
           <span>Thread title</span>

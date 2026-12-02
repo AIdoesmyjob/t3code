@@ -75,6 +75,7 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
       error: null,
       isPending: false,
       observations: [],
+      failed: [],
       refresh: vi.fn(),
       retry: vi.fn(),
     }),
