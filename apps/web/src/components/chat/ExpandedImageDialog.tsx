@@ -248,7 +248,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const runByteAction = useMediaByteAction(actionsSource);
 
   const exitEdit = () => {
-    // The pencil is back in the toolbar only after this render.
+    // Commit saving: false before focusing so the draw button is enabled in the DOM.
     flushSync(() => {
       setEditing(false);
       setEditStatus({ dirty: false, saving: false });
