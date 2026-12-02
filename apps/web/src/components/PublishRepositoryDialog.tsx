@@ -16,7 +16,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, ChevronDownIcon, GlobeIcon, LockIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -212,6 +212,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const [protocol, setProtocol] = useState<SourceControlCloneProtocol>("ssh");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const openingRef = useRef(0);
   const [publishResult, setPublishResult] = useState<SourceControlPublishRepositoryResult | null>(
     null,
   );
@@ -267,6 +268,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const submit = () => {
     if (!canSubmit) return;
     setPublishError(null);
+    const opening = openingRef.current;
     void (async () => {
       const result = await publishRepositoryAction.run({
         provider,
@@ -275,6 +277,8 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
         remoteName: remoteName.trim() || "origin",
         protocol,
       });
+      // A dismissed attempt must not leak its outcome into the next opening.
+      if (opening !== openingRef.current) return;
       if (result._tag === "Failure") {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
@@ -289,6 +293,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const handleOpenChange = (open: boolean) => {
     props.onOpenChange(open);
     if (open) return;
+    openingRef.current += 1;
     setOwnerOverride(null);
     setRepositoryName("");
     setRemoteName("origin");
