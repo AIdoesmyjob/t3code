@@ -21,6 +21,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
 import { Separator } from "../ui/separator";
@@ -191,6 +192,7 @@ export const ChatHeader = memo(function ChatHeader({
     finishLayoutTabRename(layoutTabId);
   };
   const renameCommittedRef = useRef(false);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -304,7 +306,8 @@ export const ChatHeader = memo(function ChatHeader({
     } else if (event.key === "Escape") {
       event.preventDefault();
       renameCommittedRef.current = true;
-      stopRenaming();
+      flushSync(() => stopRenaming());
+      titleButtonRef.current?.focus({ preventScroll: true });
     }
   };
   // `parentThreadLink` is set only for a subagent, however its tab was opened.
@@ -410,6 +413,7 @@ export const ChatHeader = memo(function ChatHeader({
                       type="button"
                       aria-pressed={true}
                       aria-label={gt("Thread actions for {title}", { title: activeThreadTitle })}
+                      ref={titleButtonRef}
                       aria-haspopup="menu"
                       onClick={(event) => {
                         if (
