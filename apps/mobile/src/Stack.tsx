@@ -84,6 +84,7 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { GatewaySignInRouteScreen } from "./features/gateway/GatewaySignInRouteScreen";
+import { HandoffRouteScreen } from "./features/gateway/HandoffRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -914,6 +915,13 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: GatewaySignInRouteScreen,
       // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
       options: pageRoute({ header: "none", title: "Sign in" }),
+    }),
+    // skofo: a human-handoff request opened from its phone notification (skofo-t3://handoff/<id>).
+    Handoff: createNativeStackScreen({
+      screen: HandoffRouteScreen,
+      linking: "handoff/:id",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+      options: pageRoute({ header: "none", title: "Handoff" }),
     }),
     NotFound: createNativeStackScreen({
       screen: NotFoundScreen,
