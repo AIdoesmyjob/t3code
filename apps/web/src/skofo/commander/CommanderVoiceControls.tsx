@@ -74,13 +74,13 @@ export const CommanderVoiceHeaderButton = memo(function CommanderVoiceHeaderButt
   const isVoiceChatActive = voiceChat.activeThreadKey === threadKey && voiceChat.phase !== "off";
   const isSpeaking = speech.status !== "idle";
   const talkBackLabel = isSpeaking
-    ? gt("Stop Computer voice")
+    ? gt`Stop Computer voice`
     : speech.talkBackEnabled
-      ? gt("Mute Computer talk-back")
-      : gt("Enable Computer talk-back");
+      ? gt`Mute Computer talk-back`
+      : gt`Enable Computer talk-back`;
   const voiceChatLabel = isVoiceChatActive
-    ? gt("End Voice Chat with Computer")
-    : gt("Start live Voice Chat with Computer");
+    ? gt`End Voice Chat with Computer`
+    : gt`Start live Voice Chat with Computer`;
 
   return (
     <div className="flex shrink-0 items-center gap-1">
@@ -204,19 +204,19 @@ export const CommanderVoiceChatBar = memo(function CommanderVoiceChatBar({
   const title = (() => {
     switch (voiceChat.phase) {
       case "starting":
-        return gt("Connecting mic…");
+        return gt`Connecting mic…`;
       case "listening":
-        return voiceChat.heardSpeech ? gt("Hearing you…") : gt("Listening");
+        return voiceChat.heardSpeech ? gt`Hearing you…` : gt`Listening`;
       case "transcribing":
-        return gt("Transcribing…");
+        return gt`Transcribing…`;
       case "thinking":
-        return gt("Computer is thinking…");
+        return gt`Computer is thinking…`;
       case "speaking":
-        return gt("Computer is speaking");
+        return gt`Computer is speaking`;
       case "paused":
-        return gt("Voice Chat paused");
+        return gt`Voice Chat paused`;
       case "error":
-        return gt("Voice Chat issue");
+        return gt`Voice Chat issue`;
       default:
         return "";
     }
@@ -225,31 +225,31 @@ export const CommanderVoiceChatBar = memo(function CommanderVoiceChatBar({
   const formatHint = (code: VoiceChatHintCode | null): string | null => {
     switch (code) {
       case "opening-mic":
-        return gt("Opening microphone…");
+        return gt`Opening microphone…`;
       case "listening":
-        return gt("Listening. Speak now.");
+        return gt`Listening. Speak now.`;
       case "hearing":
-        return gt("Hearing you. Pause to send.");
+        return gt`Hearing you. Pause to send.`;
       case "transcribing":
-        return gt("Transcribing your voice…");
+        return gt`Transcribing your voice…`;
       case "thinking":
-        return gt("Computer is working…");
+        return gt`Computer is working…`;
       case "still-working":
-        return gt("Still working…");
+        return gt`Still working…`;
       case "no-reply":
-        return gt("Computer finished without a reply. Select Talk to continue.");
+        return gt`Computer finished without a reply. Select Talk to continue.`;
       case "run-failed":
-        return gt("Computer’s turn ended early. Select Talk to continue.");
+        return gt`Computer’s turn ended early. Select Talk to continue.`;
       case "speaking":
-        return gt("Tap Interrupt or press Space to cut in.");
+        return gt`Tap Interrupt or press Space to cut in.`;
       case "paused":
-        return gt("Paused. Select Talk to resume.");
+        return gt`Paused. Select Talk to resume.`;
       case "paused-silence":
-        return gt("Paused after silence. Select Talk to resume.");
+        return gt`Paused after silence. Select Talk to resume.`;
       case "missed":
-        return gt("Did not catch that. Still listening.");
+        return gt`Did not catch that. Still listening.`;
       case "send-failed":
-        return gt("Could not send right now. Select Talk to retry.");
+        return gt`Could not send right now. Select Talk to retry.`;
       default:
         return null;
     }
@@ -258,24 +258,22 @@ export const CommanderVoiceChatBar = memo(function CommanderVoiceChatBar({
   const formatError = (code: VoiceChatErrorCode | null, detail: string | null): string | null => {
     switch (code) {
       case "unsupported":
-        return gt("Microphone capture is not supported in this browser.");
+        return gt`Microphone capture is not supported in this browser.`;
       case "permission-denied":
-        return gt("Microphone permission was denied. Allow mic access and retry.");
+        return gt`Microphone permission was denied. Allow mic access and retry.`;
       case "mic-error":
-        return detail
-          ? gt("Microphone error: {detail}", { detail })
-          : gt("Could not access the microphone.");
+        return detail ? gt`Microphone error: ${{ detail }}` : gt`Could not access the microphone.`;
       case "transcribe-failed":
         return detail
-          ? gt("Transcription failed: {detail}", { detail })
-          : gt("Transcription failed. Select Talk to retry.");
+          ? gt`Transcription failed: ${{ detail }}`
+          : gt`Transcription failed. Select Talk to retry.`;
       default:
         return null;
     }
   };
 
   const detail =
-    (speech.error ? gt("Audio failed: {detail}", { detail: speech.error }) : null) ??
+    (speech.error ? gt`Audio failed: ${{ detail: speech.error }}` : null) ??
     formatError(voiceChat.errorCode, voiceChat.errorDetail) ??
     formatHint(voiceChat.hintCode) ??
     voiceChat.lastTranscript;
@@ -387,7 +385,7 @@ export const CommanderVoiceChatBar = memo(function CommanderVoiceChatBar({
           size="xs"
           variant="destructive-outline"
           onClick={() => commanderVoiceChatController.stop()}
-          aria-label={gt("End Voice Chat")}
+          aria-label={gt`End Voice Chat`}
         >
           <PhoneOffIcon className="size-3.5" />
           <span className="hidden sm:inline">
@@ -532,7 +530,7 @@ export const AssistantSpeakButton = memo(function AssistantSpeakButton({
                 mode: "full",
               });
             }}
-            aria-label={isThisSpeaking ? gt("Stop reading aloud") : gt("Read aloud")}
+            aria-label={isThisSpeaking ? gt`Stop reading aloud` : gt`Read aloud`}
           />
         }
       >
