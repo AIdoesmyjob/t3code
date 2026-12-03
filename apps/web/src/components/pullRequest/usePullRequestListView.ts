@@ -442,7 +442,9 @@ export function validatePullRequestsSearch(raw: Record<string, unknown>): PullRe
         : undefined,
     checks: raw.checks === "passing" || raw.checks === "failing" ? raw.checks : undefined,
     author:
-      typeof raw.author === "string" ? boundPullRequestFilterText(raw.author.trim()) || undefined : undefined,
+      typeof raw.author === "string"
+        ? boundPullRequestFilterText(raw.author.trim()) || undefined
+        : undefined,
     labels: pullRequestSearchLabels(raw.labels),
   };
 }

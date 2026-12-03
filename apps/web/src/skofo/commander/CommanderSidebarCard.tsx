@@ -95,7 +95,7 @@ export function CommanderSidebarCard({
           ? "bg-info"
           : "bg-success";
 
-  const computerName = gt("Computer", { $context: "name of the persistent top-level agent" });
+  const computerName = gt({ context: "name of the persistent top-level agent" })`Computer`;
   const shortcutHint = isMacPlatform(typeof navigator === "undefined" ? "" : navigator.platform)
     ? "⌘⇧J"
     : "Ctrl+Shift+J";
