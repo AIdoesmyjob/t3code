@@ -53,7 +53,7 @@ export function CommanderTopCard({
           ? "bg-sky-500"
           : "bg-emerald-500";
 
-  const computerName = gt("Computer", { $context: "name of the persistent top-level agent" });
+  const computerName = gt({ context: "name of the persistent top-level agent" })`Computer`;
 
   const handleVoicePress = () => {
     mobileCommanderSpeech.stop();
