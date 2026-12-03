@@ -565,7 +565,7 @@ function AssistantSpeakButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isThisSpeaking ? gt("Stop reading aloud") : gt("Read aloud")}
+      accessibilityLabel={isThisSpeaking ? gt`Stop reading aloud` : gt`Read aloud`}
       onPress={() => {
         void Haptics.selectionAsync();
         if (isThisSpeaking) {
