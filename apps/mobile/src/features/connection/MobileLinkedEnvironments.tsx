@@ -111,7 +111,7 @@ export function MobileLinkedEnvironments({
       setReady(await linkedRelayNative.createSession(root, credential.trim()));
       setCredential("");
     } catch {
-      setError(gt("Could not sign in. Check the pairing code and gateway sign-in."));
+      setError(gt`Could not sign in. Check the pairing code and gateway sign-in.`);
     }
     setBusy(false);
   }
@@ -131,17 +131,17 @@ export function MobileLinkedEnvironments({
       });
       attempted.current.clear();
     } catch {
-      setError(gt("Could not disconnect linked environments. Try again."));
+      setError(gt`Could not disconnect linked environments. Try again.`);
     }
     setBusy(false);
   }
   return (
     <View className="mt-5 gap-3">
-      <SettingsSection title={gt("Linked from {environment}", { environment: label })}>
+      <SettingsSection title={gt`Linked from ${{ environment: label }}`}>
         {ready ? (
           <View className="p-4">
             <Button
-              label={gt("Disconnect linked environments")}
+              label={gt`Disconnect linked environments`}
               loading={busy}
               onPress={() => void signOut()}
             />
@@ -150,13 +150,11 @@ export function MobileLinkedEnvironments({
         {!ready && canOpen ? (
           <View className="gap-3 p-4">
             <Text className="text-foreground-muted">
-              {gt(
-                "Connect this phone to the machines linked here with a pairing code from this environment.",
-              )}
+              {gt`Connect this phone to the machines linked here with a pairing code from this environment.`}
             </Text>
             <AppTextInput
-              accessibilityLabel={gt("Linked environments pairing code")}
-              placeholder={gt("Pairing code")}
+              accessibilityLabel={gt`Linked environments pairing code`}
+              placeholder={gt`Pairing code`}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
@@ -165,7 +163,7 @@ export function MobileLinkedEnvironments({
               editable={!busy}
             />
             <Button
-              label={gt("Connect linked environments")}
+              label={gt`Connect linked environments`}
               disabled={!credential.trim()}
               loading={busy}
               onPress={() => void signIn()}
@@ -177,7 +175,7 @@ export function MobileLinkedEnvironments({
           <View key={link.environmentId} className="gap-0.5 p-4">
             <Text className="text-base font-t3-bold text-foreground">{link.label}</Text>
             <Text className="text-xs text-foreground-muted">
-              {link.status === "reachable" ? gt("Reachable") : gt("Not answering right now.")}
+              {link.status === "reachable" ? gt`Reachable` : gt`Not answering right now.`}
             </Text>
           </View>
         ))}

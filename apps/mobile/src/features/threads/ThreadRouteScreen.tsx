@@ -1618,8 +1618,8 @@ function ThreadRouteContent(
     isSelectedCommander && commanderVoicePrepared && commanderThreadKey !== null
       ? {
           accessibilityLabel: handsFreeActive
-            ? gt("End Voice Chat with Computer")
-            : gt("Start Voice Chat with Computer"),
+            ? gt`End Voice Chat with Computer`
+            : gt`Start Voice Chat with Computer`,
           icon: handsFreeActive ? ("xmark.circle.fill" as const) : ("headphones" as const),
           selected: handsFreeActive,
           separateBackground: false,
@@ -1632,10 +1632,10 @@ function ThreadRouteContent(
       ? {
           accessibilityLabel:
             commanderSpeech.status !== "idle"
-              ? gt("Stop Computer voice")
+              ? gt`Stop Computer voice`
               : commanderSpeech.talkBackEnabled
-                ? gt("Mute Computer talk-back")
-                : gt("Enable Computer talk-back"),
+                ? gt`Mute Computer talk-back`
+                : gt`Enable Computer talk-back`,
           icon:
             commanderSpeech.status !== "idle"
               ? ("stop.fill" as const)

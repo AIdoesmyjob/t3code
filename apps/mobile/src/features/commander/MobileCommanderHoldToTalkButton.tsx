@@ -35,7 +35,7 @@ export function MobileCommanderHoldToTalkButton(props: {
   return (
     <View
       accessible
-      accessibilityLabel={gt("Hold to talk to Computer")}
+      accessibilityLabel={gt`Hold to talk to Computer`}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
       accessibilityActions={[{ name: "activate" }]}

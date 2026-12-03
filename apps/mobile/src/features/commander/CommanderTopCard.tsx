@@ -35,12 +35,12 @@ export function CommanderTopCard({
   const unread = !selected && threadHasUnseenCompletion(thread);
 
   const subtitle = (() => {
-    if (working) return gt("Working...");
-    if (stats.blocked > 0) return gt("{count} waiting", { count: stats.blocked });
-    if (stats.failed > 0) return gt("{count} failed", { count: stats.failed });
-    if (stats.working > 0) return gt("{count} working", { count: stats.working });
-    if (stats.active > 0) return gt("{count} active", { count: stats.active });
-    return gt("Ready");
+    if (working) return gt`Working...`;
+    if (stats.blocked > 0) return gt`${{ count: stats.blocked }} waiting`;
+    if (stats.failed > 0) return gt`${{ count: stats.failed }} failed`;
+    if (stats.working > 0) return gt`${{ count: stats.working }} working`;
+    if (stats.active > 0) return gt`${{ count: stats.active }} active`;
+    return gt`Ready`;
   })();
 
   const dotClassName = working
@@ -72,7 +72,7 @@ export function CommanderTopCard({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Open Computer, {status}", { status: subtitle })}
+          accessibilityLabel={gt`Open Computer, ${{ status: subtitle }}`}
           onPress={() => onSelectThread(thread)}
           className="flex-1 flex-row items-center gap-3 active:opacity-80"
         >
@@ -100,7 +100,7 @@ export function CommanderTopCard({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Talk to Computer")}
+          accessibilityLabel={gt`Talk to Computer`}
           hitSlop={6}
           onPress={handleVoicePress}
           className="ml-2 h-11 w-11 items-center justify-center rounded-xl bg-primary/12 active:opacity-75"

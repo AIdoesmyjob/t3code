@@ -48,20 +48,20 @@ export function MobileCommanderVoiceChatBar(props: {
   const title = (() => {
     switch (voiceChat.phase) {
       case "starting":
-        return gt("Connecting mic…");
+        return gt`Connecting mic…`;
       case "listening":
-        if (isHold) return gt("Release to send");
-        return voiceChat.heardSpeech ? gt("Hearing you…") : gt("Listening");
+        if (isHold) return gt`Release to send`;
+        return voiceChat.heardSpeech ? gt`Hearing you…` : gt`Listening`;
       case "transcribing":
-        return gt("Transcribing…");
+        return gt`Transcribing…`;
       case "thinking":
-        return gt("Computer is thinking…");
+        return gt`Computer is thinking…`;
       case "speaking":
-        return gt("Computer is speaking");
+        return gt`Computer is speaking`;
       case "paused":
-        return gt("Voice Chat paused");
+        return gt`Voice Chat paused`;
       case "error":
-        return gt("Voice Chat issue");
+        return gt`Voice Chat issue`;
       default:
         return "";
     }
@@ -70,37 +70,37 @@ export function MobileCommanderVoiceChatBar(props: {
   const formatHint = (code: MobileVoiceChatHintCode | null): string | null => {
     switch (code) {
       case "requesting-mic":
-        return gt("Requesting microphone…");
+        return gt`Requesting microphone…`;
       case "listening":
-        return isHold ? null : gt("Listening. Speak now.");
+        return isHold ? null : gt`Listening. Speak now.`;
       case "hearing":
-        return gt("Hearing you. Pause to send.");
+        return gt`Hearing you. Pause to send.`;
       case "transcribing":
-        return gt("Transcribing your voice…");
+        return gt`Transcribing your voice…`;
       case "thinking":
-        return gt("Computer is working…");
+        return gt`Computer is working…`;
       case "still-working":
-        return gt("Still working…");
+        return gt`Still working…`;
       case "no-reply":
         return isHold
-          ? gt("Computer finished without a reply.")
-          : gt("Computer finished without a reply. Tap Talk to continue.");
+          ? gt`Computer finished without a reply.`
+          : gt`Computer finished without a reply. Tap Talk to continue.`;
       case "run-failed":
         return isHold
-          ? gt("Computer’s turn ended early.")
-          : gt("Computer’s turn ended early. Tap Talk to continue.");
+          ? gt`Computer’s turn ended early.`
+          : gt`Computer’s turn ended early. Tap Talk to continue.`;
       case "speaking":
-        return isHold ? null : gt("Tap Interrupt to cut in.");
+        return isHold ? null : gt`Tap Interrupt to cut in.`;
       case "paused":
-        return isHold ? null : gt("Paused. Tap Talk to resume.");
+        return isHold ? null : gt`Paused. Tap Talk to resume.`;
       case "paused-silence":
-        return gt("Paused after silence. Tap Talk to resume.");
+        return gt`Paused after silence. Tap Talk to resume.`;
       case "missed":
-        return gt("Did not catch that. Still listening.");
+        return gt`Did not catch that. Still listening.`;
       case "send-failed":
         return isHold
-          ? gt("Could not send right now.")
-          : gt("Could not send right now. Tap Talk to retry.");
+          ? gt`Could not send right now.`
+          : gt`Could not send right now. Tap Talk to retry.`;
       default:
         return null;
     }
@@ -112,24 +112,22 @@ export function MobileCommanderVoiceChatBar(props: {
   ): string | null => {
     switch (code) {
       case "permission-denied":
-        return gt("Microphone permission is required for Voice Chat.");
+        return gt`Microphone permission is required for Voice Chat.`;
       case "mic-error":
-        return detail
-          ? gt("Microphone error: {detail}", { detail })
-          : gt("Could not access the microphone.");
+        return detail ? gt`Microphone error: ${{ detail }}` : gt`Could not access the microphone.`;
       case "transcribe-failed":
         return detail
-          ? gt("Transcription failed: {detail}", { detail })
+          ? gt`Transcription failed: ${{ detail }}`
           : isHold
-            ? gt("Could not transcribe this recording.")
-            : gt("Transcription failed. Tap Talk to retry.");
+            ? gt`Could not transcribe this recording.`
+            : gt`Transcription failed. Tap Talk to retry.`;
       default:
         return null;
     }
   };
 
   const detail =
-    (speech.error ? gt("Audio failed: {detail}", { detail: speech.error }) : null) ??
+    (speech.error ? gt`Audio failed: ${{ detail: speech.error }}` : null) ??
     formatError(voiceChat.errorCode, voiceChat.errorDetail) ??
     formatHint(voiceChat.hintCode) ??
     voiceChat.lastTranscript;
@@ -184,27 +182,25 @@ export function MobileCommanderVoiceChatBar(props: {
               onPress={() => mobileCommanderVoiceChat.retryAudio()}
               className="h-9 justify-center rounded-xl bg-subtle-strong px-3 active:opacity-80"
             >
-              <Text className="text-xs font-t3-semibold text-foreground">{gt("Retry audio")}</Text>
+              <Text className="text-xs font-t3-semibold text-foreground">{gt`Retry audio`}</Text>
             </Pressable>
           ) : null}
           {isHold ? null : voiceChat.phase === "listening" ? (
             <>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Send voice message now")}
+                accessibilityLabel={gt`Send voice message now`}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   mobileCommanderVoiceChat.sendNow();
                 }}
                 className="h-9 flex-row items-center gap-1 rounded-xl bg-primary px-3 active:opacity-80"
               >
-                <Text className="text-xs font-t3-semibold text-primary-foreground">
-                  {gt("Send")}
-                </Text>
+                <Text className="text-xs font-t3-semibold text-primary-foreground">{gt`Send`}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Pause Voice Chat")}
+                accessibilityLabel={gt`Pause Voice Chat`}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   mobileCommanderVoiceChat.togglePause();
@@ -217,7 +213,7 @@ export function MobileCommanderVoiceChatBar(props: {
           ) : voiceChat.phase === "speaking" ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Interrupt Computer and talk")}
+              accessibilityLabel={gt`Interrupt Computer and talk`}
               onPress={() => {
                 void Haptics.selectionAsync();
                 mobileCommanderVoiceChat.interruptAndListen();
@@ -225,12 +221,12 @@ export function MobileCommanderVoiceChatBar(props: {
               className="h-9 flex-row items-center gap-1 rounded-xl bg-subtle-strong px-3 active:opacity-80"
             >
               <SymbolView name="mic" size={14} tintColorClassName="accent-foreground" />
-              <Text className="text-xs font-t3-semibold text-foreground">{gt("Interrupt")}</Text>
+              <Text className="text-xs font-t3-semibold text-foreground">{gt`Interrupt`}</Text>
             </Pressable>
           ) : voiceChat.phase === "paused" || voiceChat.phase === "error" ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Resume talking to Computer")}
+              accessibilityLabel={gt`Resume talking to Computer`}
               onPress={() => {
                 void Haptics.selectionAsync();
                 mobileCommanderVoiceChat.togglePause();
@@ -238,13 +234,13 @@ export function MobileCommanderVoiceChatBar(props: {
               className="h-9 flex-row items-center gap-1 rounded-xl bg-primary px-3 active:opacity-80"
             >
               <SymbolView name="mic" size={14} tintColorClassName="accent-primary-foreground" />
-              <Text className="text-xs font-t3-semibold text-primary-foreground">{gt("Talk")}</Text>
+              <Text className="text-xs font-t3-semibold text-primary-foreground">{gt`Talk`}</Text>
             </Pressable>
           ) : null}
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("End Voice Chat")}
+            accessibilityLabel={gt`End Voice Chat`}
             onPress={() => {
               void Haptics.selectionAsync();
               mobileCommanderVoiceChat.stop();
