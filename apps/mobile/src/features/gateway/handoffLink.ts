@@ -5,8 +5,8 @@
  */
 
 const HANDOFF_ID = /^[0-9a-f]{32}$/;
-export const PREFERRED_HANDOFF_HOST = "t3.skofo.ca";
-export const HANDOFF_PATH_PREFIX = "/handoff/";
+const PREFERRED_HANDOFF_HOST = "t3.skofo.ca";
+const HANDOFF_PATH_PREFIX = "/handoff/";
 
 export function isHandoffId(value: unknown): value is string {
   return typeof value === "string" && HANDOFF_ID.test(value);
