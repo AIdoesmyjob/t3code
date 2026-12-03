@@ -833,19 +833,24 @@ it("selects the first matching base ref on Enter after searching", async () => {
   });
 });
 
+// The redesign names this scope "Branch changes" and renders inside the panel tab slots.
 it("hides the Turn submenu in the diff scope menu until a turn completes", async () => {
   using context = setup("origin/orphan");
   useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      <PanelTabSlotsContext
+        value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
+      >
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </PanelTabSlotsContext>
     </RegistryContext.Provider>,
   );
 
-  const scopeButton = screen.getByRole("button", { name: "Diff scope: Changes" });
+  const scopeButton = screen.getByRole("button", { name: "Diff scope: Branch changes" });
   await userEvent.click(scopeButton);
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Changes", exact: true }))
+    .element(page.getByRole("menuitemradio", { name: "Branch changes", exact: true }))
     .toBeVisible();
   await expect
     .element(page.getByRole("menuitemradio", { name: "Latest turn", exact: true }))
@@ -868,7 +873,11 @@ it("hides the Turn submenu in the diff scope menu until a turn completes", async
   ];
   await screen.rerender(
     <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      <PanelTabSlotsContext
+        value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
+      >
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </PanelTabSlotsContext>
     </RegistryContext.Provider>,
   );
 
