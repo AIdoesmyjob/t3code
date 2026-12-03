@@ -77,12 +77,12 @@ export function CommanderSidebarCard({
   }, [openCommander]);
 
   const subtitle = (() => {
-    if (working) return gt("Working...");
-    if (stats.blocked > 0) return gt("{count} waiting", { count: stats.blocked });
-    if (stats.failed > 0) return gt("{count} failed", { count: stats.failed });
-    if (stats.working > 0) return gt("{count} working", { count: stats.working });
-    if (stats.active > 0) return gt("{count} active", { count: stats.active });
-    return gt("Ready");
+    if (working) return gt`Working...`;
+    if (stats.blocked > 0) return gt`${{ count: stats.blocked }} waiting`;
+    if (stats.failed > 0) return gt`${{ count: stats.failed }} failed`;
+    if (stats.working > 0) return gt`${{ count: stats.working }} working`;
+    if (stats.active > 0) return gt`${{ count: stats.active }} active`;
+    return gt`Ready`;
   })();
 
   const dotClassName = working
@@ -107,10 +107,7 @@ export function CommanderSidebarCard({
       role="button"
       tabIndex={0}
       aria-current={isActive ? "page" : undefined}
-      aria-label={gt("Open Computer ({status}, {shortcut})", {
-        status: subtitle,
-        shortcut: shortcutHint,
-      })}
+      aria-label={gt`Open Computer (${{ status: subtitle }}, ${{ shortcut: shortcutHint }})`}
       onClick={() => onOpen(threadRef)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -147,7 +144,7 @@ export function CommanderSidebarCard({
           </Text>
           {unread ? (
             <span
-              aria-label={gt("New reply from Computer")}
+              aria-label={gt`New reply from Computer`}
               className="size-1.5 shrink-0 rounded-full bg-info"
             />
           ) : null}
@@ -166,14 +163,14 @@ export function CommanderSidebarCard({
                   type="button"
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("Open Computer to the side")}
+                  aria-label={gt`Open Computer to the side`}
                   onClick={handleOpenToSideClick}
                 >
                   <PanelRightIcon className="size-3.5" />
                 </Button>
               }
             />
-            <TooltipPopup>{gt("Open to the side")}</TooltipPopup>
+            <TooltipPopup>{gt`Open to the side`}</TooltipPopup>
           </Tooltip>
         </span>
 
@@ -184,14 +181,14 @@ export function CommanderSidebarCard({
                 type="button"
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt("Talk to Computer")}
+                aria-label={gt`Talk to Computer`}
                 onClick={handleVoiceClick}
               >
                 <MicIcon className="size-3.5" />
               </Button>
             }
           />
-          <TooltipPopup>{gt("Voice input ({shortcut})", { shortcut: shortcutHint })}</TooltipPopup>
+          <TooltipPopup>{gt`Voice input (${{ shortcut: shortcutHint }})`}</TooltipPopup>
         </Tooltip>
       </div>
     </div>
