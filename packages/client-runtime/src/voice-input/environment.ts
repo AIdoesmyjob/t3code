@@ -571,3 +571,5 @@ export const fetchEnvironmentSpeechBeep = (
     timeoutMs: 15_000,
     run: ({ client, headers }) => client.beep({ headers, payload: { kind } }),
   });
+
+  });
