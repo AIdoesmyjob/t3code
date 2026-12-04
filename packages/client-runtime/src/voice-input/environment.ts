@@ -382,4 +382,11 @@ export const fetchEnvironmentSpeechBeep = (
     ...(canSend ? { canSend } : {}),
     timeoutMs: 15_000,
     run: ({ client, headers }) => client.beep({ headers, payload: { kind } }),
+export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.unloadModel(),
+    run: ({ client, headers }) => client.unloadModel({ headers }),
   });

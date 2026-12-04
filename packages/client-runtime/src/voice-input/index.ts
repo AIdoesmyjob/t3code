@@ -29,6 +29,7 @@ export {
   postProcessEnvironmentTranscript,
   removeEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
+  unloadEnvironmentSpeechModel,
   transcribeEnvironmentPcm,
   fetchEnvironmentSpeechBeep,
   synthesizeEnvironmentSpeech,
