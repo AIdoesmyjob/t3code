@@ -23512,5 +23512,33 @@
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "be7ff035ead03fdb": [["shortcut"], " för att skicka"]
+  "be7ff035ead03fdb": [["shortcut"], " för att skicka"],
+  "b22081731a91c44d": [
+    ["results"],
+    "+ resultat i ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ]
+  ],
+  "3a11ba8042e776cd": [
+    ["results"],
+    " resultat i ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ]
+  ]
 }
