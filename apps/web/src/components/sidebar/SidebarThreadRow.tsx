@@ -2040,7 +2040,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       ((props.settlementSupported && variantAction === "settle") || showSnoozeButton
                         ? "group-has-[:focus-visible]/sidebar-status-slot:hidden group-any-hover/sidebar-row:hidden"
                         : "group-any-hover/sidebar-row:opacity-0"),
-                    snoozeMenuOpen && "hidden",
+                    // The open menu takes the row's hover; a Woke label stays in the layout, or the
+                    // buttons slide from under the pointer.
+                    snoozeMenuOpen && !isWoke && "hidden",
                   )}
                 >
                   {pendingSync ? (
