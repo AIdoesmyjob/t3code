@@ -2121,6 +2121,7 @@ const LayoutChatSurfaceBody = memo(function LayoutChatSurfaceBody({
     shownTarget.kind === "draft"
       ? `draft:${shownTarget.draftId}`
       : scopedThreadKey(shownTarget.threadRef),
+    true,
   );
   // Paint the pane before rendering ChatView in a separate task. Avoid transitions, whose
   // interruption can destroy the composer editor beneath the pane. The first frame after a

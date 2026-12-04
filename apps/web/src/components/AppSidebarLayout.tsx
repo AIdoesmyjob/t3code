@@ -600,6 +600,7 @@ export function AppSidebarLayout({
   });
   const pagePanelAnimationsSuppressed = usePanelNavigationSuppression(
     onChatRoute ? "chat" : pathname,
+    panelAnimationsActive,
   );
   const routePanelAnimationsActive = panelAnimationsActive && !pagePanelAnimationsSuppressed;
   const isOnDesignSystem =
