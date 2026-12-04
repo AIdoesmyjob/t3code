@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useParams, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useLocation, useMatches, useParams, useRouter, type AnyRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
@@ -599,8 +599,11 @@ export function AppSidebarLayout({
     strict: false,
     select: (params) => resolveThreadRouteTarget(params) !== null,
   });
+  // The rendered route, not the location: a navigation moves the location one commit before
+  // its route renders, and suppressing from there rendered the outgoing page once more.
+  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
   const pagePanelAnimationsSuppressed = usePanelNavigationSuppression(
-    onChatRoute ? "chat" : pathname,
+    onChatRoute ? "chat" : renderedPathname,
     panelAnimationsActive,
   );
   const routePanelAnimationsActive = panelAnimationsActive && !pagePanelAnimationsSuppressed;
