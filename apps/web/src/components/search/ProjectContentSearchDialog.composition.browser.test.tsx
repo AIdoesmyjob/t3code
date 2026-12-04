@@ -58,7 +58,9 @@ it.each([
   search.matches = search.matches.slice(0, lines).map((match) => ({ ...match, path: "a.ts" }));
   search.truncated = truncated;
   try {
-    await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
+    await using _screen = await render(
+      <ProjectContentSearchDialog onOpenChange={vi.fn()} escapeLabel="Close" />,
+    );
     expect(page.getByText(/results? in/).element().textContent).toBe(status);
   } finally {
     Object.assign(search, previous);
