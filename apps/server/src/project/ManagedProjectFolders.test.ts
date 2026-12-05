@@ -661,6 +661,12 @@ it.effect("removes the folder when the create is cancelled before the project ex
           readConfigValue: () => Effect.succeed(null),
           execute: () =>
             Deferred.succeed(scaffolding, undefined).pipe(Effect.andThen(Effect.never)),
+        }),
+      },
+    );
+  }),
+);
+
 it.effect(
   "removes an unowned named project folder on interrupt before commit so retry reuses the slug",
   () =>

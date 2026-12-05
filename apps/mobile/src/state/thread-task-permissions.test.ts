@@ -248,12 +248,11 @@ vi.mock("./use-remote-environment-registry", () => ({ setPendingConnectionError:
 import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
 import { useSelectedThreadRequests } from "./use-selected-thread-requests";
-import { questionAttachmentDraftKey } from "./question-attachments";
-import { startQuestionImagePreparation } from "./question-attachment-preparation";
-import { abortComposerDraftOperations } from "./composerDraftOperations";
 import { appAtomRegistry } from "./atom-registry";
 import { questionAttachmentDraftKey } from "./question-attachments";
 import { composerDraftsAtom } from "./use-composer-drafts";
+import { startQuestionImagePreparation } from "./question-attachment-preparation";
+import { abortComposerDraftOperations } from "./composerDraftOperations";
 
 const NO_SIDE_CHATS = { startSideChat: async () => false };
 

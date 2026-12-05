@@ -1335,7 +1335,8 @@ export function sortLogicalProjectsForSidebar<
 export function sortSidebarV2ProjectGroups<
   TProject extends LogicalSidebarProject,
   TThread extends ScopedSidebarThread &
-    Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,
+    Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage"> &
+    CommanderThreadLike,
 >(
   projects: readonly TProject[],
   threads: readonly TThread[],
@@ -1344,7 +1345,9 @@ export function sortSidebarV2ProjectGroups<
 ): TProject[] {
   return sortLogicalProjectsForSidebar(
     projects,
-    filterVisibleThreadListThreads(withoutCommanderThreads(threads), { delegatedUnderParent }),
+    filterVisibleThreadListThreads(withoutCommanderThreads(threads), {
+      delegatedUnderParent,
+    }),
     sortOrder,
   );
 }

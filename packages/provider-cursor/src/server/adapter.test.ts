@@ -3,7 +3,7 @@ import * as NodeHttp from "node:http";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { Agent, type InteractionUpdate } from "@cursor/sdk";
+import type { InteractionUpdate } from "@cursor/sdk";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import {
   CheckpointId,
@@ -3064,10 +3064,14 @@ describe("CursorAdapterV2", () => {
       );
       yield* Effect.promise(() => agent.send("Commit hello.txt."));
 
-      assert.deepEqual(yield* Deferred.await(backend.requestContext), {
+      const { raw: _raw, ...attribution } = yield* Deferred.await(backend.requestContext);
+      assert.deepEqual(attribution, {
         commitAttributionMessage: undefined,
         prAttributionMessage: undefined,
       });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.live("loads ancestor Cursor rules and excludes symlinks to unrelated files", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -3119,7 +3123,7 @@ describe("CursorAdapterV2", () => {
       );
       yield* Effect.promise(() => agent.send("What is 17 + 25?"));
 
-      const context = yield* Deferred.await(backend.requestContext);
+      const context = (yield* Deferred.await(backend.requestContext)).raw;
       assert.isTrue(context.includes("Ancestor markdown fixture."));
       assert.isTrue(context.includes("Ancestor Cursor fixture."));
       assert.isFalse(context.includes("Unrelated fixture."));
@@ -4250,7 +4254,11 @@ const scopedProcessEnv = (values: Record<string, string>) =>
 // Loopback stand-in for Cursor's backend: it asks the local SDK runtime for its request
 // context over RunSSE and decodes the RequestContext the SDK appends back (agent.v1 protos).
 const fakeCursorBackend = Effect.gen(function* () {
-  const requestContext = yield* Deferred.make<Buffer>();
+  const requestContext = yield* Deferred.make<{
+    readonly commitAttributionMessage: string | undefined;
+    readonly prAttributionMessage: string | undefined;
+    readonly raw: Buffer;
+  }>();
   const requestContextExec = protoField(
     2,
     Buffer.concat([Buffer.from([0x08, 0x01]), protoField(15, Buffer.from("ctx")), protoField(10)]),
@@ -4286,7 +4294,11 @@ const fakeCursorBackend = Effect.gen(function* () {
               requestContext,
               context === undefined
                 ? Effect.die(new Error("RequestContextSuccess carried no RequestContext"))
-                : Effect.succeed(context),
+                : Effect.succeed({
+                    commitAttributionMessage: protoGet(context, 26)?.toString(),
+                    prAttributionMessage: protoGet(context, 27)?.toString(),
+                    raw: context,
+                  }),
             );
           }
           response.setHeader("content-type", "application/proto");

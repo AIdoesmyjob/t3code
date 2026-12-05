@@ -61,6 +61,8 @@ describe("gitLabReferenceAutolinks", () => {
     expect(
       gitLabReferenceAutolinks("See !5", "https://git.example.com/acme/web").map(({ url }) => url),
     ).toEqual(["https://git.example.com/acme/web/-/merge_requests/5"]);
+  });
+
   it("links commits followed by sentence punctuation", () => {
     expect(linked("Fixed in abcdef1. (see abcdef2). Fixed in abcdef3... api@abcdef7.")).toEqual([
       ["abcdef1", "https://gitlab.com/team/apps/web/-/commit/abcdef1", "commit"],

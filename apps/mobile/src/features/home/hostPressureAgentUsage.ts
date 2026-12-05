@@ -1,6 +1,7 @@
 import type { HostPressureAgent } from "@t3tools/contracts";
-import { formatBytes } from "@t3tools/shared/formatBytes";
 import { part, plural, type useGT } from "gt-react-native";
+
+import { formatBytes } from "../../lib/formatBytes";
 
 /** Memory or cores, whichever the server ranked agents by. */
 export function hostPressureAgentUsage(

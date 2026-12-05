@@ -268,14 +268,6 @@ function updateFeedFixture({ feed, pointer }) {
   return options;
 }
 
-test("update feed check waits for a nightly published moments ago to reach the feed", async () => {
-  const options = updateFeedFixture({
-    feed: [atomFeed([OLDER]), atomFeed([NEWEST, OLDER])],
-    pointer: Response.json({ tag_name: NEWEST }),
-  });
-  const { feedNightly } = await readNightlyUpdateFeed(options);
-  assert.equal(feedNightly, NEWEST);
-  assert.deepEqual(options.sleeps, [30_000]);
 test("update feed check reads the pointer again after a stray error status", async () => {
   const options = updateFeedFixture({
     feed: atomFeed([NEWEST]),
@@ -285,6 +277,16 @@ test("update feed check reads the pointer again after a stray error status", asy
   const { pointerTag } = await readNightlyUpdateFeed(options);
   assert.equal(pointerTag, NEWEST);
   assert.deepEqual(options.sleeps, [10_000]);
+});
+
+test("update feed check waits for a nightly published moments ago to reach the feed", async () => {
+  const options = updateFeedFixture({
+    feed: [atomFeed([OLDER]), atomFeed([NEWEST, OLDER])],
+    pointer: Response.json({ tag_name: NEWEST }),
+  });
+  const { feedNightly } = await readNightlyUpdateFeed(options);
+  assert.equal(feedNightly, NEWEST);
+  assert.deepEqual(options.sleeps, [30_000]);
 });
 
 const missing = () => new Response("Not Found", { status: 404 });

@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   createProviderWorkspaceSnapshotRefreshAtomFamily,
   getProviderSkillsForSlashMenu,
-  hasCompleteProviderWorkspaceSnapshot,
   getProviderSlashCommandsForSlashMenu,
+  hasCompleteProviderWorkspaceSnapshot,
   isProviderWorkspaceSnapshotScanning,
   isSkillReloadCommand,
   resolveProviderSkillsForCwd,
@@ -87,12 +87,6 @@ describe("getProviderSkillsForSlashMenu", () => {
   });
 });
 
-describe("isSkillReloadCommand", () => {
-  it("matches only a bare reload command", () => {
-    expect(isSkillReloadCommand(" /reload-skills\n")).toBe(true);
-    expect(isSkillReloadCommand("/Reload-Plugins")).toBe(true);
-    expect(isSkillReloadCommand("/reload-skills then use it")).toBe(false);
-    expect(isSkillReloadCommand("reload-skills")).toBe(false);
 describe("getProviderSlashCommandsForSlashMenu", () => {
   // Claude Code reports each user-invocable skill both as a skill and as a native command.
   const skills = [
@@ -105,6 +99,15 @@ describe("getProviderSlashCommandsForSlashMenu", () => {
     expect(
       getProviderSlashCommandsForSlashMenu(slashCommands, skills).map((command) => command.name),
     ).toEqual(["compact"]);
+  });
+});
+
+describe("isSkillReloadCommand", () => {
+  it("matches only a bare reload command", () => {
+    expect(isSkillReloadCommand(" /reload-skills\n")).toBe(true);
+    expect(isSkillReloadCommand("/Reload-Plugins")).toBe(true);
+    expect(isSkillReloadCommand("/reload-skills then use it")).toBe(false);
+    expect(isSkillReloadCommand("reload-skills")).toBe(false);
   });
 });
 

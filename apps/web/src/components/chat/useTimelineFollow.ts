@@ -167,6 +167,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const {
     legendListRef,
     composerTimelineInset,
+    routeThreadKey,
     activeThreadKey,
     isServerThread,
     serverProjection,

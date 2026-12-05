@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
   claimThreadOpen,
@@ -125,21 +125,12 @@ type PaletteActiveThread = {
   readonly id: ThreadId;
 };
 
-function useRecentThreads(
-  activeThread: PaletteActiveThread | null,
-  delegatedUnderParent: ReadonlySet<string>,
-) {
+function useRecentThreads(activeThread: PaletteActiveThread | null) {
   const threads = useVisibleThreadShells();
   const { projectByKey } = useProjectLookups();
-  return threads
+  return filterSearchableThreads(threads)
     .filter(
       (thread) =>
-        thread.archivedAt === null &&
-        !isShownUnderParent(
-          { environmentId: thread.environmentId, threadId: thread.id },
-          thread.lineage,
-          delegatedUnderParent,
-        ) &&
         !(thread.id === activeThread?.id && thread.environmentId === activeThread.environmentId),
     )
     .map((thread) => ({
@@ -169,7 +160,7 @@ function useThreadActionItems(input: {
   const messages = useMessages();
   const gt = useGT();
   const threads = useVisibleThreadShells();
-  const recentThreads = useRecentThreads(activeThread, delegatedUnderParent);
+  const recentThreads = useRecentThreads(activeThread);
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useProviderEntryByEnvironmentAndInstanceId();
@@ -179,7 +170,6 @@ function useThreadActionItems(input: {
   const threadItems = buildThreadActionItems(
     {
       threads: includeAllThreads ? threads : recentThreads,
-      delegatedUnderParent,
       ...(environments.length > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
@@ -280,7 +270,12 @@ export function useCommandPaletteThreadItems(input: {
   readonly includeAllThreads: boolean;
   readonly hasInteractedWithResults?: boolean;
 }) {
-  const { activeThread, threadSearchQuery, includeAllThreads } = input;
+  const {
+    activeThread,
+    threadSearchQuery,
+    includeAllThreads,
+    hasInteractedWithResults = false,
+  } = input;
   const messages = useMessages();
   const navigate = useNavigate();
   const messageSearch = useConnectedThreadSearch(threadSearchQuery);

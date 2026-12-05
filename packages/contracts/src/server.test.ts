@@ -175,22 +175,6 @@ describe("OtlpEndpointCheckInput", () => {
   });
 });
 
-describe("ServerConfig legacy client layout", () => {
-  it("retains older servers' layout only in the config migration path", () => {
-    const legacySettings = { layout: { newTabPosition: "end" }, responseStreamingMode: "turn" };
-    const configSettings = decodeServerConfigSettings(legacySettings);
-    expect(configSettings.layout).toEqual({ ...DEFAULT_LAYOUT_SETTINGS, newTabPosition: "end" });
-    expect(decodeServerSettings(legacySettings)).not.toHaveProperty("layout");
-    expect(configSettings.responseStreamingMode).toBe("turn");
-  });
-
-  it("ignores malformed legacy layout without resetting server preferences", () => {
-    const configSettings = decodeServerConfigSettings({
-      layout: { template: "retired-shape" },
-      responseStreamingMode: "turn",
-    });
-    expect(configSettings.layout).toBeUndefined();
-    expect(configSettings.responseStreamingMode).toBe("turn");
 describe("model capability profiles", () => {
   const effort = {
     id: "effort",
@@ -264,5 +248,24 @@ describe("model capability profiles", () => {
       "effort",
     ]);
     expect(rebuilt[1]).toEqual(next[1]);
+  });
+});
+
+describe("ServerConfig legacy client layout", () => {
+  it("retains older servers' layout only in the config migration path", () => {
+    const legacySettings = { layout: { newTabPosition: "end" }, responseStreamingMode: "turn" };
+    const configSettings = decodeServerConfigSettings(legacySettings);
+    expect(configSettings.layout).toEqual({ ...DEFAULT_LAYOUT_SETTINGS, newTabPosition: "end" });
+    expect(decodeServerSettings(legacySettings)).not.toHaveProperty("layout");
+    expect(configSettings.responseStreamingMode).toBe("turn");
+  });
+
+  it("ignores malformed legacy layout without resetting server preferences", () => {
+    const configSettings = decodeServerConfigSettings({
+      layout: { template: "retired-shape" },
+      responseStreamingMode: "turn",
+    });
+    expect(configSettings.layout).toBeUndefined();
+    expect(configSettings.responseStreamingMode).toBe("turn");
   });
 });

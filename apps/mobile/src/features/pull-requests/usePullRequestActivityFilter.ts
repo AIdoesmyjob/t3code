@@ -4,10 +4,7 @@ import { useState } from "react";
 import type { PullRequestActivityVisibility } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  DEFAULT_ACTIVITY_FILTER,
-  type ActivityFilter,
-} from "@t3tools/client-runtime/pull-request-activity-filter";
+import { DEFAULT_ACTIVITY_FILTER, type ActivityFilter } from "./pullRequestActivityFilter";
 
 const SHOW_EVERYTHING: PullRequestActivityVisibility = { bots: true, resolved: true };
 

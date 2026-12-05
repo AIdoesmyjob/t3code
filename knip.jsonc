@@ -120,6 +120,19 @@
       // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
     },
+    // Skofo: our Android app keeps its own copies of these, so the helpers upstream's mobile app
+    // imports have no caller here; kept unchanged to stay mergeable.
+    "packages/client-runtime": {
+      "ignoreIssues": {
+        "src/state/homeProjectScopes.ts": ["exports"],
+        "src/state/threadOrder.ts": ["exports"],
+        "src/state/threadProviderInstance.ts": ["exports"],
+        "src/work-log/threadFeed.ts": ["exports"],
+      },
+    },
+    "packages/shared": {
+      "ignoreIssues": { "src/mobileTheme.ts": ["exports"] },
+    },
     "apps/mobile-nitro": {
       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
       "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],

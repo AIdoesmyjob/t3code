@@ -50,9 +50,9 @@ import { vcsEnvironment } from "./vcs";
 import { composerPullRequests } from "./pull-requests";
 import {
   buildCheckpointDiffTargets,
+  normalizeComposerPathSearchQuery,
   type CheckpointDiffTarget,
-} from "@t3tools/client-runtime/state/threads";
-import { normalizeComposerPathSearchQuery } from "./queryTargets";
+} from "./queryTargets";
 
 const COMPOSER_PATH_SEARCH_DEBOUNCE_MS = 200;
 const COMPOSER_PATH_SEARCH_LIMIT = 20;

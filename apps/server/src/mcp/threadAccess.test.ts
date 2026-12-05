@@ -62,6 +62,17 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
   }),
 );
 
+it.effect("points an attached thread's thread_ context id at the thread it names", () =>
+  Effect.gen(function* () {
+    const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));
+
+    expect(error.code).toBe("thread_not_found");
+    expect(error.message).toBe(
+      `The thread was not found. Did you mean \`${bareId}\`? ${linksHint}`,
+    );
+  }),
+);
+
 it.effect("points a bare launch hash at the mcp:launch: thread it belongs to", () =>
   Effect.gen(function* () {
     const hash = "3f9a1c0be47d25a86e1f0c9d4b7a2e5f8c3d6b9a0e1f4c7d2a5b8e0f3c6d9a1b";
@@ -128,14 +139,6 @@ it.effect("points an unencoded delegated-task id at the encoded thread it belong
 
     expect(error.code).toBe("thread_not_found");
     expect(error.message).toContain(`\`${encoded}\``);
-it.effect("points an attached thread's thread_ context id at the thread it names", () =>
-  Effect.gen(function* () {
-    const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));
-
-    expect(error.code).toBe("thread_not_found");
-    expect(error.message).toBe(
-      `The thread was not found. Did you mean \`${bareId}\`? ${linksHint}`,
-    );
   }),
 );
 

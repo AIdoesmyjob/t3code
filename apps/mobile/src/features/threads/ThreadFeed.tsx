@@ -264,7 +264,7 @@ import {
   type ThreadFeedLatestRun,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "../../lib/threadActivity";
 import {
   historyGapSeamsByRow,
   type ThreadHistoryGapSeam,

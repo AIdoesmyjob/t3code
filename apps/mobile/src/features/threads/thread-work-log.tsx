@@ -81,7 +81,7 @@ import {
   formatItemFullDetail,
   type ThreadFeedActivity,
   workEntryRowLabel,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "../../lib/threadActivity";
 import {
   isJsonToolText,
   threadReadTarget,

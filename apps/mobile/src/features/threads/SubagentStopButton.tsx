@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import type { EnvironmentId, OrchestrationV2Subagent } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -10,7 +9,10 @@ import { IconButton } from "../../components/ui/IconButton";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
+import {
+  resolveSubagentRowPresentation,
+  resolveSubagentStopTarget,
+} from "./threadAgentsPresentation";
 
 export function SubagentStopButton(props: {
   readonly environmentId: EnvironmentId;

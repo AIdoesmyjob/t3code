@@ -641,16 +641,16 @@ importers:
         specifier: 58.0.29
         version: 58.0.29(patch_hash=2346ac02073363a401e85357e541055e9737bcbc1cdcb63e056cda9368fa79f6)(42c7be4588843feb6ee509b683b9836c)
       '@formatjs/intl-displaynames':
-        specifier: 'catalog:'
+        specifier: 6.8.13
         version: 6.8.13
       '@formatjs/intl-getcanonicallocales':
-        specifier: 'catalog:'
+        specifier: 2.5.6
         version: 2.5.6
       '@formatjs/intl-locale':
-        specifier: 'catalog:'
+        specifier: 4.2.13
         version: 4.2.13
       '@formatjs/intl-pluralrules':
-        specifier: 'catalog:'
+        specifier: 5.4.6
         version: 5.4.6
       '@legendapp/list':
         specifier: 3.9.0

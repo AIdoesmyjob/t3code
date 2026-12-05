@@ -489,7 +489,7 @@ it("keeps a shared hover card open during diagonal travel across a lower sibling
             side="right"
             align="start"
             sideOffset={4}
-            variant="glass"
+            variant="popover"
             label={<div>Top row details</div>}
             render={<div className="flex h-12 items-center justify-between px-2" />}
           >
@@ -498,7 +498,7 @@ it("keeps a shared hover card open during diagonal travel across a lower sibling
               side="right"
               align="start"
               sideOffset={0}
-              variant="glass"
+              variant="popover"
               label={
                 <div className="flex w-44 flex-col gap-2 py-2">
                   <div>PR #7583</div>
@@ -515,7 +515,7 @@ it("keeps a shared hover card open during diagonal travel across a lower sibling
             side="right"
             align="start"
             sideOffset={4}
-            variant="glass"
+            variant="popover"
             label={<div>Second row details</div>}
             render={<div className="flex h-12 items-center px-2" />}
           >
