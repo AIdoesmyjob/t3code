@@ -6,6 +6,7 @@
     "./appIcons": {
       "types": "./src/appIcons.ts",
       "import": "./src/appIcons.ts"
+    },
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
