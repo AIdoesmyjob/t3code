@@ -558,9 +558,10 @@ describe("evaluatePullRequestWatch", () => {
       noRemarks,
     );
     assert.isFalse(blocked.next.passed);
+    // Skofo: a pass this head already told is not news again after a pending read.
     assert.deepEqual(
       evaluatePullRequestWatch(blocked.next, detail({ checks: [bot] }), noRemarks).changes,
-      [{ kind: "checks-passed", count: 1, required: false }],
+      [],
     );
   });
 
