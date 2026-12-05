@@ -23737,5 +23737,86 @@
   "5a91caa9e89d9378": "Definições",
   "bf25ea7a59cfa33d": "Precisam de você",
   "ff20ebd6cbe36638": "Todas as execuções",
-  "fde4e843d123ffe2": "Fechar aba"
+  "fde4e843d123ffe2": "Fechar aba",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " camada da pilha até #", ["number"]],
+        "other": [["label"], ", ", ["count"], " camadas da pilha até #", ["number"]]
+      }
+    ]
+  ],
+  "6e0ac92f285866e9": ["Indisponível neste servidor: ", ["hint"]],
+  "a033a865a7861bfe": ["Autenticado como ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Autenticado como ", ["account"]],
+  "2dd1b3ac133792fd": ["Autenticado · ", ["detail"]],
+  "c00323370f90cbca": ["Disponível. ", ["hint"]],
+  "42ea98e35c9634c1": ["Todos os hosts do ", ["provider"], " estão desativados."],
+  "b614bcadc63db44f": [
+    "Não autenticado neste servidor. Entre com a ferramenta ",
+    ["tool"],
+    " no host do servidor ou salve um token aqui."
+  ],
+  "98ab3de98919a4ea": ["Não foi possível verificar o ", ["provider"], ". ", ["detail"]],
+  "7c3356f5c9b20257": "<1min",
+  "be0b1613de92e6ea": [["count"], "min"],
+  "2623428ac6566efa": [["count"], "h"],
+  "0494da6b334ce1dc": [["count"], "d"],
+  "99176868269d7231": "Mais",
+  "d45dc451f6f567a2": "Organizar",
+  "768276567a03861e": "Concluir",
+  "9d8419ae066f8832": "Reordenar",
+  "a0e3354bdf2fe7d5": "Fixar",
+  "08a29ac62ed7b44d": "Desafixar",
+  "912fa18b4e5bb780": "Reabrir",
+  "1fd83569bffef27c": "Cancelar adiamento",
+  "710b4429b8e77959": "Você está offline",
+  "73ae933280f91012": "Sincronizando threads...",
+  "4b1d10bc052bf149": "Carregando threads...",
+  "b657e8b493467eb8": ["Reconectando a ", ["environment"]],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Reconectando ", ["count"], " ambiente"],
+        "other": ["Reconectando ", ["count"], " ambientes"]
+      }
+    ]
+  ],
+  "5bd53cc3c8ecec50": "Carregando ambientes",
+  "06a6837ef2355d03": "Verificando os ambientes salvos neste dispositivo.",
+  "e5739bec88e46560": "Adicione um ambiente para carregar projetos e iniciar sessões de programação.",
+  "a1b1ad7638c27b05": "O ambiente salvo está offline. Verifique a URL ou inicie o ambiente e tente novamente.",
+  "4232ec1946495fe2": "Carregando threads",
+  "45309e4e87cd56db": "Conectando ao ambiente",
+  "552e6bb504844616": "Carregando projetos e threads do ambiente salvo.",
+  "78ae0b1006dcefe8": "Nenhum projeto encontrado",
+  "f5fc4bc69775b43d": "O ambiente conectado não informou nenhum projeto.",
+  "7c2012f984145017": "Crie uma tarefa para iniciar um novo runtime de programação em um dos seus projetos conectados.",
+  "7e2c9d593ebbeb07": [["path"], " e mais ", ["count"]],
+  "812f4df4864ba0f4": "Comando",
+  "e2927f34730718d0": "Interrupção solicitada",
+  "dd4c9171aa1932db": "Contexto transferido",
+  "93518930036bf744": "Thread ramificada",
+  "680804065f42e3a9": "Thread criada",
+  "804788512db53b4b": ["Vincular ", ["target"]],
+  "91fd96002f12aebc": "Plano atualizado",
+  "f43267cdde770d6a": "Mensagem do assistente",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo alterado"],
+        "other": [["count"], " arquivos alterados"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " concluídos"],
+  "91c3bfc16eff1f65": "Pesquisa de arquivos",
+  "1f04bb13e0cc55da": "Ferramenta",
+  "5ede12d8455e7071": "Trabalho anterior"
 }

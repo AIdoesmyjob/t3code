@@ -157,7 +157,7 @@ import {
   useMobileCommanderSpeechState,
 } from "../commander/mobileCommanderSpeech";
 import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
-import { resumeThread } from "./resume-thread";
+import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,

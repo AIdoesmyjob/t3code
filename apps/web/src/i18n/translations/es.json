@@ -23769,5 +23769,86 @@
   "5a91caa9e89d9378": "Definiciones",
   "bf25ea7a59cfa33d": "Te necesitan",
   "ff20ebd6cbe36638": "Todas las ejecuciones",
-  "fde4e843d123ffe2": "Cerrar pestaña"
+  "fde4e843d123ffe2": "Cerrar pestaña",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " capa de la pila hasta #", ["number"]],
+        "other": [["label"], ", ", ["count"], " capas de la pila hasta #", ["number"]]
+      }
+    ]
+  ],
+  "6e0ac92f285866e9": ["No disponible en este servidor: ", ["hint"]],
+  "a033a865a7861bfe": ["Autenticado como ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Autenticado como ", ["account"]],
+  "2dd1b3ac133792fd": ["Autenticado · ", ["detail"]],
+  "c00323370f90cbca": ["Disponible. ", ["hint"]],
+  "42ea98e35c9634c1": ["Todos los hosts de ", ["provider"], " están desactivados."],
+  "b614bcadc63db44f": [
+    "No autenticado en este servidor. Inicia sesión con la herramienta ",
+    ["tool"],
+    " en el host del servidor o guarda un token aquí."
+  ],
+  "98ab3de98919a4ea": ["No se pudo verificar ", ["provider"], ". ", ["detail"]],
+  "7c3356f5c9b20257": "<1 min",
+  "be0b1613de92e6ea": [["count"], " min"],
+  "2623428ac6566efa": [["count"], " h"],
+  "0494da6b334ce1dc": [["count"], " d"],
+  "99176868269d7231": "Más",
+  "d45dc451f6f567a2": "Organizar",
+  "768276567a03861e": "Resolver",
+  "9d8419ae066f8832": "Reordenar",
+  "a0e3354bdf2fe7d5": "Fijar",
+  "08a29ac62ed7b44d": "Desfijar",
+  "912fa18b4e5bb780": "Quitar de resueltos",
+  "1fd83569bffef27c": "Cancelar posposición",
+  "710b4429b8e77959": "Estás sin conexión",
+  "73ae933280f91012": "Sincronizando hilos...",
+  "4b1d10bc052bf149": "Cargando hilos...",
+  "b657e8b493467eb8": ["Reconectando con ", ["environment"]],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Reconectando ", ["count"], " entorno"],
+        "other": ["Reconectando ", ["count"], " entornos"]
+      }
+    ]
+  ],
+  "5bd53cc3c8ecec50": "Cargando entornos",
+  "06a6837ef2355d03": "Comprobando los entornos guardados en este dispositivo.",
+  "e5739bec88e46560": "Añade un entorno para cargar proyectos e iniciar sesiones de código.",
+  "a1b1ad7638c27b05": "El entorno guardado está sin conexión. Revisa la URL o inicia el entorno y vuelve a intentarlo.",
+  "4232ec1946495fe2": "Cargando hilos",
+  "45309e4e87cd56db": "Conectando con el entorno",
+  "552e6bb504844616": "Cargando proyectos e hilos del entorno guardado.",
+  "78ae0b1006dcefe8": "No se encontraron proyectos",
+  "f5fc4bc69775b43d": "El entorno conectado no informó de ningún proyecto.",
+  "7c2012f984145017": "Crea una tarea para iniciar un nuevo entorno de código en uno de tus proyectos conectados.",
+  "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
+  "812f4df4864ba0f4": "Comando",
+  "e2927f34730718d0": "Interrupción solicitada",
+  "dd4c9171aa1932db": "Contexto traspasado",
+  "93518930036bf744": "Hilo bifurcado",
+  "680804065f42e3a9": "Hilo creado",
+  "804788512db53b4b": ["Vincular ", ["target"]],
+  "91fd96002f12aebc": "Plan actualizado",
+  "f43267cdde770d6a": "Mensaje del asistente",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo modificado"],
+        "other": [["count"], " archivos modificados"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " completados"],
+  "91c3bfc16eff1f65": "Búsqueda de archivos",
+  "1f04bb13e0cc55da": "Herramienta",
+  "5ede12d8455e7071": "Trabajo anterior"
 }

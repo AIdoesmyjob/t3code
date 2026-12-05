@@ -23834,5 +23834,86 @@
   "5a91caa9e89d9378": "Definitionen",
   "bf25ea7a59cfa33d": "Braucht dich",
   "ff20ebd6cbe36638": "Alle Läufe",
-  "fde4e843d123ffe2": "Tab schließen"
+  "fde4e843d123ffe2": "Tab schließen",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " Stack-Ebene bis #", ["number"]],
+        "other": [["label"], ", ", ["count"], " Stack-Ebenen bis #", ["number"]]
+      }
+    ]
+  ],
+  "6e0ac92f285866e9": ["Auf diesem Server nicht verfügbar: ", ["hint"]],
+  "a033a865a7861bfe": ["Authentifiziert als ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Authentifiziert als ", ["account"]],
+  "2dd1b3ac133792fd": ["Authentifiziert · ", ["detail"]],
+  "c00323370f90cbca": ["Verfügbar. ", ["hint"]],
+  "42ea98e35c9634c1": ["Alle ", ["provider"], "-Hosts sind ausgeschaltet."],
+  "b614bcadc63db44f": [
+    "Auf diesem Server nicht authentifiziert. Melde dich mit dem Tool ",
+    ["tool"],
+    " auf dem Server-Host an oder speichere hier ein Token."
+  ],
+  "98ab3de98919a4ea": [["provider"], " konnte nicht überprüft werden. ", ["detail"]],
+  "7c3356f5c9b20257": "<1 Min.",
+  "be0b1613de92e6ea": [["count"], " Min."],
+  "2623428ac6566efa": [["count"], " Std."],
+  "0494da6b334ce1dc": [["count"], " T."],
+  "99176868269d7231": "Mehr",
+  "d45dc451f6f567a2": "Anordnen",
+  "768276567a03861e": "Erledigen",
+  "9d8419ae066f8832": "Neu anordnen",
+  "a0e3354bdf2fe7d5": "Anheften",
+  "08a29ac62ed7b44d": "Loslösen",
+  "912fa18b4e5bb780": "Erledigt aufheben",
+  "1fd83569bffef27c": "Zurückstellen aufheben",
+  "710b4429b8e77959": "Du bist offline",
+  "73ae933280f91012": "Threads werden synchronisiert...",
+  "4b1d10bc052bf149": "Threads werden geladen...",
+  "b657e8b493467eb8": ["Verbindung zu ", ["environment"], " wird wiederhergestellt"],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Verbindung zu ", ["count"], " Umgebung wird wiederhergestellt"],
+        "other": ["Verbindung zu ", ["count"], " Umgebungen wird wiederhergestellt"]
+      }
+    ]
+  ],
+  "5bd53cc3c8ecec50": "Umgebungen werden geladen",
+  "06a6837ef2355d03": "Gespeicherte Umgebungen auf diesem Gerät werden geprüft.",
+  "e5739bec88e46560": "Füge eine Umgebung hinzu, um Projekte zu laden und Coding-Sitzungen zu starten.",
+  "a1b1ad7638c27b05": "Die gespeicherte Umgebung ist offline. Prüfe die URL oder starte die Umgebung und versuch es dann erneut.",
+  "4232ec1946495fe2": "Threads werden geladen",
+  "45309e4e87cd56db": "Verbindung zur Umgebung wird hergestellt",
+  "552e6bb504844616": "Projekte und Threads werden aus der gespeicherten Umgebung geladen.",
+  "78ae0b1006dcefe8": "Keine Projekte gefunden",
+  "f5fc4bc69775b43d": "Die verbundene Umgebung hat keine Projekte gemeldet.",
+  "7c2012f984145017": "Erstelle eine Aufgabe, um eine neue Coding-Laufzeit in einem deiner verbundenen Projekte zu starten.",
+  "7e2c9d593ebbeb07": [["path"], " +", ["count"], " weitere"],
+  "812f4df4864ba0f4": "Befehl",
+  "e2927f34730718d0": "Unterbrechung angefordert",
+  "dd4c9171aa1932db": "Kontext übergeben",
+  "93518930036bf744": "Thread geforkt",
+  "680804065f42e3a9": "Thread erstellt",
+  "804788512db53b4b": [["target"], " verknüpfen"],
+  "91fd96002f12aebc": "Plan aktualisiert",
+  "f43267cdde770d6a": "Assistentennachricht",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " geänderte Datei"],
+        "other": [["count"], " geänderte Dateien"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " abgeschlossen"],
+  "91c3bfc16eff1f65": "Dateisuche",
+  "1f04bb13e0cc55da": "Tool",
+  "5ede12d8455e7071": "Frühere Arbeit"
 }

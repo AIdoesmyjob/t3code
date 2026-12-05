@@ -9,7 +9,6 @@ import {
 } from "@t3tools/client-runtime/pull-request-query";
 import {
   ProjectId,
-  resolvePullRequestAuthorFilter,
   type EnvironmentId,
   type PullRequestDiffStat,
   type PullRequestListEntry,
@@ -19,8 +18,6 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { msg, plural, part } from "gt-react-native";
-import type { PullRequestListControls } from "../../persistence/mobile-preferences";
-import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { compareTimestamps } from "../../lib/time";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -216,42 +213,6 @@ export function withShownPullRequestStats(
     return { ...entry, additions: stat.additions, deletions: stat.deletions };
   });
   return changed ? next : entries;
-}
-
-export function pullRequestListRowsAreEqual(
-  previous: EnvironmentPullRequestListEntry,
-  next: EnvironmentPullRequestListEntry,
-) {
-  return (
-    previous === next ||
-    (previous.environmentId === next.environmentId &&
-      previous.projectId === next.projectId &&
-      previous.host === next.host &&
-      previous.repository === next.repository &&
-      previous.number === next.number &&
-      previous.title === next.title &&
-      previous.url === next.url &&
-      previous.state === next.state &&
-      previous.visibility === next.visibility &&
-      previous.isDraft === next.isDraft &&
-      previous.mergeability === next.mergeability &&
-      previous.baseBranch === next.baseBranch &&
-      previous.updatedAt === next.updatedAt &&
-      previous.additions === next.additions &&
-      previous.deletions === next.deletions &&
-      previous.checksState === next.checksState &&
-      previous.reviewDecision === next.reviewDecision &&
-      previous.viewerReviewRequested === next.viewerReviewRequested &&
-      previous.author?.login === next.author?.login &&
-      previous.author?.avatarUrl === next.author?.avatarUrl &&
-      previous.stack?.position === next.stack?.position &&
-      previous.stack?.size === next.stack?.size &&
-      previous.labels.length === next.labels.length &&
-      previous.labels.every(
-        (label, index) =>
-          label.name === next.labels[index]?.name && label.color === next.labels[index]?.color,
-      ))
-  );
 }
 
 export function mergeEnvironmentPullRequestPages(
@@ -594,9 +555,4 @@ export function pullRequestListDiffStatsLabel(
       },
     )}`,
   );
-}
-
-export function pullRequestLabelColor(color: string | null) {
-  const hex = color?.replace(/^#/, "");
-  return hex && /^[\da-f]{6}$/i.test(hex) ? `#${hex}` : null;
 }

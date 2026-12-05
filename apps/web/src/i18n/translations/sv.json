@@ -23619,5 +23619,86 @@
   "5a91caa9e89d9378": "Definitioner",
   "bf25ea7a59cfa33d": "Behöver dig",
   "ff20ebd6cbe36638": "Alla körningar",
-  "fde4e843d123ffe2": "Stäng flik"
+  "fde4e843d123ffe2": "Stäng flik",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " stacklager till och med #", ["number"]],
+        "other": [["label"], ", ", ["count"], " stacklager till och med #", ["number"]]
+      }
+    ]
+  ],
+  "6e0ac92f285866e9": ["Inte tillgängligt på den här servern: ", ["hint"]],
+  "a033a865a7861bfe": ["Autentiserad som ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Autentiserad som ", ["account"]],
+  "2dd1b3ac133792fd": ["Autentiserad · ", ["detail"]],
+  "c00323370f90cbca": ["Tillgänglig. ", ["hint"]],
+  "42ea98e35c9634c1": ["Alla värdar för ", ["provider"], " är avstängda."],
+  "b614bcadc63db44f": [
+    "Inte autentiserad på den här servern. Logga in med verktyget ",
+    ["tool"],
+    " på servervärden eller spara en token här."
+  ],
+  "98ab3de98919a4ea": ["Kunde inte verifiera ", ["provider"], ". ", ["detail"]],
+  "7c3356f5c9b20257": "<1 min",
+  "be0b1613de92e6ea": [["count"], " min"],
+  "2623428ac6566efa": [["count"], " h"],
+  "0494da6b334ce1dc": [["count"], " d"],
+  "99176868269d7231": "Mer",
+  "d45dc451f6f567a2": "Ordna",
+  "768276567a03861e": "Markera som klar",
+  "9d8419ae066f8832": "Ändra ordning",
+  "a0e3354bdf2fe7d5": "Fäst",
+  "08a29ac62ed7b44d": "Lossa",
+  "912fa18b4e5bb780": "Markera som ej klar",
+  "1fd83569bffef27c": "Avsluta snooze",
+  "710b4429b8e77959": "Du är offline",
+  "73ae933280f91012": "Synkroniserar trådar...",
+  "4b1d10bc052bf149": "Läser in trådar...",
+  "b657e8b493467eb8": ["Återansluter till ", ["environment"]],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Återansluter ", ["count"], " miljö"],
+        "other": ["Återansluter ", ["count"], " miljöer"]
+      }
+    ]
+  ],
+  "5bd53cc3c8ecec50": "Läser in miljöer",
+  "06a6837ef2355d03": "Kontrollerar sparade miljöer på den här enheten.",
+  "e5739bec88e46560": "Lägg till en miljö för att läsa in projekt och starta kodsessioner.",
+  "a1b1ad7638c27b05": "Den sparade miljön är offline. Kontrollera URL:en eller starta miljön och försök sedan igen.",
+  "4232ec1946495fe2": "Läser in trådar",
+  "45309e4e87cd56db": "Ansluter till miljön",
+  "552e6bb504844616": "Läser in projekt och trådar från den sparade miljön.",
+  "78ae0b1006dcefe8": "Inga projekt hittades",
+  "f5fc4bc69775b43d": "Den anslutna miljön rapporterade inga projekt.",
+  "7c2012f984145017": "Skapa en uppgift för att starta en ny kodkörning i ett av dina anslutna projekt.",
+  "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
+  "812f4df4864ba0f4": "Kommando",
+  "e2927f34730718d0": "Avbrott begärt",
+  "dd4c9171aa1932db": "Kontext överlämnad",
+  "93518930036bf744": "Tråden forkades",
+  "680804065f42e3a9": "Tråden skapades",
+  "804788512db53b4b": ["Länka ", ["target"]],
+  "91fd96002f12aebc": "Planen uppdaterades",
+  "f43267cdde770d6a": "Assistentmeddelande",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ändrad fil"],
+        "other": [["count"], " ändrade filer"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " slutförda"],
+  "91c3bfc16eff1f65": "Filsökning",
+  "1f04bb13e0cc55da": "Verktyg",
+  "5ede12d8455e7071": "Tidigare arbete"
 }
