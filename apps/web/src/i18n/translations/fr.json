@@ -23937,5 +23937,8 @@
   "1b8bff3c6b607a41": [["completed"], "/", ["total"], " terminées"],
   "91c3bfc16eff1f65": "Recherche de fichiers",
   "1f04bb13e0cc55da": "Outil",
-  "5ede12d8455e7071": "Travail antérieur"
+  "5ede12d8455e7071": "Travail antérieur",
+  "4674823505f89562": "Les agents accèdent aux serveurs MCP HTTP via T3 Code, qui s'y connecte et garde la connexion hors de la configuration de l'agent. Les serveurs connectés ailleurs se reconnectent ici. Les fils ouverts basculent au redémarrage de leur agent.",
+  "889c35cc22f62748": "Passerelle MCP",
+  "68cb5aca87d53d1d": "bêta mcp serveur passerelle gateway connexion oauth jeton claude codex connecteur proxy"
 }
