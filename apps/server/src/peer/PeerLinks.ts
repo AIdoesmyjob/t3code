@@ -10,6 +10,8 @@ import {
   EnvironmentId,
   type ExecutionEnvironmentCapabilities,
   linkedEnvironmentRelayPath,
+  isManagedSettingPath,
+  managedPolicyDeniedMessage,
   MCP_PEER_LINK_SOFTWARE_ID,
   PEER_BROWSER_PAIRING_PATH,
   PEER_PROJECT_EXPORT_PATH,
@@ -326,6 +328,16 @@ const make = Effect.gen(function* () {
     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
   );
+
+  const policy = serverSettings.managedPolicy;
+  const policyDenial =
+    policy !== undefined && isManagedSettingPath(policy, "linkedEnvironmentsEnabled")
+      ? enabled.pipe(
+          Effect.map((on) =>
+            on ? undefined : managedPolicyDeniedMessage(policy.organization, "linked environments"),
+          ),
+        )
+      : Effect.undefined;
 
   /** A fresh name for one link's token; the row records it. */
   const newSecretName = random.randomBytes(16).pipe(
@@ -717,6 +729,14 @@ const make = Effect.gen(function* () {
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
     const links = yield* Effect.forEach(yield* readRows, toLink);
     const now = yield* DateTime.now;
+    const denial = yield* policyDenial;
+    if (denial !== undefined) {
+      return links.map((link) => ({
+        ...link,
+        status: DateTime.isLessThanOrEqualTo(link.expiresAt, now) ? "expired" : "unreachable",
+        lastError: denial,
+      }));
+    }
     return yield* Effect.forEach(links, (link) => statusOf(link, now), {
       concurrency: "unbounded",
     });
@@ -807,6 +827,12 @@ const make = Effect.gen(function* () {
   const resolveDetailed = Effect.fn("PeerLinks.resolveDetailed")(function* (
     environmentId: EnvironmentId,
   ) {
+    // A managed policy that turns linked environments off blocks existing links too (#48016),
+    // for direct use and for the linked browser relay alike.
+    const denial = yield* policyDenial;
+    if (denial !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: denial });
+    }
     const notLinked = new PeerLinkError({
       reason: "unknown_link",
       message: `This environment is not linked to ${environmentId}. t3_environment_links lists the linked ones.`,
@@ -914,6 +940,11 @@ const make = Effect.gen(function* () {
 
   const relayOrigin: PeerLinks["Service"]["relayOrigin"] = Effect.fn("PeerLinks.relayOrigin")(
     function* (environmentId) {
+      // Cached relay origins and tokens must not outlive a policy that turns links off (#48016).
+      const denial = yield* policyDenial;
+      if (denial !== undefined) {
+        return yield* new PeerLinkError({ reason: "disabled", message: denial });
+      }
       const now = yield* Clock.currentTimeMillis;
       const cached = relayOrigins.get(environmentId);
       if (cached !== undefined && cached.until > now) {
@@ -1058,6 +1089,11 @@ const make = Effect.gen(function* () {
 
   const relaySession: PeerLinks["Service"]["relaySession"] = Effect.fn("PeerLinks.relaySession")(
     function* (environmentId) {
+      // Cached relay origins and tokens must not outlive a policy that turns links off (#48016).
+      const denial = yield* policyDenial;
+      if (denial !== undefined) {
+        return yield* new PeerLinkError({ reason: "disabled", message: denial });
+      }
       const origin = yield* relayOrigin(environmentId);
       const cached = relayTokens.get(environmentId);
       if (cached !== undefined) return { origin, token: cached };
