@@ -13579,5 +13579,10 @@
         "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
       }
     ]
-  ]
+  ],
+  "55393098bd856131": ["Próxima reconexión a las ", ["time"]],
+  "784b49560c5d717d": "Aún no hay proyectos",
+  "fb17f286078b53e1": "No hay proyectos coincidentes",
+  "494dc2579df043ac": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
+  "715bb3406a22f84d": "Cada repositorio parte de su propia rama predeterminada"
 }

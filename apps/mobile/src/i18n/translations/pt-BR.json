@@ -13567,5 +13567,10 @@
         "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
       }
     ]
-  ]
+  ],
+  "55393098bd856131": ["Próxima reconexão às ", ["time"]],
+  "784b49560c5d717d": "Ainda não há projetos",
+  "fb17f286078b53e1": "Nenhum projeto correspondente",
+  "494dc2579df043ac": "Tente outro nome de projeto ou caminho de workspace.",
+  "715bb3406a22f84d": "Cada repositório começa a partir do seu próprio branch padrão"
 }
