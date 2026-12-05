@@ -108,7 +108,7 @@ describe("SidebarHostPressureWarning", () => {
     await using screen = await render(<SidebarHostPressureWarning />);
     const pills = screen.container.querySelectorAll<HTMLButtonElement>("[data-host-pressure]");
     expect(pills).toHaveLength(1);
-    expect(pills[0]!.textContent).toBe("Memory is slowing agents on 2 machines");
+    expect(pills[0]!.textContent).toBe("2 machines are low on memory");
 
     await act(() => pills[0]!.click());
     await vi.waitFor(() => {
@@ -169,6 +169,6 @@ describe("SidebarHostPressureWarning", () => {
   it("leaves out a disconnected machine's last reading", async () => {
     setup({ cups: { memory: "severe" }, nucbox: { memory: "severe" } }, ["nucbox"]);
     await using screen = await render(<SidebarHostPressureWarning />);
-    expect(screen.container.textContent).toBe("Memory is slowing agents on cups");
+    expect(screen.container.textContent).toBe("cups is low on memory");
   });
 });

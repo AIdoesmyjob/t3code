@@ -1805,8 +1805,10 @@ it("keeps the rendered toggle under the pointer when source view adds word wrap"
       file={file}
     />,
   );
+  // Skofo: the redesign shows a rendered/source segmented control, so the pointer is on the
+  // source segment.
   const toggle = () =>
-    screen.container.querySelector<HTMLButtonElement>('button[aria-label^="Show "]');
+    screen.container.querySelector<HTMLButtonElement>('button[aria-label="Show markdown source"]');
   await vi.waitFor(() =>
     expect(screen.container.querySelector('button[aria-label="Copy contents"]')).not.toBeNull(),
   );
