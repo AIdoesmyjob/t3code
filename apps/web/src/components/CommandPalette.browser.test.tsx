@@ -203,8 +203,8 @@ describe("CommandPalette open intents", () => {
 
     openCommandPalette({ query: "Scratchpad" });
 
-    const option = page.getByRole("option", { name: /Scratchpad investigation/ });
+    // Skofo: the redesign's subtitle keeps the machine in its details, which name the row.
+    const option = page.getByRole("option", { name: /Scratchpad investigation.*Remote/ });
     await expect.element(option).toBeVisible();
-    await expect.element(option.getByText("Remote")).toBeVisible();
   });
 });
