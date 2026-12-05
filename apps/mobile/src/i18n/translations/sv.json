@@ -13509,5 +13509,11 @@
   "00960a7e84bfb182": "Koppla från länkade miljöer",
   "67188fcfac4d9eec": "Anslut den här telefonen till datorerna som är länkade här med en parkopplingskod från den här miljön.",
   "b67865fd16914cde": "Parkopplingskod för länkade miljöer",
-  "dcb37f1f6878146d": "Anslut länkade miljöer"
+  "dcb37f1f6878146d": "Anslut länkade miljöer",
+  "206e7ded56e57bd0": "Sparat i Bilder",
+  "3ddbe29369a0f958": "Videon är för stor för att delas som fil",
+  "83eb023509d8d7e6": "Videor över 50 MB kan inte delas direkt. Spara den i Bilder i stället eller dela en tillfällig länk (mottagarna måste kunna nå den här servern).",
+  "9c628cb3fde9da73": "Videor över 50 MB kan inte delas direkt. Spara den på enheten i stället eller dela en tillfällig länk (mottagarna måste kunna nå den här servern).",
+  "c8e72948aaef7156": "Sparad",
+  "d7607321ec3bd1a8": "Spara"
 }

@@ -13651,5 +13651,11 @@
   "00960a7e84bfb182": "Desconectar entornos vinculados",
   "67188fcfac4d9eec": "Conecta este teléfono a los equipos vinculados aquí con un código de vinculación de este entorno.",
   "b67865fd16914cde": "Código de vinculación de entornos",
-  "dcb37f1f6878146d": "Conectar entornos vinculados"
+  "dcb37f1f6878146d": "Conectar entornos vinculados",
+  "206e7ded56e57bd0": "Guardado en Fotos",
+  "3ddbe29369a0f958": "El video es demasiado grande para compartirlo como archivo",
+  "83eb023509d8d7e6": "Los videos de más de 50 MB no se pueden compartir directamente. Guárdalo en Fotos o comparte un enlace temporal (los destinatarios deben poder acceder a este servidor).",
+  "9c628cb3fde9da73": "Los videos de más de 50 MB no se pueden compartir directamente. Guárdalo en tu dispositivo o comparte un enlace temporal (los destinatarios deben poder acceder a este servidor).",
+  "c8e72948aaef7156": "Guardado",
+  "d7607321ec3bd1a8": "Guardar"
 }
