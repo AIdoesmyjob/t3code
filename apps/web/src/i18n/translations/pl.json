@@ -25744,5 +25744,24 @@
         "other": ["Próbowano sprawdzić serwery MCP ", ["count"], " razy"]
       }
     ]
+  ],
+  "dbf65348c52b51c2": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " maszyny mają mało pamięci"],
+        "many": [["count"], " maszyn ma mało pamięci"],
+        "one": [["count"], " maszyna ma mało pamięci"],
+        "other": [["count"], " maszyny mają mało pamięci"]
+      }
+    ]
+  ],
+  "a5f1381358ff85c4": "Mało pamięci",
+  "17cd422cc04c96ad": [["name"], " ma mało pamięci"],
+  "0470729a34dd357e": [
+    "Zajmuje ",
+    ["usage"],
+    ", gdy tej maszynie brakuje pamięci. Zatrzymanie go pomoże pozostałym."
   ]
 }

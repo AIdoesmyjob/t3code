@@ -23721,5 +23721,13 @@
         "other": ["Tried to check MCP servers ", ["count"], " times"]
       }
     ]
+  ],
+  "dbf65348c52b51c2": [["count"], " machines are low on memory"],
+  "a5f1381358ff85c4": "Low on memory",
+  "17cd422cc04c96ad": [["name"], " is low on memory"],
+  "0470729a34dd357e": [
+    "Using ",
+    ["usage"],
+    " while this machine is low on memory. Stopping it helps the rest."
   ]
 }

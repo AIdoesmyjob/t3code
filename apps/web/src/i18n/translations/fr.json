@@ -24153,5 +24153,13 @@
         "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
       }
     ]
+  ],
+  "dbf65348c52b51c2": [["count"], " machines manquent de mémoire"],
+  "a5f1381358ff85c4": "Mémoire insuffisante",
+  "17cd422cc04c96ad": [["name"], " manque de mémoire"],
+  "0470729a34dd357e": [
+    "Utilise ",
+    ["usage"],
+    " alors que cette machine manque de mémoire. Arrêter cet agent aide les autres."
   ]
 }

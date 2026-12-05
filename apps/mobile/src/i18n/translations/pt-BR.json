@@ -13574,5 +13574,13 @@
   "494dc2579df043ac": "Tente outro nome de projeto ou caminho de workspace.",
   "715bb3406a22f84d": "Cada repositório começa a partir do seu próprio branch padrão",
   "7c8d8879807f87f4": "Mostrar menos",
-  "31339673e5f0d894": "Mostrar mais"
+  "31339673e5f0d894": "Mostrar mais",
+  "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
+  "a5f1381358ff85c4": "Pouca memória",
+  "17cd422cc04c96ad": [["name"], " está com pouca memória"],
+  "0470729a34dd357e": [
+    "Usando ",
+    ["usage"],
+    " enquanto esta máquina está com pouca memória. Pará-lo ajuda os demais."
+  ]
 }

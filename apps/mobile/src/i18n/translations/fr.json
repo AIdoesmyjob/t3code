@@ -13631,5 +13631,13 @@
   "494dc2579df043ac": "Essayez un autre nom de projet ou chemin d’espace de travail.",
   "715bb3406a22f84d": "Chaque dépôt part de sa propre branche par défaut",
   "7c8d8879807f87f4": "Afficher moins",
-  "31339673e5f0d894": "Afficher plus"
+  "31339673e5f0d894": "Afficher plus",
+  "dbf65348c52b51c2": [["count"], " machines manquent de mémoire"],
+  "a5f1381358ff85c4": "Mémoire insuffisante",
+  "17cd422cc04c96ad": [["name"], " manque de mémoire"],
+  "0470729a34dd357e": [
+    "Utilise ",
+    ["usage"],
+    " alors que cette machine manque de mémoire. Arrêter cet agent aide les autres."
+  ]
 }

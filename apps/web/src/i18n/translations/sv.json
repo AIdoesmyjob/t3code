@@ -23916,5 +23916,13 @@
         "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
       }
     ]
+  ],
+  "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
+  "a5f1381358ff85c4": "Ont om minne",
+  "17cd422cc04c96ad": [["name"], " har ont om minne"],
+  "0470729a34dd357e": [
+    "Använder ",
+    ["usage"],
+    " medan den här datorn har ont om minne. Att stoppa agenten hjälper resten."
   ]
 }

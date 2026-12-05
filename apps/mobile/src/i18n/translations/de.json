@@ -13624,5 +13624,13 @@
   "494dc2579df043ac": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
   "715bb3406a22f84d": "Jedes Repository startet von seinem eigenen Standard-Branch",
   "7c8d8879807f87f4": "Weniger anzeigen",
-  "31339673e5f0d894": "Mehr anzeigen"
+  "31339673e5f0d894": "Mehr anzeigen",
+  "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
+  "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
+  "17cd422cc04c96ad": [["name"], " hat wenig Arbeitsspeicher"],
+  "0470729a34dd357e": [
+    "Belegt ",
+    ["usage"],
+    ", während dieser Rechner wenig Arbeitsspeicher hat. Diesen Agenten zu stoppen hilft den übrigen."
+  ]
 }

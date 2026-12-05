@@ -74,7 +74,7 @@ describe("SidebarHostPressureWarning", () => {
     setup({ cups: { memory: "severe" }, nucbox: {} });
     await using screen = await render(<SidebarHostPressureWarning />);
     expect(screen.container.querySelectorAll("[data-host-pressure]")).toHaveLength(1);
-    expect(screen.container.textContent).toBe("Memory is slowing agents on cups");
+    expect(screen.container.textContent).toBe("cups is low on memory");
   });
 
   it("reveals a truncated warning on hover and opens its details on click", async () => {

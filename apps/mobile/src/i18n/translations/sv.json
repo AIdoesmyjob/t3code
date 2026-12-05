@@ -13444,5 +13444,13 @@
   "494dc2579df043ac": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
   "715bb3406a22f84d": "Varje repo utgår från sin egen standardgren",
   "7c8d8879807f87f4": "Visa färre",
-  "31339673e5f0d894": "Visa fler"
+  "31339673e5f0d894": "Visa fler",
+  "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
+  "a5f1381358ff85c4": "Ont om minne",
+  "17cd422cc04c96ad": [["name"], " har ont om minne"],
+  "0470729a34dd357e": [
+    "Använder ",
+    ["usage"],
+    " medan den här datorn har ont om minne. Att stoppa agenten hjälper resten."
+  ]
 }

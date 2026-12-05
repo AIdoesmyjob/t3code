@@ -24066,5 +24066,13 @@
         "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
       }
     ]
+  ],
+  "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
+  "a5f1381358ff85c4": "Poca memoria",
+  "17cd422cc04c96ad": [["name"], " tiene poca memoria"],
+  "0470729a34dd357e": [
+    "Usa ",
+    ["usage"],
+    " mientras esta máquina tiene poca memoria. Detenerlo ayuda al resto."
   ]
 }

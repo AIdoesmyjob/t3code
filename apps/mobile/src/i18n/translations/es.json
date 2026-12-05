@@ -13586,5 +13586,13 @@
   "494dc2579df043ac": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
   "715bb3406a22f84d": "Cada repositorio parte de su propia rama predeterminada",
   "7c8d8879807f87f4": "Mostrar menos",
-  "31339673e5f0d894": "Mostrar más"
+  "31339673e5f0d894": "Mostrar más",
+  "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
+  "a5f1381358ff85c4": "Poca memoria",
+  "17cd422cc04c96ad": [["name"], " tiene poca memoria"],
+  "0470729a34dd357e": [
+    "Usa ",
+    ["usage"],
+    " mientras esta máquina tiene poca memoria. Detenerlo ayuda al resto."
+  ]
 }
