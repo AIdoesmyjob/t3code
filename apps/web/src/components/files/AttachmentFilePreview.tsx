@@ -460,13 +460,6 @@ export function AttachmentFilePreview(props: {
   );
   const actions = (
     <>
-      {renderedMode ? (
-        <FileRenderedViewToggle
-          mode={renderedMode}
-          rendered={rendered}
-          onRenderedChange={setRendered}
-        />
-      ) : null}
       {showsRawText ? (
         <FileSurfaceAction
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
@@ -475,6 +468,13 @@ export function AttachmentFilePreview(props: {
         >
           <WrapTextIcon className="size-3.5" />
         </FileSurfaceAction>
+      ) : null}
+      {renderedMode ? (
+        <FileRenderedViewToggle
+          mode={renderedMode}
+          rendered={rendered}
+          onRenderedChange={setRendered}
+        />
       ) : null}
       {failure === null && (content || streamsText) ? (
         <FileSurfaceAction
