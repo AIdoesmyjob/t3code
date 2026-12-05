@@ -23,15 +23,18 @@ describe("environment HTTP API clients", () => {
       const first = recordingClient(toFirst);
       const second = recordingClient(toSecond);
 
-      const client = yield* metadataClient(first, "https://a.test/some/path");
+      // Skofo: clients are kept per base URL, path included, since a linked environment's API
+      // sits under its relay prefix.
+      const client = yield* metadataClient(first, "https://a.test");
       expect(yield* metadataClient(first, "https://a.test/")).toBe(client);
+      expect(yield* metadataClient(first, "https://a.test/relay/")).not.toBe(client);
 
       yield* Effect.ignore((yield* metadataClient(first, "https://b.test/")).descriptor());
       yield* Effect.ignore((yield* metadataClient(second, "https://a.test/")).descriptor());
       expect(toFirst).toEqual(["https://b.test/.well-known/t3/environment"]);
       expect(toSecond).toEqual(["https://a.test/.well-known/t3/environment"]);
 
-      expect(makeEnvironmentHttpApiUrlBuilder("https://a.test/x")).toBe(
+      expect(makeEnvironmentHttpApiUrlBuilder("https://a.test")).toBe(
         makeEnvironmentHttpApiUrlBuilder("https://a.test/"),
       );
       expect(makeEnvironmentHttpApiUrlBuilder("https://b.test/").metadata.descriptor()).toBe(
