@@ -11,12 +11,7 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  isManagedSettingPath,
-  type ServerSettings,
-} from "@t3tools/contracts";
-import * as Equal from "effect/Equal";
+import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useLayoutPageLocation } from "../../layout/pageNavigation";
@@ -54,6 +49,7 @@ import {
 } from "./scopedSettings";
 import { useClearProjectOverrides, useClearScopedSettings } from "./useScopedSettings";
 import {
+  isEnvironmentSettingCustomized,
   SettingInheritance,
   type SettingInheritanceState,
   SettingOverrideCount,
@@ -618,7 +614,7 @@ export function SettingsRow({
         const environmentSettings = environmentSettingsById.get(candidate.environmentId);
         return (
           environmentSettings !== undefined &&
-          !Equal.equals(environmentSettings[key], DEFAULT_SERVER_SETTINGS[key])
+          isEnvironmentSettingCustomized(environmentSettings, key)
         );
       }),
     );
