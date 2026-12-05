@@ -816,6 +816,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   onImageExpand={expandImage}
                   source={ctx.turnItemSource}
                   showImages={viewedImage === null}
+                  showsViewedImage={Boolean(viewedImage)}
                 />
               ) : null}
             </>
