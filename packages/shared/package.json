@@ -751,6 +751,9 @@
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
     },
+    "./hostRequest": {
+      "types": "./src/hostRequest.ts",
+      "import": "./src/hostRequest.ts"
     "./skofoSpeech": "./src/skofoSpeech.ts"
   },
   "scripts": {
