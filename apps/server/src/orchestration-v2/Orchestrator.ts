@@ -567,6 +567,7 @@ export interface OrchestratorV2Shape {
   >;
   readonly getAgentAwarenessSnapshot: (
     threadId?: ThreadId,
+    options?: Parameters<ProjectionStoreV2["Service"]["getAgentAwarenessSnapshot"]>[1],
   ) => Effect.Effect<
     Effect.Success<ReturnType<ProjectionStoreV2["Service"]["getAgentAwarenessSnapshot"]>>,
     OrchestratorV2Error
@@ -2065,6 +2066,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
           );
 
+  const readProviderSwitchItems = (threadId: ThreadId, runIds: ReadonlyArray<RunId>) =>
+    projectionStore
+      .getProviderSwitchHistory(threadId, runIds)
+      .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+
   const readHandoffItems = (threadId: ThreadId, runIds?: ReadonlyArray<RunId | null>) =>
     projectionStore
       .getThreadRecords(
@@ -3174,7 +3180,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   ...(needsFullContext && latestCompletedRun !== undefined
                     ? legacyImportItems
                     : []),
-                  ...(yield* readHandoffItems(
+                  ...(yield* readProviderSwitchItems(
                     threadId,
                     coveredRuns.map((run) => run.id),
                   )),
@@ -9810,7 +9816,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(latestCompletedRun !== undefined && providerSwitchNeedsFullContext
               ? legacyImportItems
               : []),
-            ...(yield* readHandoffItems(
+            ...(yield* readProviderSwitchItems(
               command.threadId,
               providerSwitchCoveredRuns.map((run) => run.id),
             )),
@@ -18814,9 +18820,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(Effect.mapError(shellProjectionError));
     }),
     getAgentAwarenessSnapshot: Effect.fn("OrchestratorV2.getAgentAwarenessSnapshot")(
-      function (threadId) {
+      function (threadId, options) {
         return projectionStore
-          .getAgentAwarenessSnapshot(threadId)
+          .getAgentAwarenessSnapshot(threadId, options)
           .pipe(Effect.mapError(shellProjectionError));
       },
     ),
