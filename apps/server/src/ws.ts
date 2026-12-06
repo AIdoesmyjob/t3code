@@ -111,6 +111,7 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
+  type ServerDirectEndpoint,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   type ServerSettings as ContractServerSettings,
@@ -2398,6 +2399,7 @@ export const layerWsRpc = (
         readonly omitKeybindings?: boolean;
         readonly catalogsPerCwd?: ReadonlySet<string>;
         readonly catalogDigests?: boolean;
+        readonly directEndpoints?: Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
       }) {
         const {
           keybindingsConfig,
@@ -2443,9 +2445,11 @@ export const layerWsRpc = (
           remoteOpenTargets: options.deferOpenDiscovery
             ? Effect.succeed([])
             : remoteOpenTargets.resolveTargets(),
-          directEndpoints: options.deferOpenDiscovery
-            ? directEndpoints.resolveAvailable()
-            : directEndpoints.resolve(),
+          directEndpoints:
+            options.directEndpoints ??
+            (options.deferOpenDiscovery
+              ? directEndpoints.resolveAvailable()
+              : directEndpoints.resolve()),
         });
 
         return {
@@ -4288,12 +4292,7 @@ export const layerWsRpc = (
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
-              const directResult = yield* Effect.forkScoped(
-                directEndpoints
-                  .resolve()
-                  .pipe(Effect.catchCause(() => directEndpoints.resolveAvailable())),
-                { startImmediately: true },
-              );
+              const directDiscovery = yield* DirectEndpoints.startDiscovery(directEndpoints);
               const editorResult = yield* externalLauncher.resolveAvailableEditors().pipe(
                 Effect.flatMap((editors) =>
                   resolveEditorConfig(editors, externalLauncher.resolveFileManagerRevealKind()),
@@ -4307,6 +4306,7 @@ export const layerWsRpc = (
                 omitKeybindings,
                 catalogsPerCwd: yield* currentCatalogsPerCwd,
                 catalogDigests,
+                directEndpoints: directDiscovery.initial,
               });
               const keybindingsUpdates = keybindingsChanges.pipe(
                 Stream.map((event) => ({
@@ -4432,7 +4432,7 @@ export const layerWsRpc = (
                     externalLauncher.resolveSettledFileManagerRevealKind(),
                 },
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
-                { resolve: () => Fiber.join(directResult) },
+                { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 { discoveryDeltas: input.discoveryDeltas === true },
               );

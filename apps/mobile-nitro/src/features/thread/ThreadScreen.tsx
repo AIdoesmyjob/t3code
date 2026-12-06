@@ -70,7 +70,7 @@ import {
   useOptionalSplitView,
 } from "../../navigation/splitView.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { useThreadDevicePreviewCount } from "../../state/device.ts";
+import { useDeviceSupportEnabled, useThreadDevicePreviewCount } from "../../state/device.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { useCanMoveThreads } from "../../state/peerLinks.ts";
 import { useServerBrowserEnabled, useThreadServerBrowserTabCount } from "../../state/preview.ts";
@@ -650,7 +650,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     threadId,
     enabled: serverBrowserEnabled,
   });
-  const devicePreviewCount = useThreadDevicePreviewCount(environmentId, threadId);
+  const deviceSupportEnabled = useDeviceSupportEnabled(environmentId);
+  const devicePreviewCount = useThreadDevicePreviewCount({
+    environmentId,
+    threadId,
+    enabled: deviceSupportEnabled,
+  });
   const openBrowserPreviewScreen = useOpenBrowserPreview(environmentId, threadId);
   const openBrowserPreview = () => {
     if (canUseInspectorColumn) toggleInspectorMode("browser");
