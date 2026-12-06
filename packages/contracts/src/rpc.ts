@@ -192,7 +192,7 @@ import {
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusSubscriptionInput,
-  VcsRefreshStatusResult,
+  VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
 import {
@@ -2060,8 +2060,10 @@ const WsVcsRefreshStatusRpc = Rpc.make(WS_METHODS.vcsRefreshStatus, {
   payload: Schema.Struct({
     ...VcsStatusInput.fields,
     localOnly: Schema.optional(Schema.Boolean),
+    /** Omit the full status body when updates already arrive over `subscribeVcsStatus`. */
+    omitResult: Schema.optional(Schema.Boolean),
   }),
-  success: VcsRefreshStatusResult,
+  success: VcsRefreshStatusResponse,
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 

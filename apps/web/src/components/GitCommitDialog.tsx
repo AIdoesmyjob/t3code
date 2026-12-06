@@ -20,6 +20,7 @@ import {
 } from "./ui/dialog";
 import { Label } from "./ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
+import { Spinner } from "./ui/spinner";
 import { Textarea } from "./ui/textarea";
 
 type CommitBranchTarget = "current" | "new";
@@ -115,6 +116,10 @@ export function GitCommitDialog({
   onOpenChange,
   gitStatus,
   isDefaultRef,
+  filesLoading = false,
+  filesError = null,
+  hasCurrentFiles = true,
+  onRetryFiles,
   canWriteSourceControl,
   canChangeThreadBranch,
   canOpenFiles,
@@ -129,6 +134,12 @@ export function GitCommitDialog({
   onOpenChange: (open: boolean) => void;
   gitStatus: VcsStatusResult | null;
   isDefaultRef: boolean;
+  /** The full file list is still loading; the slim status leaves it out. */
+  filesLoading?: boolean;
+  filesError?: string | null;
+  /** False until the status carries the full, current file list. */
+  hasCurrentFiles?: boolean;
+  onRetryFiles?: () => void;
   canWriteSourceControl: boolean;
   /** A new branch also moves the thread onto it. */
   canChangeThreadBranch: boolean;
@@ -165,7 +176,7 @@ export function GitCommitDialog({
     }
   }
 
-  const allFiles = gitStatus?.workingTree.files ?? [];
+  const allFiles = hasCurrentFiles ? (gitStatus?.workingTree.files ?? []) : [];
   const selectedFiles = allFiles.filter((file) => !excludedFiles.has(file.path));
   const allSelected = selectedFiles.length === allFiles.length;
   const noneSelected = selectedFiles.length === 0;
@@ -186,6 +197,7 @@ export function GitCommitDialog({
   };
 
   const submitDisabled =
+    !hasCurrentFiles ||
     noneSelected || !canWriteSourceControl || (branchTarget === "new" && !canChangeThreadBranch);
   const submit = () => {
     if (submitDisabled) return;
@@ -286,7 +298,23 @@ export function GitCommitDialog({
                 </span>
               ) : null}
             </div>
-            {allFiles.length === 0 ? (
+            {filesLoading ? (
+              <div className="flex items-center py-2">
+                <Spinner size="sm" />
+              </div>
+            ) : filesError !== null ? (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 rounded-card border border-destructive/20 bg-destructive/5 px-3 py-2 text-body text-destructive"
+              >
+                <span className="min-w-0 break-words">{filesError}</span>
+                {onRetryFiles ? (
+                  <Button variant="outline" size="xs" onClick={onRetryFiles}>
+                    <T>Retry</T>
+                  </Button>
+                ) : null}
+              </div>
+            ) : allFiles.length === 0 ? (
               <p className="rounded-card surface-card-settings px-3 py-2 text-body text-muted-foreground">
                 <T>No changed files.</T>
               </p>
