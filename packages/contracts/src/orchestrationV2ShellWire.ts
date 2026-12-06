@@ -124,6 +124,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   titleRegeneration: "null",
   lastTitleRegeneration: "null",
   deletedAt: "null",
+  // Archived shells only (Settings > Archive); live shells omit it.
   messageCount: "keep",
 } as const satisfies ShellWirePolicy<ThreadShellEncoded, ThreadShellDerivedKey>;
 

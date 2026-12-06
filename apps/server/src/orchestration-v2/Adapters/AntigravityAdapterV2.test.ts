@@ -4859,6 +4859,10 @@ describe("AntigravityAdapterV2 Commander voice", () => {
         }),
         ["low", "prompt", "high", "low", "prompt", "high", "prompt"],
       );
+    }).pipe(Effect.provide(layerSession), Effect.scoped),
+  );
+});
+
 // regression: #39917 a runtime that replaced a dead agent loaded the session, lost the model list,
 // and every later send failed on the rejected model.
 describe("AntigravityAdapterV2 runtime restart", () => {

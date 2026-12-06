@@ -1,7 +1,7 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { filterSidebarV2VisibleThreads } from "../../components/Sidebar.logic";
+import { withoutCommanderThreads } from "../../components/Sidebar.logic";
 import type { SidebarThreadSummary } from "../../types";
 import {
   commanderHasUnreadCompletion,
@@ -52,7 +52,7 @@ describe("Web Commander helpers", () => {
     expect(isCommanderThread(regular)).toBe(false);
     expect(findCommanderThread([regular, computer])?.id).toBe("thread-computer");
 
-    const visible = filterSidebarV2VisibleThreads([regular, computer], null, new Set());
+    const visible = withoutCommanderThreads([regular, computer]);
     expect(visible.map((t) => t.id)).toEqual(["thread-regular"]);
   });
 

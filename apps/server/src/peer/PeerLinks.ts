@@ -833,6 +833,8 @@ const make = Effect.gen(function* () {
   const resolveDetailed = Effect.fn("PeerLinks.resolveDetailed")(function* (
     environmentId: EnvironmentId,
   ) {
+    // A managed policy that turns linked environments off blocks existing links too,
+    // for direct use and for the linked browser relay alike.
     if (disabled !== undefined) {
       return yield* new PeerLinkError({ reason: "disabled", message: disabled });
     }
@@ -950,6 +952,11 @@ const make = Effect.gen(function* () {
 
   const relayOrigin: PeerLinks["Service"]["relayOrigin"] = Effect.fn("PeerLinks.relayOrigin")(
     function* (environmentId) {
+      // Cached relay origins and tokens must not outlive a policy that turns links off.
+      const denial = yield* policyDenial;
+      if (denial !== undefined) {
+        return yield* new PeerLinkError({ reason: "disabled", message: denial });
+      }
       const now = yield* Clock.currentTimeMillis;
       const cached = relayOrigins.get(environmentId);
       if (cached !== undefined && cached.until > now) {
@@ -1094,6 +1101,11 @@ const make = Effect.gen(function* () {
 
   const relaySession: PeerLinks["Service"]["relaySession"] = Effect.fn("PeerLinks.relaySession")(
     function* (environmentId) {
+      // Cached relay origins and tokens must not outlive a policy that turns links off.
+      const denial = yield* policyDenial;
+      if (denial !== undefined) {
+        return yield* new PeerLinkError({ reason: "disabled", message: denial });
+      }
       const origin = yield* relayOrigin(environmentId);
       const cached = relayTokens.get(environmentId);
       if (cached !== undefined) return { origin, token: cached };
