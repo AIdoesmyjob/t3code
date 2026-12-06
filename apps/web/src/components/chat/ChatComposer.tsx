@@ -2670,8 +2670,10 @@ export function ChatComposer(props: ChatComposerProps) {
     }
     if (
       options?.fromShortcut &&
-      submissionIntent === "alternate" &&
-      dispatchMode === "steer" &&
+      // Send-and-next shares Mod+Shift+Enter with the queue shortcut when sending needs a modifier.
+      ((submissionIntent === "next" &&
+        composerRequiresModifier(settings.sendShortcut, promptRef.current)) ||
+        (submissionIntent === "alternate" && dispatchMode === "steer")) &&
       !activePendingProgress &&
       !isEditingQueuedMessage &&
       promptRef.current.trim().length === 0 &&

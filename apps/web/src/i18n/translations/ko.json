@@ -22885,5 +22885,6 @@
   "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
   "497f922ae69a05a5": ["Peak CPU ", ["cpu"], "%"],
   "353f746c318930d5": ["Peak I/O ", ["io"]],
-  "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here."
+  "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
+  "bc2de252931791fe": "입력창: 보내고 다음 스레드로 이동"
 }

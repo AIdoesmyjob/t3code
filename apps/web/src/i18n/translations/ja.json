@@ -23054,5 +23054,6 @@
   "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
   "497f922ae69a05a5": ["Peak CPU ", ["cpu"], "%"],
   "353f746c318930d5": ["Peak I/O ", ["io"]],
-  "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here."
+  "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
+  "bc2de252931791fe": "入力欄: 送信して次のスレッドへ移動"
 }
