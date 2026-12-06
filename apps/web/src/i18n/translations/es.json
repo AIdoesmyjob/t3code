@@ -24155,5 +24155,26 @@
         "other": "pull request"
       }
     ]
-  ]
+  ],
+  "6e3c8364346c2462": ["Casi sin espacio en disco · ", ["free"], " libres"],
+  "dc7dde9e5aa8c55e": "Los agentes fallan cuando el disco se llena. Libera espacio o elimina los worktrees sin usar.",
+  "58a95270c996a4c9": ["Poco espacio en disco · ", ["free"], " libres"],
+  "db135655b9ec1f23": [["percent"], "% usado · 1 disco · ", ["name"]],
+  "378baf0052fef265": [
+    ["free"],
+    " libres en ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disco"],
+        "other": [["count"], " discos"]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " usados (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["free"], " libres de ", ["total"]],
+  "5e392fe6184a9cfd": [["percent"], "% usado"],
+  "41301931ddd142c7": [["used"], " de ", ["total"], " usados, ", ["free"], " libres"],
+  "8c4d63afc3ec27fc": "Poco espacio en disco"
 }

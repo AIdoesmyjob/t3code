@@ -24119,5 +24119,26 @@
         "other": "do pull request"
       }
     ]
-  ]
+  ],
+  "6e3c8364346c2462": ["Quase sem espaço em disco · ", ["free"], " livres"],
+  "dc7dde9e5aa8c55e": "Os agentes falham quando o disco enche. Libere espaço ou remova worktrees sem uso.",
+  "58a95270c996a4c9": ["Pouco espaço em disco · ", ["free"], " livres"],
+  "db135655b9ec1f23": [["percent"], "% usado · 1 disco · ", ["name"]],
+  "378baf0052fef265": [
+    ["free"],
+    " livres em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disco"],
+        "other": [["count"], " discos"]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " usados (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["free"], " livres de ", ["total"]],
+  "5e392fe6184a9cfd": [["percent"], "% usado"],
+  "41301931ddd142c7": [["used"], " de ", ["total"], " usados, ", ["free"], " livres"],
+  "8c4d63afc3ec27fc": "Pouco espaço em disco"
 }
