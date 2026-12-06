@@ -19,6 +19,7 @@ import { omitLocalVisibleTurnItems } from "@t3tools/shared/orchestrationV2Bounde
 import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import {
   capProjectionCheckpointFilesForWire,
+  compactProjectionItemBodiesForWire,
   projectThreadProjectionForWire,
 } from "@t3tools/shared/wireProjection";
 
@@ -61,11 +62,14 @@ export function boundedSnapshotResponseFields(input: {
   readonly compactTurnItems: boolean;
   readonly dedupeBodies: boolean;
   readonly compactIds: boolean;
+  readonly compactItemBodies?: boolean;
 }) {
   const { bounded } = input;
   const capped = capProjectionCheckpointFilesForWire(bounded.projection);
+  const compacted =
+    input.compactItemBodies === true ? compactProjectionItemBodiesForWire(capped) : capped;
   // Dedupe keeps shared items one object, which the compaction's identity check needs.
-  const projection = input.dedupeBodies ? dedupeSnapshotBodies(capped) : capped;
+  const projection = input.dedupeBodies ? dedupeSnapshotBodies(compacted) : compacted;
   const compactProjection = input.compactTurnItems ? omitLocalVisibleTurnItems(projection) : null;
   return {
     projection: compactProjection ?? projection,
@@ -83,6 +87,7 @@ export function buildBoundedThreadStreamSnapshot(input: {
   readonly compactTurnItems?: boolean;
   readonly dedupeBodies?: boolean;
   readonly compactIds?: boolean;
+  readonly compactItemBodies?: boolean;
 }): ThreadSnapshotStreamItem {
   const bounded = buildBoundedThreadProjection({
     snapshotSequence: input.snapshotSequence,
@@ -96,6 +101,7 @@ export function buildBoundedThreadStreamSnapshot(input: {
       compactTurnItems: input.compactTurnItems === true,
       dedupeBodies: input.dedupeBodies === true,
       compactIds: input.compactIds === true,
+      compactItemBodies: input.compactItemBodies === true,
     }),
   };
 }
