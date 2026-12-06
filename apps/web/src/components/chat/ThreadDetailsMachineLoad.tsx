@@ -2,11 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
   type HostPressureLevel,
+  type HostResourcesSnapshot,
   worstHostPressureLevel,
 } from "@t3tools/contracts";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
 import { CpuIcon, HardDriveIcon, MemoryStickIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
 import { cn } from "../../lib/utils";
@@ -16,7 +18,24 @@ import { serverEnvironment } from "../../state/server";
 import { Meter } from "../ui/meter";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { HiddenThreadContext } from "./backgroundThread";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+
+const IDLE_HOST_RESOURCES_ATOM = Atom.make(
+  AsyncResult.initial<HostResourcesSnapshot, never>(),
+).pipe(Atom.withLabel("thread-details:machine-load:idle"));
+
+function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  document.addEventListener("visibilitychange", onStoreChange);
+  return () => document.removeEventListener("visibilitychange", onStoreChange);
+}
+
+function readDocumentVisible(): boolean {
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+const readServerDocumentVisible = () => true;
 
 type LoadTone = "destructive" | "warning" | null;
 
@@ -32,7 +51,18 @@ export function ThreadDetailsMachineLoad({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const result = useAtomValue(serverEnvironment.liveHostResources({ environmentId, input: {} }));
+  const hiddenThread = use(HiddenThreadContext);
+  const documentVisible = useSyncExternalStore(
+    subscribeDocumentVisibility,
+    readDocumentVisible,
+    readServerDocumentVisible,
+  );
+  const pollingActive = !hiddenThread && documentVisible;
+  const result = useAtomValue(
+    pollingActive
+      ? serverEnvironment.liveHostResources({ environmentId, input: {} })
+      : IDLE_HOST_RESOURCES_ATOM,
+  );
   const pressure = useHostPressure(environmentId);
   const connected = useAtomValue(
     environmentPresentations.presentationsAtom,
