@@ -70,7 +70,7 @@ export function SettingsEnvironmentsRouteScreen() {
   };
   const handleUpdateEnvironment = (
     environmentId: EnvironmentId,
-    updates: { readonly label: string; readonly displayUrl: string },
+    updates: { readonly displayUrl: string },
   ) => {
     if (!SHOWCASE_ENABLED) return onUpdateEnvironment(environmentId, updates);
     const actualEnvironment = environmentSections.localEnvironments.find(

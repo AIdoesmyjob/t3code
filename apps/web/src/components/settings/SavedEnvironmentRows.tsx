@@ -449,12 +449,10 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
             environmentId={environmentId}
             serverConfig={environment.serverConfig}
           />
-          {environment.relayManaged ? null : (
-            <MenuItem onClick={() => setRenameOpen(true)}>
-              <PencilIcon />
-              <T>Rename…</T>
-            </MenuItem>
-          )}
+          <MenuItem onClick={() => setRenameOpen(true)}>
+            <PencilIcon />
+            <T>Rename…</T>
+          </MenuItem>
           <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
             <RouteIcon />
             {routesOpen ? gt`Hide routes` : gt`Routes`}
@@ -478,8 +476,11 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
       <RenameEnvironmentDialog
         open={renameOpen}
         onOpenChange={setRenameOpen}
-        environmentId={environmentId}
-        label={environment.label}
+        target={{
+          environmentId,
+          label: environment.label,
+          serverConfig: isConnected ? environment.serverConfig : null,
+        }}
       />
     </EnvironmentRow>
   );
