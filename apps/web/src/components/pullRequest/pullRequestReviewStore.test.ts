@@ -80,16 +80,18 @@ describe("pull request review drafts", () => {
 
       otherTab.usePullRequestReviewStore.getState().addComment("review-b", comment("from-b"));
       otherTab.usePullRequestReviewStore.getState().setSummary("review-b", "Summary B");
+      otherTab.usePullRequestReviewStore.getState().setCommentBody("review-b", "Comment B");
       window.dispatchEvent(Object.assign(new Event("storage"), { key: storageKey }));
 
-      thisTab.usePullRequestReviewStore.getState().setSummary("review-a", "Summary A");
+      thisTab.usePullRequestReviewStore.getState().setCommentBody("review-a", "Comment A");
 
       const saved = JSON.parse(String(sharedStorage.getItem(storageKey))) as {
         state: unknown;
       };
       expect(saved.state).toEqual({
         drafts: { "review-b": [comment("from-b")] },
-        summaries: { "review-b": "Summary B", "review-a": "Summary A" },
+        summaries: { "review-b": "Summary B" },
+        commentBodies: { "review-b": "Comment B", "review-a": "Comment A" },
       });
 
       sharedStorage.removeItem(storageKey);
@@ -98,7 +100,8 @@ describe("pull request review drafts", () => {
       expect({
         drafts: cleared.drafts,
         summaries: cleared.summaries,
-      }).toEqual({ drafts: {}, summaries: {} });
+        commentBodies: cleared.commentBodies,
+      }).toEqual({ drafts: {}, summaries: {}, commentBodies: {} });
       expect(sharedStorage.getItem(storageKey)).toBeNull();
     } finally {
       vi.unstubAllGlobals();

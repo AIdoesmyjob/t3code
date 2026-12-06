@@ -463,8 +463,9 @@ it("keeps an unsent reply to a review conversation when a background refresh cha
   const container = document.createElement("div");
   container.className = "flex h-[700px] w-[900px]";
   await using screen = await render(reviewTab(0), { container });
-  await screen.getByRole("button", { name: "Reply", exact: true }).click();
+  // The redesign shows a read-only reply field that opens the editor when focused.
   const input = () => screen.getByRole("textbox", { name: "Reply to this conversation" });
+  await input().click();
   await input().fill("Unsent reply");
 
   mocks.refreshed = true;
@@ -473,11 +474,13 @@ it("keeps an unsent reply to a review conversation when a background refresh cha
   await expect.element(screen.getByText("4 files", { exact: true })).toBeVisible();
   await expect.element(input()).toHaveValue("Unsent reply");
 
-  // A reply the user cancelled stays closed through the next refresh.
+  // Cancel folds the editor back but keeps the draft, through the next refresh too.
   await screen.getByRole("button", { name: "Cancel", exact: true }).click();
   mocks.refreshed = false;
   await screen.rerender(reviewTab(2));
   await expect.element(screen.getByText("3 files", { exact: true })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Reply", exact: true })).toBeVisible();
-  await expect.element(input()).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Cancel", exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(input()).toHaveValue("Unsent reply");
 });
