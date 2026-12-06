@@ -24,6 +24,7 @@ import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state
 import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
+  workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -223,14 +224,17 @@ function WorkingPillTimer(props: {
 }) {
   const messages = useMessages();
   const startedMs = Date.parse(props.startedAt);
-  const nowMs = useVisibleSecondClock(Number.isFinite(startedMs));
+  const active = Number.isFinite(startedMs);
+  const shownMs = useVisibleSecondClock(active, (nowMs) =>
+    active ? workingDurationShownMs(toServerClock(props.environmentId, nowMs) - startedMs) : 0,
+  );
   return (
     <Text
       className={cn("font-mono text-xs opacity-75 tabular-nums", props.className)}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {formatWorkingDurationLabel(toServerClock(props.environmentId, nowMs) - startedMs, messages)}
+      {formatWorkingDurationLabel(shownMs, messages)}
     </Text>
   );
 }
