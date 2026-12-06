@@ -354,6 +354,8 @@ it("guards timeline approval shortcuts, arrow-cycles actions, and keeps disabled
     }
     expect(onRespond).not.toHaveBeenCalled();
   }
+});
+
 it("opens Edit on the first destination prompt and only offers a conversation rewind", async () => {
   const props = baseProps();
   const runs = ["failed", "destination", "later"].map((id) => RunId.make(id));

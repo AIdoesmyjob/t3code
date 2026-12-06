@@ -361,6 +361,8 @@ it("pasting an image and a file after text inserts a chip for each", async () =>
       references.map(({ kind, label }) => `${kind}:${label}`),
     ),
   ).toEqual([["file:notes.txt"], ["image:shot.png"]]);
+});
+
 function oversizedFile(name: string, sizeBytes: number, type = "application/x-7z-compressed") {
   const file = new File(["x"], name, { type });
   Object.defineProperty(file, "size", { value: sizeBytes });

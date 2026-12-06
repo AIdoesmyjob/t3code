@@ -338,7 +338,8 @@ export function ThreadDetailsContext({
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used = maxTokens !== null ? Math.max(0, Math.min(100, usage.usedPercentage ?? 0)) : null;
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
-  const maxTokensFormatted = maxTokens !== null ? formatContextWindowTokens(maxTokens, formattingLocale) : null;
+  const maxTokensFormatted =
+    maxTokens !== null ? formatContextWindowTokens(maxTokens, formattingLocale) : null;
   const contextLabel =
     maxTokensFormatted !== null
       ? used !== null

@@ -209,21 +209,17 @@ export function TurnItemDetailStatus(props: {
   const gt = useGT();
   if (props.pending) {
     return (
-      <div className="text-muted-foreground text-xs italic">
+      <div className="text-muted-foreground italic">
         <T>Loading output…</T>
       </div>
     );
   }
   if (props.unavailable) {
-    return (
-      <div className="text-muted-foreground text-xs italic">
-        {gt`Output is no longer available.`}
-      </div>
-    );
+    return <div className="text-muted-foreground italic">{gt`Output is no longer available.`}</div>;
   }
   if (props.error) {
     return (
-      <div className="text-destructive text-xs">
+      <div className="text-error-foreground">
         <T>
           Couldn&apos;t load output: <Var>{props.error}</Var>
         </T>

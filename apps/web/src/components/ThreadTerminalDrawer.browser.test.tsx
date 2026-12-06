@@ -118,15 +118,15 @@ const createFakeSurface = (): object =>
         const size = fixture.reportedSize;
         if (size) fixture.surfaceOptions.at(-1)!.onResize(size.cols, size.rows);
       },
-    },
-    hasSelection: () => fixture.selection.length > 0,
-    getSelection: () => fixture.selection,
-    getSelectionPosition: () => ({ start: { y: 0 }, end: { y: 1 } }),
-    getSelectionRows: () => fixture.selection,
-    getSelectionEndClientRect: () => null,
-    clearSelection: () => {
-      fixture.clearSelection();
-      fixture.selection = "";
+      hasSelection: () => fixture.selection.length > 0,
+      getSelection: () => fixture.selection,
+      getSelectionPosition: () => ({ start: { y: 0 }, end: { y: 1 } }),
+      getSelectionRows: () => fixture.selection,
+      getSelectionEndClientRect: () => null,
+      clearSelection: () => {
+        fixture.clearSelection();
+        fixture.selection = "";
+      },
     },
     {
       get: (target, key) =>
@@ -731,6 +731,8 @@ it("switches to a second internal terminal tab on plain click while pane tabs ar
   await userEvent.click(tabs.nth(1));
   expect(hasPaneTabSelection(pane.id)).toBe(false);
   expect(onActiveTerminalChange).toHaveBeenCalledWith("term-2");
+});
+
 it("keeps writable terminals attached while hidden so terminal replies and chunked pastes continue", async () => {
   const { other: threadRef } = setup();
   fixture.setSession(threadRef, "closed", 0);

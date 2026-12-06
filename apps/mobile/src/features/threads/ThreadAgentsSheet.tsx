@@ -55,7 +55,7 @@ function useThreadActivity(target: AgentsTarget) {
   const { environmentId, threadId } = target;
   const ref = useMemo(() => ({ environmentId, threadId }), [environmentId, threadId]);
   const config = useAtomValue(serverEnvironment.configValueAtom(target.environmentId));
-  // Device previews are read only where device support is on (#49750).
+  // Device previews are read only where device support is on.
   const deviceCount = useThreadDevicePreviewCount({
     environmentId: target.environmentId,
     threadId: target.threadId,

@@ -599,7 +599,7 @@ export function PullRequestDetailPanel({
       ? pullRequestEnvironment.diff({ environmentId, input: { ...reference } })
       : null,
   );
-  // Hovering or focusing a tab that reads the activity starts that read early (#48507).
+  // Hovering or focusing a tab that reads the activity starts that read early.
   const intendActivityTab = () => setActivityIntentKey(pullRequestKey);
   // A pointer passing over the Code tab is not intent; it must rest like a list row does.
   const codeIntentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

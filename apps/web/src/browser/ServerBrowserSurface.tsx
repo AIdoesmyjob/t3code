@@ -1067,8 +1067,8 @@ export function ServerBrowserSurface(props: {
           disabled={pdfUrl !== null || control?.controller !== "you"}
           defaultValue={INPUT_SENTINEL}
           onFocus={(event) => resetInput(event.currentTarget)}
-          // oxlint-disable-next-line t3code/no-styled-raw-controls, t3code/no-raw-type-classes -- A hidden input; 16px keeps iOS from zooming on focus.
           onBlur={releaseHeldKeys}
+          // oxlint-disable-next-line t3code/no-styled-raw-controls, t3code/no-raw-type-classes -- A hidden input; 16px keeps iOS from zooming on focus.
           className="sr-only top-0 left-0 text-base"
           onKeyDown={(event) => handleKey("down", event)}
           onKeyUp={(event) => handleKey("up", event)}

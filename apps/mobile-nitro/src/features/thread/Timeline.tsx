@@ -25,6 +25,7 @@ import {
   isContextCompactionActivityGroup,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
+  type WorkRowCopyRequest,
   type ThreadFeedWorkingWarning,
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -112,6 +113,10 @@ export interface TimelineActions {
   readonly workspaceRoot: string | null;
   readonly canQuote: boolean;
   readonly onQuote: (citation: AssistantCitation) => void;
+  readonly copyWorkRow: (
+    request: Omit<WorkRowCopyRequest, "fetchTurnItem">,
+    onCopied?: (rowId: string) => void,
+  ) => void;
   readonly toggleRow: (rowId: string, groupId?: string) => void;
   readonly toggleGroup: (groupId: string) => void;
   readonly toggleFold: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;

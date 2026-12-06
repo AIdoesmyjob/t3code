@@ -7,6 +7,7 @@ import { type SetStateAction, useId, useState } from "react";
 import { cn } from "~/lib/utils";
 import { DialogSubmitKbd, isDialogSubmitShortcut } from "./DialogSubmitShortcut";
 import { StartTruncatedPath } from "./StartTruncatedPath";
+import { Alert, AlertAction, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
 import { Button, InlineButton } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -198,7 +199,9 @@ export function GitCommitDialog({
 
   const submitDisabled =
     !hasCurrentFiles ||
-    noneSelected || !canWriteSourceControl || (branchTarget === "new" && !canChangeThreadBranch);
+    noneSelected ||
+    !canWriteSourceControl ||
+    (branchTarget === "new" && !canChangeThreadBranch);
   const submit = () => {
     if (submitDisabled) return;
     const trimmedMessage = commitMessage.trim();
@@ -303,17 +306,16 @@ export function GitCommitDialog({
                 <Spinner size="sm" />
               </div>
             ) : filesError !== null ? (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-2 rounded-card border border-destructive/20 bg-destructive/5 px-3 py-2 text-body text-destructive"
-              >
-                <span className="min-w-0 break-words">{filesError}</span>
+              <Alert variant="error">
+                <AlertDescription className="break-words">{filesError}</AlertDescription>
                 {onRetryFiles ? (
-                  <Button variant="outline" size="xs" onClick={onRetryFiles}>
-                    <T>Retry</T>
-                  </Button>
+                  <AlertAction>
+                    <Button variant="secondary" size="xs" onClick={onRetryFiles}>
+                      <T>Retry</T>
+                    </Button>
+                  </AlertAction>
                 ) : null}
-              </div>
+              </Alert>
             ) : allFiles.length === 0 ? (
               <p className="rounded-card surface-card-settings px-3 py-2 text-body text-muted-foreground">
                 <T>No changed files.</T>

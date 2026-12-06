@@ -244,7 +244,7 @@ export function NoProjectsComposer({
           onSteerNextQueuedMessage={nothingQueued}
           onResume={noop}
           onInterrupt={noop}
-          onSelectActivePendingUserInputOption={noop}
+          onSelectActivePendingUserInputOption={nothingQueued}
           onAdvanceActivePendingUserInput={noop}
           onDismissActivePendingUserInput={noop}
           onPreviousActivePendingUserInputQuestion={noop}

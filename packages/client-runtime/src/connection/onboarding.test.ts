@@ -320,6 +320,7 @@ describe("connection onboarding", () => {
       }),
   );
 
+  it.effect(
     "turns a switched-off environment back on, with the server's name, when paired again",
     () =>
       Effect.gen(function* () {

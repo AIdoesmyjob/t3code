@@ -991,6 +991,9 @@ describe("shouldShowComposerTasks", () => {
         isSendBusy: true,
       }),
     ).toBe(false);
+  });
+});
+
 describe("snapshotComposerSend", () => {
   const contents = (prompt: string) => ({
     prompt,

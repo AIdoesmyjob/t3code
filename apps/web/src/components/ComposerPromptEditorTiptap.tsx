@@ -1932,6 +1932,20 @@ function ComposerPromptEditorTiptapInner(
           const replacements = skillChipReplacements(editor.state.doc, skillLabelFor, isKnownModel);
           if (replacements.length > 0) replaceSkillChips(editor, replacements);
         }
+      } else if (initialSelection && value.length > 0) {
+        // Hydrate initial drafts here instead of passing content to useEditor, which would rebuild doc JSON on every render.
+        editor.view.updateState(
+          EditorState.create({
+            doc: editor.schema.nodeFromJSON(
+              buildDocJson(value, skillLabelFor, {
+                styling: richText,
+                literalText,
+                isKnownModel,
+              }),
+            ),
+            plugins: editor.state.plugins,
+          }),
+        );
       } else if (previousSnapshot.value !== value) {
         saveCitationDraft(editor, previousSnapshot.value, draftKey);
         editor.commands.setContent(
@@ -1950,20 +1964,6 @@ function ComposerPromptEditorTiptapInner(
           if (!editor.isDestroyed) revealCaretInEditor(editor);
         });
       }
-    } else if (initialSelection && value.length > 0) {
-      // Hydrate initial drafts here instead of passing content to useEditor, which would rebuild doc JSON on every render.
-      editor.view.updateState(
-        EditorState.create({
-          doc: editor.schema.nodeFromJSON(
-            buildDocJson(value, skillLabelFor, {
-              styling: richText,
-              literalText,
-              isKnownModel,
-            }),
-          ),
-          plugins: editor.state.plugins,
-        }),
-      );
       if (pendingCitation) {
         citationRequestRef.current = null;
         const target = map.runs.find(

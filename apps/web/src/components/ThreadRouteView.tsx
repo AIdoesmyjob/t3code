@@ -205,15 +205,7 @@ export function ThreadRouteView({
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [
-    background,
-    navigate,
-    navigating,
-    renderState,
-    shellLive,
-    tabId,
-    target,
-  ]);
+  }, [background, navigate, navigating, renderState, shellLive, tabId, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
