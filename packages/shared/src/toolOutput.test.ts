@@ -178,6 +178,9 @@ describe("countFailedTests", () => {
   });
 });
 
+  });
+});
+
 describe("toolOutputImages", () => {
   const mcpImage = { type: "image", data: "AAAA", mimeType: "image/png" };
   const claudeImage = {
