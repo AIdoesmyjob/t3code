@@ -13603,5 +13603,8 @@
   "00960a7e84bfb182": "Disconnect linked environments",
   "67188fcfac4d9eec": "Connect this phone to the machines linked here with a pairing code from this environment.",
   "b67865fd16914cde": "Linked environments pairing code",
-  "dcb37f1f6878146d": "Connect linked environments"
+  "dcb37f1f6878146d": "Connect linked environments",
+  "2a2fa55f8a6965af": "Goal objective",
+  "a49ef781dc54ea85": "Copy goal",
+  "8a4854e7c82b6069": "Shows the goal objective and usage"
 }
