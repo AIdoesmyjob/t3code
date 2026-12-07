@@ -167,6 +167,9 @@ describe("countFailedTests", () => {
   it("returns undefined when no count is reported", () => {
     expect(countFailedTests("error: something broke")).toBeUndefined();
     expect(countFailedTests("Tests  14 passed (14)")).toBeUndefined();
+  });
+});
+
 describe("commandIndicatesFailure", () => {
   it("reads a failure at the end of long output without an exit code", () => {
     const log = "compiling module\n".repeat(4_000);

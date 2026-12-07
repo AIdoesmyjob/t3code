@@ -447,6 +447,8 @@ it("suppresses approval toasts for an on-screen sibling pane, but shows them whe
     ),
   );
   expect(state.toast).toHaveBeenCalledTimes(1);
+});
+
 it("closes a completion notification once the thread is read on another client", async () => {
   await using app = setup();
   app.start();
