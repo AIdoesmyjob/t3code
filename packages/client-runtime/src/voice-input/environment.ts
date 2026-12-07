@@ -562,6 +562,8 @@ export const removeSpeechSynthesisModel = (prepared: PreparedConnection, modelId
     method: "POST",
     path: (urls) => urls.removeSynthesisModel(),
     run: ({ client, headers }) => client.removeSynthesisModel({ headers, payload: { modelId } }),
+  });
+
 export const transcribeEnvironmentAudio = (
   prepared: PreparedConnection,
   payload: EnvironmentSpeechTranscribeAudioRequest,
