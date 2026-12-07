@@ -494,7 +494,6 @@ describe("untraced requests", () => {
       expect(loggedUrls).toEqual(["/api/environment"]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
 });
 
 const layerFileResponse = Layer.mergeAll(

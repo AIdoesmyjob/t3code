@@ -109,6 +109,7 @@ import {
 
 const environmentId = EnvironmentId.make("environment-1");
 const projectRef = scopeProjectRef(environmentId, ProjectId.make("project-1"));
+const nextProjectRef = scopeProjectRef(environmentId, ProjectId.make("project-2"));
 const PROJECT = {
   environmentId,
   id: projectRef.projectId,
