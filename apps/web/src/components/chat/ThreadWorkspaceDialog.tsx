@@ -4,7 +4,13 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
-import { EllipsisIcon, FolderMinusIcon, FolderOpenIcon, FolderXIcon, SearchIcon } from "lucide-react";
+import {
+  EllipsisIcon,
+  FolderMinusIcon,
+  FolderOpenIcon,
+  FolderXIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -308,7 +314,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
               </RadioGroup>
             ) : null}
             {mode === "project" && projects.length === 0 && !showScratch ? (
-              <p role="status" className="text-sm text-muted-foreground">
+              <p role="status" className="text-body text-muted-foreground">
                 <T>No matching projects.</T>
               </p>
             ) : null}

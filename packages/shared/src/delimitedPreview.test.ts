@@ -16,6 +16,8 @@ describe("delimited file previews", () => {
         6,
       ),
     ).toEqual(["date", "text", "number", "number", "text", "text"]);
+  });
+
   it("reads a CSV that Windows with Excel labels as an Excel sheet", () => {
     const mimeType = "application/vnd.ms-excel";
     expect(filePreviewDelimiter({ name: "report.csv", mimeType })).toBe(",");

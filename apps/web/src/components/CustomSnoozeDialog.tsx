@@ -308,7 +308,12 @@ export function CustomSnoozeDialog() {
               <Settings2Icon />
               <T>Edit snooze options</T>
             </Button>
-            <Button size="standard" type="button" variant="secondary" onClick={() => finishCustomSnooze(null)}>
+            <Button
+              size="standard"
+              type="button"
+              variant="secondary"
+              onClick={() => finishCustomSnooze(null)}
+            >
               <T>Cancel</T>
             </Button>
             <Button size="standard" type="submit">
