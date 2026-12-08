@@ -915,13 +915,12 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
     .element(page.getByRole("button", { name: "Expand composer" }))
     .toHaveTextContent("Check the touch composer tests");
   await page.getByRole("button", { name: "Expand composer" }).click();
+  await page.getByRole("button", { name: "Use suggested prompt" }).click();
   const editor = page.getByTestId("composer-editor");
-  // The redesign hides a suffix that would run under the composer's actions, as it does here at
-  // phone width; the iPad case below accepts it.
-  await vi.waitFor(() => {
-    const chip = document.querySelector<HTMLElement>('[aria-label="Use suggested prompt"]');
-    expect(chip && getComputedStyle(chip).visibility).toBe("hidden");
-  });
+  await expect.element(editor).toHaveTextContent("Check the touch composer tests");
+  await userEvent.click(editor);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}{Backspace}");
+  await vi.waitFor(() => expect(editor.element().textContent).toBe(""));
 
   // At iPad width with no fine pointer, the expanded composer shows and accepts the suggestion.
   await page.viewport(820, 1180);
