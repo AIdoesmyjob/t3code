@@ -1259,11 +1259,11 @@ export function ServerBrowserSurface(props: {
         </div>
       ) : null}
       {visible && unavailable !== null ? (
-        <div className="visible absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background p-4 text-center">
-          <p role="alert" className="max-w-sm text-sm text-muted-foreground">
+        <div className="visible absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 surface-panel p-4 text-center">
+          <p role="alert" className="max-w-sm text-body text-muted-foreground">
             {unavailable}
           </p>
-          <Button variant="outline" size="sm" onClick={() => setUnavailable(null)}>
+          <Button variant="secondary" size="sm" onClick={() => setUnavailable(null)}>
             <T>Try again</T>
           </Button>
         </div>

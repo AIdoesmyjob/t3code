@@ -235,7 +235,7 @@ function SortableRouteRow({
               render={<span tabIndex={0} className="text-caption text-muted-foreground" />}
               label={<T>Removed when you sign out of T3 Connect or switch accounts.</T>}
             >
-              <T>Paired directly</T>
+              {gt`paired directly`}
             </SharedTooltipTrigger>
           ) : null}
         </p>
