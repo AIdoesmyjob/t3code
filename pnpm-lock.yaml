@@ -351,6 +351,7 @@ overrides:
   alchemy: 2.0.0-beta.85
   expo-audio: 58.0.12
   expo-network: 58.0.5
+  expo-file-system: 58.0.14
   '@clerk/expo-native-components': 1.0.0
   '@cursor/sdk': 1.5.5
   expo-sharing: 58.0.23
@@ -460,6 +461,7 @@ patchedDependencies:
   effect@4.2.0: 15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca
   electron-updater@6.8.9: 1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293
   expo-audio@58.0.12: ba2ac6874680097b41e03051641696887cc84e875ca157075aa7aeb33e200cb2
+  expo-file-system@58.0.14: 64c29d26c54127d3fd96584f024a38ff383afb2c7dad1f6cfb131dff6d470185
   expo-modules-core@58.1.0: 664c5922b030643a22ce05bb70f7b24565a100a9fdb3881f8693affbe0ba3d99
   expo-network@58.0.5: 159c2d760d1cd5102e95df51c20600111e7a72096ef0daea8215d50cae48bd98
   expo-sharing@58.0.23: e886a75e866008d250bcbab91b8e7ea430a47fd53fbcb9acfec9d6fb47bc4728
@@ -771,8 +773,8 @@ importers:
         specifier: ~58.0.5
         version: 58.0.5(861052346dfdd1a6f487b21362f64eab)
       expo-file-system:
-        specifier: ~58.0.14
-        version: 58.0.14(861052346dfdd1a6f487b21362f64eab)
+        specifier: 58.0.14
+        version: 58.0.14(patch_hash=64c29d26c54127d3fd96584f024a38ff383afb2c7dad1f6cfb131dff6d470185)(861052346dfdd1a6f487b21362f64eab)
       expo-font:
         specifier: ~58.0.12
         version: 58.0.12(12503aa6a87574a36af5c410483c6fdb)
@@ -22572,7 +22574,7 @@ snapshots:
 
   expo-eas-client@58.0.2: {}
 
-  expo-file-system@58.0.14(861052346dfdd1a6f487b21362f64eab):
+  expo-file-system@58.0.14(patch_hash=64c29d26c54127d3fd96584f024a38ff383afb2c7dad1f6cfb131dff6d470185)(861052346dfdd1a6f487b21362f64eab):
     dependencies:
       expo: 58.0.26(21442c6c0c06fd7f99a2e39b76bd3d1b)
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
@@ -23073,7 +23075,7 @@ snapshots:
       babel-preset-expo: 58.0.26(a1e6f926f96d75ee2c3f05287487c30e)
       expo-asset: 58.0.21(a401faf132b2fb4e7c6444596cf5bc03)
       expo-constants: 58.0.16(295eb3a88785ced637964e88999aa005)
-      expo-file-system: 58.0.14(861052346dfdd1a6f487b21362f64eab)
+      expo-file-system: 58.0.14(patch_hash=64c29d26c54127d3fd96584f024a38ff383afb2c7dad1f6cfb131dff6d470185)(861052346dfdd1a6f487b21362f64eab)
       expo-font: 58.0.12(12503aa6a87574a36af5c410483c6fdb)
       expo-keep-awake: 58.0.4(12503aa6a87574a36af5c410483c6fdb)
       expo-modules-autolinking: 58.1.0(supports-color@8.1.1)(typescript@6.0.3)
