@@ -30,7 +30,6 @@ import { useGT, useMessages } from "gt-react-native";
 import { AppState } from "react-native";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
-import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
