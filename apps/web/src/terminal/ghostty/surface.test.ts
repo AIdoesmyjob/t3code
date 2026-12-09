@@ -492,6 +492,8 @@ describe("GhosttyTerminalSurface visibility", () => {
     expect(wheel(-20, 1)).toBe(false);
     expect(wheel(0, -60, true)).toBe(false);
     expect(wheel(2, -60)).toBe(true);
+  });
+
   it("scrolls when the wheel turns over the scrollbar", async () => {
     const harness = createHarness();
     const surface = await harness.create();
