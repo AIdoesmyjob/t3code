@@ -177,7 +177,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "synthesisModels",
         Effect.fn("environment.voice.synthesisModels")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           const catalog =
             args.params.provider === "local"
               ? yield* local.catalog.pipe(Effect.flatMap(withoutCatalogHostPaths))
@@ -200,7 +200,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "startSynthesis",
         Effect.fn("environment.voice.startSynthesis")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           const token = yield* synthesisStreams.start(args.params.provider, args.payload).pipe(
             Effect.catchTags({
               SpeechSynthesisError: (error) =>
@@ -216,7 +216,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "synthesisTimings",
         Effect.fn("environment.voice.synthesisTimings")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return yield* synthesisStreams.timings(
             args.payload.token,
             args.payload.after,
@@ -227,7 +227,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "speakMath",
         Effect.fn("environment.voice.speakMath")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return {
             words: yield* mathSpeech.speak(args.payload.formulas, args.payload.language),
           };
@@ -236,14 +236,14 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "prepareSynthesisModel",
         Effect.fn("environment.voice.prepareSynthesisModel")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           yield* local.prepare(args.payload.model);
         }),
       )
       .handle(
         "downloadSynthesisModel",
         Effect.fn("environment.voice.downloadSynthesisModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* local
             .download(args.payload.modelId)
             .pipe(
@@ -256,7 +256,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "cancelSynthesisModel",
         Effect.fn("environment.voice.cancelSynthesisModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* local
             .cancel(args.payload.modelId)
             .pipe(Effect.flatMap(withoutCatalogHostPaths), Effect.flatMap(withWordTiming));
@@ -265,7 +265,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "removeSynthesisModel",
         Effect.fn("environment.voice.removeSynthesisModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* local
             .remove(args.payload.modelId)
             .pipe(
@@ -278,7 +278,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "linkSynthesisModels",
         Effect.fn("environment.voice.linkSynthesisModels")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           // The request names a path on this machine and the result reveals what is there.
           yield* requireEnvironmentScope(AuthFilesystemReadScope);
           return yield* local.link(args.payload.path).pipe(mapInstallError);
@@ -287,7 +287,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "cloudKeys",
         Effect.fn("environment.voice.cloudKeys")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return yield* cloud.configured.pipe(
             Effect.catch((error) => failEnvironmentInternal("internal_error", error)),
           );
@@ -296,7 +296,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "setCloudKey",
         Effect.fn("environment.voice.setCloudKey")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           // The key is a setting, so saving it needs what the same settings patch would.
           const { key } = args.payload;
           const value = key === null || Redacted.isRedacted(key) ? "" : key;
@@ -314,7 +314,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         "startOpenRouterSignIn",
         Effect.fn("environment.voice.startOpenRouterSignIn")(function* (args) {
           // Signing in saves a key, so it needs what saving one does.
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           for (const scope of requiredScopesForServerSettingsPatch({
             cloudSpeechCredentials: { openrouter: "key" },
           }))
@@ -329,14 +329,14 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "finishOpenRouterSignIn",
         Effect.fn("environment.voice.finishOpenRouterSignIn")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           yield* openRouter.finish(args.payload.state, args.payload.code);
         }),
       )
       .handle(
         "openRouterSignInStatus",
         Effect.fn("environment.voice.openRouterSignInStatus")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return { status: yield* openRouter.status(args.payload.state) };
         }),
       )
@@ -369,14 +369,14 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "cloudModels",
         Effect.fn("environment.voice.cloudModels")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return { models: yield* cloud.models };
         }),
       )
       .handle(
         "transcribeCloud",
         Effect.fn("environment.voice.transcribeCloud")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           const decoded = parseAudio(args.payload);
           if (Option.isNone(decoded)) return yield* failEnvironmentInvalidRequest("invalid_audio");
           const text = yield* cloud
@@ -398,28 +398,28 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "status",
         Effect.fn("environment.voice.status")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return yield* speech.status.pipe(mapSpeechError);
         }),
       )
       .handle(
         "prepareModel",
         Effect.fn("environment.voice.prepareModel")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           yield* speech.prepareModel.pipe(mapSpeechError);
         }),
       )
       .handle(
         "unloadModel",
         Effect.fn("environment.voice.unloadModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           yield* speech.unloadModel().pipe(mapSpeechError);
         }),
       )
       .handle(
         "models",
         Effect.fn("environment.voice.models")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return yield* speech
             .models(args.query.benchmarks === "1")
             .pipe(mapSpeechError, Effect.flatMap(withoutHostPaths));
@@ -428,7 +428,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "downloadModel",
         Effect.fn("environment.voice.downloadModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech
             .downloadModel(args.payload.modelId)
             .pipe(mapSpeechError, Effect.flatMap(withoutHostPaths));
@@ -437,7 +437,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "selectModel",
         Effect.fn("environment.voice.selectModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech
             .selectModel(args.payload.modelId)
             .pipe(mapSpeechError, Effect.flatMap(withoutHostPaths));
@@ -446,7 +446,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "cancelModelDownload",
         Effect.fn("environment.voice.cancelModelDownload")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech
             .cancelDownload(args.payload.modelId)
             .pipe(mapSpeechError, Effect.flatMap(withoutHostPaths));
@@ -455,7 +455,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "removeModel",
         Effect.fn("environment.voice.removeModel")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech
             .removeModel(args.payload.modelId)
             .pipe(mapSpeechError, Effect.flatMap(withoutHostPaths));
@@ -464,7 +464,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "linkModels",
         Effect.fn("environment.voice.linkModels")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           // The request names a path on this machine and the result reveals what is there.
           yield* requireEnvironmentScope(AuthFilesystemReadScope);
           return yield* speech.linkModels(args.payload.path).pipe(mapSpeechError);
@@ -473,21 +473,21 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "updateAcceleration",
         Effect.fn("environment.voice.updateAcceleration")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech.updateAcceleration(args.payload.acceleration).pipe(mapSpeechError);
         }),
       )
       .handle(
         "updateModelUnloadTimeout",
         Effect.fn("environment.voice.updateModelUnloadTimeout")(function* (args) {
-          yield* guard(args.endpoint.name, AuthSettingsWriteScope);
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
           return yield* speech.updateModelUnloadTimeout(args.payload.timeout).pipe(mapSpeechError);
         }),
       )
       .handle(
         "transcribe",
         Effect.fn("environment.voice.transcribe")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           const decoded = parseAudio(args.payload);
           if (Option.isNone(decoded)) return yield* failEnvironmentInvalidRequest("invalid_audio");
           const text = yield* speech
@@ -499,7 +499,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
       .handle(
         "postProcess",
         Effect.fn("environment.voice.postProcess")(function* (args) {
-          yield* guard(args.endpoint.name);
+          yield* guard(args.endpoint.identifier);
           return yield* postProcessing
             .process(args.payload)
             .pipe(
