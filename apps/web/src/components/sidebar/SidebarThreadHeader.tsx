@@ -175,7 +175,11 @@ export function SidebarHeaderIconButton({
           aria-label={label}
           data-sidebar-header-control={size === "header" ? "" : undefined}
           {...rest}
-          className={cn("relative shrink-0 not-pointer-fine:overflow-visible", size === "footer" ? "size-8" : "size-7", className)}
+          className={cn(
+            "relative shrink-0 not-pointer-fine:overflow-visible",
+            size === "footer" ? "size-8" : "size-7",
+            className,
+          )}
         />
       }
       label={tooltip}

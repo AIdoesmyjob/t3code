@@ -377,7 +377,11 @@ export function SettingInheritance({
     const overrides = environments.find(
       (environment) => environment.environmentId === project.environmentId,
     )?.serverConfig?.settings.projectSettingsOverrides;
-    return formatValue(key, pickSettingField(overrides?.[project.projectId]?.[key], field), messages);
+    return formatValue(
+      key,
+      pickSettingField(overrides?.[project.projectId]?.[key], field),
+      messages,
+    );
   };
   const clearOverrides =
     onClearOverrides && overridingProjects.length > 0 ? (

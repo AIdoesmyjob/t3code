@@ -931,7 +931,7 @@ export function UsageLimitsPooled({
               <OpenAI className="size-5 shrink-0" aria-hidden="true" />
             ) : null}
             <div className="min-w-0 space-y-1">
-              <h2 className="text-sm font-medium">{link.label}</h2>
+              <h2 className="text-label">{link.label}</h2>
               <p className="text-caption break-words text-muted-foreground">
                 {link.accounts.join(", ")}
               </p>

@@ -583,7 +583,14 @@ export function planProjectOverridesClear(
         projectSettingsOverrides: {
           ...existing?.patch.projectSettingsOverrides,
           [projectId]:
-            field === undefined ? next : clearProjectOverrideField(settings, projectId, keys, field),
+            field === undefined
+              ? next
+              : clearProjectOverrideField(
+                  settings,
+                  projectId,
+                  keys.filter(isProjectScopedSettingKey),
+                  field,
+                ),
         },
       },
     });
