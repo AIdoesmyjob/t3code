@@ -24643,5 +24643,17 @@
   "1d28859f957f9a4b": "Utilisé",
   "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"],
   "aaece382549a115a": [["name"], " : ", ["used"], " % utilisé"],
-  "8df7cab528d61531": "utilisés"
+  "8df7cab528d61531": "utilisés",
+  "5792186af998d39a": [
+    "Archivé ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Créé ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ]
 }

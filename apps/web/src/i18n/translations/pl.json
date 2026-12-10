@@ -26240,5 +26240,17 @@
   "1d28859f957f9a4b": "Wykorzystano",
   "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"],
   "aaece382549a115a": [["name"], ": wykorzystano ", ["used"], "%"],
-  "8df7cab528d61531": "wykorzystano"
+  "8df7cab528d61531": "wykorzystano",
+  "5792186af998d39a": [
+    "Zarchiwizowano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Utworzono ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ]
 }

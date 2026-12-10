@@ -24398,5 +24398,17 @@
   "1d28859f957f9a4b": "Använt",
   "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
   "aaece382549a115a": [["name"], ": ", ["used"], " % använt"],
-  "8df7cab528d61531": "använt"
+  "8df7cab528d61531": "använt",
+  "5792186af998d39a": [
+    "Arkiverad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Skapad ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ]
 }

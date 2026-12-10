@@ -24560,5 +24560,17 @@
   "1d28859f957f9a4b": "Usado",
   "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
   "aaece382549a115a": [["name"], ": ", ["used"], " % usado"],
-  "8df7cab528d61531": "usado"
+  "8df7cab528d61531": "usado",
+  "5792186af998d39a": [
+    "Archivado ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · Creado ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ]
 }
