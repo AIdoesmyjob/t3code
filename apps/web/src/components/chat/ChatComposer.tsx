@@ -23,8 +23,11 @@ import {
   readPastedComposerClipboard,
 } from "../composerInlineTokenPaste";
 import {
+  createPendingUserInputVoicePersistentDraft,
+  hasActiveVoiceInputForQuestionRequest,
   questionAttachmentDraftId,
   trackOpenQuestionAttachmentDraft,
+  trackPendingUserInputRequest,
   useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
 import type {
@@ -180,6 +183,7 @@ import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmiss
 import {
   useEnvironmentSpeechInput,
   useSpeechUnavailableReason,
+  type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import {
   consumeCommanderDictation,
@@ -689,6 +693,44 @@ function createPromptCursorClamper() {
   };
 }
 
+function createComposerCitationVoiceDraft(input: {
+  readonly label: string | null;
+  readonly composerDraftTarget: Parameters<typeof readComposerDraftPrompt>[0];
+  readonly composerDraftTargetKey: string;
+  readonly questionAttachmentTarget: string | null;
+  readonly questionVoicePersistentDraft: VoiceInputPersistentDraft | undefined;
+  readonly openDraftRoute: () => void;
+}) {
+  const {
+    label,
+    composerDraftTarget,
+    composerDraftTargetKey,
+    questionAttachmentTarget,
+    questionVoicePersistentDraft,
+    openDraftRoute,
+  } = input;
+  if (questionAttachmentTarget) {
+    if (!questionVoicePersistentDraft) return undefined;
+    return {
+      ownerScope: questionAttachmentTarget,
+      label,
+      readPrompt: questionVoicePersistentDraft.readStoredText,
+      commitPrompt: questionVoicePersistentDraft.commitStoredText,
+      open: questionVoicePersistentDraft.open,
+    };
+  }
+  return {
+    ownerScope: composerDraftTargetKey,
+    label,
+    readPrompt: () => readComposerDraftPrompt(composerDraftTarget),
+    commitPrompt: (nextPrompt: string) => {
+      const live = resolveLiveComposerDraftTarget(composerDraftTarget);
+      if (live !== null) useComposerDraftStore.getState().setPrompt(live, nextPrompt);
+    },
+    open: openDraftRoute,
+  };
+}
+
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
   const m = useMessages();
@@ -867,6 +909,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
     !activePendingIsResponding;
   const questionRequest = pendingUserInputs[0];
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
+  useLayoutEffect(() => {
+    if (!activeThreadId || !questionRequest) return;
+    trackPendingUserInputRequest(environmentId, activeThreadId, questionRequest.requestId);
+  }, [activeThreadId, environmentId, questionRequest]);
   // Publish eligibility before async captures can observe a question the UI has already closed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
@@ -1402,6 +1449,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
+  const hiddenThreadRef = useRef(hiddenThread);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed visibility flag so background KeepAlive dictation does not steal focus
+  useLayoutEffect(() => {
+    hiddenThreadRef.current = hiddenThread;
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to keydown, window blur and the desktop paste-as-text event to arm plain-text paste
   useEffect(() => {
     // A background composer listens on its own form, so it never hears the main composer's keys.
@@ -1572,18 +1624,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     traitsIconOnly: expandedControlsTraitsIconOnly,
     pickerIconOnly: expandedControlsPickerIconOnly,
   } = useRestingComposerControlsLayout(props.trayControlsHost ?? null);
-  const pendingPrimaryAction = activePendingProgress
-    ? {
-        questionIndex: activePendingProgress.questionIndex,
-        isLastQuestion: activePendingProgress.isLastQuestion,
-        canAdvance:
-          activePendingProgress.canAdvance &&
-          !attachmentBlockReason &&
-          !(questionPreparations[attachmentTargetKey] ?? 0),
-        isResponding: activePendingIsResponding,
-        isComplete: Boolean(activePendingResolvedAnswers),
-      }
-    : null;
   const hasMessageToSend = composerSendState.hasSendableContent || messageHasPreparingImages;
   const showResumeAction =
     canResume &&
@@ -2265,6 +2305,36 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
+  const openDraftRoute = () =>
+    void (routeKind === "draft" && typeof composerDraftTarget === "string"
+      ? navigate({
+          to: "/draft/$draftId",
+          params: buildDraftThreadRouteParams(composerDraftTarget),
+        })
+      : navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(routeThreadRef),
+        }));
+  const activeQuestionForSpeech = activePendingProgress?.activeQuestion ?? null;
+  const questionVoicePersistentDraft =
+    questionAttachmentTarget &&
+    activeThreadId &&
+    questionRequest &&
+    activePendingProgress &&
+    activeQuestionForSpeech
+      ? createPendingUserInputVoicePersistentDraft({
+          environmentId,
+          threadId: activeThreadId,
+          requestId: questionRequest.requestId,
+          question: activeQuestionForSpeech,
+          questionIndex: activePendingProgress.questionIndex,
+          onOpen: () =>
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(routeThreadRef),
+            }),
+        })
+      : undefined;
   const speechInput = useEnvironmentSpeechInput({
     environmentId,
     projectId: activeProjectId,
@@ -2273,9 +2343,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     disabled: dictationDisabled,
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
-    // A question's answer lives only in this composer, so only the thread draft outlives it.
     persistentDraft: questionAttachmentTarget
-      ? undefined
+      ? questionVoicePersistentDraft
       : {
           readStoredText: () => readComposerDraftPrompt(composerDraftTarget),
           commitStoredText: (text) => {
@@ -2283,16 +2352,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             if (live !== null) setComposerDraftPrompt(live, text);
           },
           // The route, not the draft target: a queued-message edit has a draft id but no route.
-          open: () =>
-            void (routeKind === "draft" && typeof composerDraftTarget === "string"
-              ? navigate({
-                  to: "/draft/$draftId",
-                  params: buildDraftThreadRouteParams(composerDraftTarget),
-                })
-              : navigate({
-                  to: "/$environmentId/$threadId",
-                  params: buildThreadRouteParams(routeThreadRef),
-                })),
+          open: openDraftRoute,
         },
     readDraft: () => {
       const snapshot = readComposerSnapshot();
@@ -2313,10 +2373,57 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!applied) return;
       const cursor = collapseExpandedComposerCursor(text, selection.start, isLiteralPendingAnswer);
       setComposerCursor(cursor);
-      window.requestAnimationFrame(() => composerEditorRef.current?.focusAt(cursor));
+      if (!hiddenThreadRef.current) {
+        window.requestAnimationFrame(() => {
+          if (!hiddenThreadRef.current) composerEditorRef.current?.focusAt(cursor);
+        });
+      }
     },
   });
   const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
+  // Another question in the same card may still be recording or transcribing while on the last question.
+  const otherQuestionVoiceActive =
+    speechInput.busyElsewhere &&
+    activeThreadId !== null &&
+    activePendingUserInput !== null &&
+    hasActiveVoiceInputForQuestionRequest(
+      environmentId,
+      activeThreadId,
+      activePendingUserInput.requestId,
+      activePendingUserInput.questions,
+    );
+  const pendingPrimaryAction = activePendingProgress
+    ? {
+        questionIndex: activePendingProgress.questionIndex,
+        isLastQuestion: activePendingProgress.isLastQuestion,
+        canAdvance:
+          activePendingProgress.canAdvance &&
+          !attachmentBlockReason &&
+          !(questionPreparations[attachmentTargetKey] ?? 0) &&
+          !(activePendingProgress.isLastQuestion && otherQuestionVoiceActive),
+        isResponding: activePendingIsResponding,
+        isComplete: Boolean(activePendingResolvedAnswers),
+      }
+    : null;
+  const citationVoiceDraft = createComposerCitationVoiceDraft({
+    label: activeThread?.title ?? null,
+    composerDraftTarget,
+    composerDraftTargetKey,
+    questionAttachmentTarget,
+    questionVoicePersistentDraft,
+    openDraftRoute,
+  });
+  const committedQuestionVoiceDraftRef = useRef<{
+    readonly draftKey: string;
+    readonly draft: VoiceInputPersistentDraft;
+  } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the active question draft for citation saves that run during thread switches
+  useLayoutEffect(() => {
+    committedQuestionVoiceDraftRef.current =
+      questionAttachmentTarget && questionVoicePersistentDraft
+        ? { draftKey: `${composerDraftTargetKey}\u0000answer`, draft: questionVoicePersistentDraft }
+        : null;
+  });
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
   const submissionBlocked = isComposerSubmissionBlocked({
     submissionTarget,
@@ -2723,7 +2830,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       return false;
     }
-    if (submissionBlocked || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+    if (
+      (activePendingProgress?.isLastQuestion && otherQuestionVoiceActive) ||
+      submissionBlocked ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    ) {
       event?.preventDefault();
       return false;
     }
@@ -2874,6 +2985,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     savedValue: string,
     draftKey: string,
   ) => {
+    const previousQuestion = committedQuestionVoiceDraftRef.current;
+    if (previousQuestion && previousQuestion.draftKey === draftKey) {
+      if (previousQuestion.draft.readStoredText() !== replacedValue) return;
+      previousQuestion.draft.commitStoredText(savedValue);
+      return;
+    }
     if (draftKey !== composerDraftTargetKey) {
       // The editor's switch can run before or after this component commits the new target, so the
       // thread being left is either the committed target or the one before it.
@@ -4793,6 +4910,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onPageScrollRelease={onPageScrollRelease}
                     onCitationSubmitAndSend={submitCitationAndSendStable}
                     onCitationDraftSave={saveCitationDraftToPromptStable}
+                    citationVoiceDraft={citationVoiceDraft}
                     onPaste={onComposerPasteStable}
                     placeholder={
                       isComposerApprovalState
