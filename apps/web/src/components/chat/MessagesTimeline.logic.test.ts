@@ -3224,7 +3224,8 @@ describe("linked timeline resources", () => {
       ],
     });
     expect(rows.find((row) => row.kind === "thinking")).toMatchObject({
-      label: "Waiting on 2 subagents",
+      // The redesign's working line never counts subagents; the label proves both children are seen.
+      label: "Waiting on subagents",
     });
   });
 
