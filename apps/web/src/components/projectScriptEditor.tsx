@@ -268,6 +268,8 @@ export function ProjectScriptEditorDialog({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useComposerMenuState(!canEditActions);
   const [deleteName, setDeleteName] = useState("");
   if (shown === null) return null;
+  // Not autoFocus: that runs before Base UI records the opener, so closing would send focus to <body>.
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -280,10 +282,14 @@ export function ProjectScriptEditorDialog({
         }}
       >
         {/* The form owns its fields so a keystroke re-renders it, not the dialog chrome. */}
-        <DialogPopup className="sm:max-w-115">
+        <DialogPopup
+          className="sm:max-w-115"
+          {...(canEditActions ? { initialFocus: nameInputRef } : {})}
+        >
           {shown ? (
             <ProjectScriptEditorForm
               key={shown.key}
+              nameInputRef={nameInputRef}
               environmentId={environmentId}
               editScope={editScope}
               request={shown.request}
@@ -351,6 +357,7 @@ function ProjectScriptEditorForm({
   onSubmit,
   onRequestDelete,
   onClose,
+  nameInputRef,
 }: {
   environmentId: EnvironmentId;
   editScope: typeof AuthOrchestrationOperateScope | typeof AuthSettingsWriteScope;
@@ -361,6 +368,7 @@ function ProjectScriptEditorForm({
   onSubmit: ProjectScriptSubmit;
   onRequestDelete: (name: string) => void;
   onClose: () => void;
+  nameInputRef: React.Ref<HTMLInputElement>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -590,7 +598,7 @@ function ProjectScriptEditorForm({
                   </Popover>
                   <Input
                     id="script-name"
-                    autoFocus
+                    ref={nameInputRef}
                     placeholder={gt({ context: "example action name" })`Test`}
                     value={name}
                     onChange={(event) => setName(event.target.value)}
