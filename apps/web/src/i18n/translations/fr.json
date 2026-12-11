@@ -24796,5 +24796,10 @@
     },
     " ne peut pas créer de codes d’appairage."
   ],
-  "906ff163a619191c": "Utiliser plutôt un code d’appairage"
+  "906ff163a619191c": "Utiliser plutôt un code d’appairage",
+  "6a8ce5846e51d3bd": ["Désactiver ", ["server"], " pour les agents dans T3 Code"],
+  "34866ffe6c166212": "Désactiver",
+  "f43fa890850a3e27": "Désactivé",
+  "2354a8fa6832f30f": ["Réactiver ", ["server"], " pour les agents dans T3 Code"],
+  "6e033e6754f40bdd": "Activer"
 }

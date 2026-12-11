@@ -14428,5 +14428,9 @@
   "a225a064cdcfc41a": [["target"], " n’a pas encore approuvé cet appareil."],
   "9a0dec0467a9d35e": ["Impossible de se connecter à ", ["target"], "."],
   "308d0f4d21435be5": [["target"], " n’est pas en ligne dans T3 Code."],
-  "8b02d3cdb4d6ac64": "Lancez T3 Code dessus, puis reconnectez-vous pour associer sans code d’appairage."
+  "8b02d3cdb4d6ac64": "Lancez T3 Code dessus, puis reconnectez-vous pour associer sans code d’appairage.",
+  "688280f8a1e75025": "Désactiver",
+  "6a8ce5846e51d3bd": ["Désactiver ", ["server"], " pour les agents dans T3 Code"],
+  "2f534072153fe558": "Désactivé",
+  "a10f79215faceff5": [["preview"], ", désactivé"]
 }
