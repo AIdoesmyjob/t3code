@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/web",
-  "version": "0.1.15",
+  "version": "0.1.15-skofo.20261211.1-beta-ui",
   "private": true,
   "type": "module",
   "scripts": {
