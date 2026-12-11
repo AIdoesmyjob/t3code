@@ -8,7 +8,13 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import {
+  memo,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { useGT } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
@@ -390,6 +396,16 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     contentKey: `${iconPath}\u0000${targetPath}`,
     variant: "path",
   });
+  // Chips and descriptive-label links both drag their file into the layout.
+  const beginFileDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!layoutDragThreadRef || !panelPath) return;
+    beginLayoutContentDrag(event, {
+      kind: "surface",
+      threadRef: layoutDragThreadRef,
+      surface: fileSurface(panelPath, line ?? null, 0),
+      resolve: async () => fileSurface(await resolvePanelPath(panelPath), line ?? null, 0),
+    });
+  };
   const chip = hasPrimaryAction ? (
     <ContextChip
       {...nativeDrag}
@@ -403,15 +419,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       onAuxClick={preventMiddleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={openContextMenuFromKeyboard}
-      onPointerDown={(event) => {
-        if (!layoutDragThreadRef || !panelPath) return;
-        beginLayoutContentDrag(event, {
-          kind: "surface",
-          threadRef: layoutDragThreadRef,
-          surface: fileSurface(panelPath, line ?? null, 0),
-          resolve: async () => fileSurface(await resolvePanelPath(panelPath), line ?? null, 0),
-        });
-      }}
+      onPointerDown={beginFileDrag}
     >
       <FileTagChipContent
         icon={
@@ -464,6 +472,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         onAuxClick={preventMiddleClick}
         onContextMenu={handleContextMenu}
         onKeyDown={openContextMenuFromKeyboard}
+        onPointerDown={beginFileDrag}
       >
         <MarkdownLinkContext value>{children}</MarkdownLinkContext>
       </a>
