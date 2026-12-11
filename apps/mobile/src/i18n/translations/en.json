@@ -14176,5 +14176,8 @@
   "688280f8a1e75025": "Turn off",
   "6a8ce5846e51d3bd": ["Turn off ", ["server"], " for agents in T3 Code"],
   "2f534072153fe558": "Turned off",
-  "a10f79215faceff5": [["preview"], ", turned off"]
+  "a10f79215faceff5": [["preview"], ", turned off"],
+  "c582e63ceef6b938": "Gate script (optional)",
+  "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0."
 }

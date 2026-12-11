@@ -24684,5 +24684,8 @@
   "2354a8fa6832f30f": ["Reativar ", ["server"], " para os agentes no T3 Code"],
   "6e033e6754f40bdd": "Ativar",
   "d2f2aa0fd4e21fc9": "tab complete autocompletar completar prever próximo prompt mensagem claude codex texto fantasma",
-  "c6fcc247fc1ddb08": "Redefinir a sugestão do próximo prompt para o padrão"
+  "c6fcc247fc1ddb08": "Redefinir a sugestão do próximo prompt para o padrão",
+  "fd57ce952a2aa416": "opcional",
+  "22061727f95c9104": "Script de verificação",
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0."
 }

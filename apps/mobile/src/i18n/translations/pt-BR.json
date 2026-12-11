@@ -14383,5 +14383,8 @@
   "688280f8a1e75025": "Desativar",
   "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
   "2f534072153fe558": "Desativado",
-  "a10f79215faceff5": [["preview"], ", desativado"]
+  "a10f79215faceff5": [["preview"], ", desativado"],
+  "c582e63ceef6b938": "Script de verificação (opcional)",
+  "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0."
 }

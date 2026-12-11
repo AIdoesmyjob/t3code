@@ -14245,5 +14245,8 @@
   "688280f8a1e75025": "Stäng av",
   "6a8ce5846e51d3bd": ["Stäng av ", ["server"], " för agenter i T3 Code"],
   "2f534072153fe558": "Avstängd",
-  "a10f79215faceff5": [["preview"], ", avstängd"]
+  "a10f79215faceff5": [["preview"], ", avstängd"],
+  "c582e63ceef6b938": "Kontrollskript (valfritt)",
+  "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0."
 }
