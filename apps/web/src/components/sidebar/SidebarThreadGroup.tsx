@@ -30,6 +30,7 @@ import {
   UngroupIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarFolderDot,
@@ -303,6 +304,7 @@ export function SidebarThreadGroup(props: {
               ? "text-sidebar-foreground"
               : "text-sidebar-foreground/75 group-hover/thread-group:text-sidebar-foreground",
           )}
+          dir={textDirection(group.name)}
         >
           {group.name}
         </span>
