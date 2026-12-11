@@ -545,7 +545,7 @@ export function SettingsRow({
   const overridingProjects = isProjectScope
     ? []
     : projectOverrides(context, scopedKeys, settingField);
-  const renderedReset = !writable ? null : isProjectScope && scopedKeys.length > 0 ? (
+  const renderedReset = !writable || environmentWide ? null : isProjectScope && scopedKeys.length > 0 ? (
     source === "project" || source === "mixed" ? (
       <SettingResetButton
         ariaLabel={

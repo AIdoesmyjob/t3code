@@ -24808,5 +24808,7 @@
   "34866ffe6c166212": "Désactiver",
   "f43fa890850a3e27": "Désactivé",
   "2354a8fa6832f30f": ["Réactiver ", ["server"], " pour les agents dans T3 Code"],
-  "6e033e6754f40bdd": "Activer"
+  "6e033e6754f40bdd": "Activer",
+  "d2f2aa0fd4e21fc9": "tab complete autocomplétion complétion prédire prochain prompt message claude codex texte fantôme",
+  "c6fcc247fc1ddb08": "Réinitialiser la suggestion du prochain prompt à la valeur par défaut"
 }

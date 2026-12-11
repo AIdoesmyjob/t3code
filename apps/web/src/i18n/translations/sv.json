@@ -24563,5 +24563,7 @@
   "34866ffe6c166212": "Stäng av",
   "f43fa890850a3e27": "Avstängd",
   "2354a8fa6832f30f": ["Slå på ", ["server"], " igen för agenter i T3 Code"],
-  "6e033e6754f40bdd": "Slå på"
+  "6e033e6754f40bdd": "Slå på",
+  "d2f2aa0fd4e21fc9": "tab complete autokomplettering komplettering förutsäg nästa prompt meddelande claude codex spöktext",
+  "c6fcc247fc1ddb08": "Återställ förslag på nästa prompt till standard"
 }
