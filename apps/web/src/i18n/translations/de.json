@@ -24801,5 +24801,9 @@
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate-Skript",
   "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
-  "b7d923328bbaa631": ["Ansicht zum Panel hinzufügen (", ["shortcut"], ")"]
+  "b7d923328bbaa631": ["Ansicht zum Panel hinzufügen (", ["shortcut"], ")"],
+  "6926af8ef81aa40a": "Desktop",
+  "e29138233134f2b1": "Mobilgerät",
+  "b496347fa0c25ab7": "Tablet",
+  "cf351d5d12aa11e4": "Bot"
 }

@@ -24570,5 +24570,9 @@
   "fd57ce952a2aa416": "valfritt",
   "22061727f95c9104": "Kontrollskript",
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
-  "b7d923328bbaa631": ["Lägg till panelyta (", ["shortcut"], ")"]
+  "b7d923328bbaa631": ["Lägg till panelyta (", ["shortcut"], ")"],
+  "6926af8ef81aa40a": "Skrivbord",
+  "e29138233134f2b1": "Mobil",
+  "b496347fa0c25ab7": "Surfplatta",
+  "cf351d5d12aa11e4": "Bot"
 }

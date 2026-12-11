@@ -24732,5 +24732,9 @@
   "fd57ce952a2aa416": "opcional",
   "22061727f95c9104": "Script de control",
   "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
-  "b7d923328bbaa631": ["Añadir vista al panel (", ["shortcut"], ")"]
+  "b7d923328bbaa631": ["Añadir vista al panel (", ["shortcut"], ")"],
+  "6926af8ef81aa40a": "Escritorio",
+  "e29138233134f2b1": "Móvil",
+  "b496347fa0c25ab7": "Tableta",
+  "cf351d5d12aa11e4": "Bot"
 }

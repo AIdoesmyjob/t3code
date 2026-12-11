@@ -24374,5 +24374,9 @@
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate script",
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
-  "b7d923328bbaa631": ["Add panel surface (", ["shortcut"], ")"]
+  "b7d923328bbaa631": ["Add panel surface (", ["shortcut"], ")"],
+  "6926af8ef81aa40a": "Desktop",
+  "e29138233134f2b1": "Mobile",
+  "b496347fa0c25ab7": "Tablet",
+  "cf351d5d12aa11e4": "Bot"
 }

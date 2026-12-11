@@ -24815,5 +24815,9 @@
   "fd57ce952a2aa416": "facultatif",
   "22061727f95c9104": "Script de contrôle",
   "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
-  "b7d923328bbaa631": ["Ajouter une surface au panneau (", ["shortcut"], ")"]
+  "b7d923328bbaa631": ["Ajouter une surface au panneau (", ["shortcut"], ")"],
+  "6926af8ef81aa40a": "Ordinateur de bureau",
+  "e29138233134f2b1": "Mobile",
+  "b496347fa0c25ab7": "Tablette",
+  "cf351d5d12aa11e4": "Bot"
 }
