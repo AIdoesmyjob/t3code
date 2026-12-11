@@ -231,15 +231,13 @@ const handler = Effect.gen(function* () {
   // skofo: a view-only host's input socket only reports the screen and drops input, so reading
   // it needs read scope. Routing it first is a lookup with no side effects; the ticket is
   // authenticated once, below.
-  const isolatedInput =
-    upgrade && hubPath === "/vendor/serve-sim/helper/ws"
-      ? yield* Effect.gen(function* () {
-          const host = yield* devices.currentReadiness(hostId);
-          const search = new URLSearchParams(url.value.search);
-          const routed = host?.upstream ? yield* host.upstream(hubPath, search) : undefined;
-          return routed?.isolated === true;
-        })
-      : false;
+  let isolatedInput = false;
+  if (upgrade && hubPath === "/vendor/serve-sim/helper/ws") {
+    const host = yield* devices.currentReadiness(hostId);
+    const search = new URLSearchParams(url.value.search);
+    const routed = host?.upstream ? yield* host.upstream(hubPath, search) : undefined;
+    isolatedInput = routed?.isolated === true;
+  }
   const session = yield* authenticateMediaRequest(
     controlsDevice && !isolatedInput ? AuthOrchestrationOperateScope : AuthOrchestrationReadScope,
   );

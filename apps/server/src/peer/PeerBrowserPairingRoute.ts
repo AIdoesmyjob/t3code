@@ -3,6 +3,7 @@ import {
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthStandardClientScopes,
+  managedCapabilityDenial,
   PEER_BROWSER_PAIRING_PATH,
   PeerBrowserPairingResponse,
 } from "@t3tools/contracts";
@@ -60,15 +61,12 @@ const handle = Effect.fn("PeerBrowserPairingRoute.handle")(function* (
   if (client._tag === "None" || !client.value.peerLink) {
     return refuse(401, "unauthorized", "Only a linked environment can ask for a browser sign-in.");
   }
-  const linksOn = yield* settings.getSettings.pipe(
-    Effect.map((current) => current.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
-  if (!linksOn) {
+  const linksDisabled = managedCapabilityDenial(settings.managedPolicy, "linkedEnvironments");
+  if (linksDisabled !== undefined) {
     return refuse(
       403,
       "linked_environments_off",
-      "Linked environments is off on this machine. Turn it on in its Settings → Labs.",
+      "Linked environments is turned off by this machine's managed policy.",
     );
   }
   if (client.value.access !== "full-access") {
