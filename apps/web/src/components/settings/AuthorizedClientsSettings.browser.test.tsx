@@ -152,6 +152,7 @@ describe("PairingClientsList", () => {
   const renderList = (options: { endpointUrl: string | null; shareOpen: boolean }) =>
     render(
       <PairingClientsList
+        kind="links"
         servedByEnvironment={false}
         endpointUrl={options.endpointUrl}
         endpoints={[]}

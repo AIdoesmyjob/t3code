@@ -1701,7 +1701,7 @@ function deriveMainTurnFolds(input: {
           .map(timelineEntryEnd)
           .reduce<string | null>(
             maxIsoTimestamp,
-            index === group.steerSegments.length - 1 ? stoppedAt : null,
+            index === steerSegments.length - 1 ? stoppedAt : null,
           ) ?? steer.createdAt,
       );
       foldsByAnchorEntryId.set(anchorEntry.id, {

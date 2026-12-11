@@ -267,9 +267,9 @@ export function ProjectScriptEditorDialog({
   }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useComposerMenuState(!canEditActions);
   const [deleteName, setDeleteName] = useState("");
-  if (shown === null) return null;
   // Not autoFocus: that runs before Base UI records the opener, so closing would send focus to <body>.
   const nameInputRef = useRef<HTMLInputElement>(null);
+  if (shown === null) return null;
 
   return (
     <>

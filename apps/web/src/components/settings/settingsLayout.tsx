@@ -545,23 +545,24 @@ export function SettingsRow({
   const overridingProjects = isProjectScope
     ? []
     : projectOverrides(context, scopedKeys, settingField);
-  const renderedReset = !writable || environmentWide ? null : isProjectScope && scopedKeys.length > 0 ? (
-    source === "project" || source === "mixed" ? (
-      <SettingResetButton
-        ariaLabel={
-          typeof title === "string"
-            ? gt`Reset ${{ title }} to default`
-            : gt`Reset override to default`
-        }
-        tooltip={gt`Reset to inherited value`}
-        onClick={() =>
-          onResetOverride ? onResetOverride() : clearOverrides(scopedKeys, settingField)
-        }
-      />
-    ) : null
-  ) : (
-    resetAction
-  );
+  const renderedReset =
+    !writable || environmentWide ? null : isProjectScope && scopedKeys.length > 0 ? (
+      source === "project" || source === "mixed" ? (
+        <SettingResetButton
+          ariaLabel={
+            typeof title === "string"
+              ? gt`Reset ${{ title }} to default`
+              : gt`Reset override to default`
+          }
+          tooltip={gt`Reset to inherited value`}
+          onClick={() =>
+            onResetOverride ? onResetOverride() : clearOverrides(scopedKeys, settingField)
+          }
+        />
+      ) : null
+    ) : (
+      resetAction
+    );
   const renderedControl =
     inertReason !== undefined && control ? (
       <SettingsInertControl

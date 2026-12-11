@@ -335,10 +335,8 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         { key: "mod+w", command: "rightPanel.close", when: "(!terminalFocus)" },
       ]);
 
-      yield* Effect.gen(function* () {
-        const keybindings = yield* Keybindings.Keybindings;
-        yield* keybindings.syncDefaultKeybindingsOnStartup;
-      });
+      const keybindingService = yield* Keybindings.Keybindings;
+      yield* keybindingService.syncDefaultKeybindingsOnStartup;
 
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       assert.isFalse(

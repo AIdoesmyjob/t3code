@@ -164,7 +164,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
-
 const SCOPE_SUMMARY_TEMPLATES: Record<string, (values: { environments: string }) => string | Msg> =
   {
     "Not connected:": ({ environments }: { environments: string }) =>
@@ -2454,7 +2453,7 @@ function ScheduledTaskEditorForm({
                   }
                 />
               </Field>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-meta text-muted-foreground">
                 <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
               </p>
             </div>

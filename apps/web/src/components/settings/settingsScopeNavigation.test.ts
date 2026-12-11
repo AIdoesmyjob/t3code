@@ -101,6 +101,8 @@ describe("settings scope navigation", () => {
     await router.navigate(router.state.redirect!.options);
     expect(router.state.location.pathname).toBe("/settings/general");
     expect(router.state.location.search).toEqual(checkoutSearch);
+  });
+
   it.each([
     ["/settings", "/settings/general"],
     ["/settings/", "/settings/general"],

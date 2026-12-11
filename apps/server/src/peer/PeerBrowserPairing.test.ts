@@ -131,23 +131,6 @@ it.effect("a peer that does not offer browser sign-ins is refused before it is a
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("the peer refuses browser sign-ins while its Linked environments beta is off", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const box = yield* serveBox(relayingBox);
-      const links = yield* makeLaptop;
-      yield* linkTo(links, box, "full-access");
-      yield* box.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-
-      const refused = yield* links
-        .browserPairing({ environmentId: relayingBox.environmentId })
-        .pipe(Effect.flip);
-      expect(refused.reason).toBe("pairing_rejected");
-      expect(refused.message).toContain("Linked environments is off");
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
 it.effect("the relay keeps one session at the peer, and signs in again once it is dropped", () =>
   Effect.scoped(
     Effect.gen(function* () {

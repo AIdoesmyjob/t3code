@@ -1,4 +1,5 @@
 import {
+  managedCapabilityDenial,
   PEER_PROJECT_EXPORT_PATH,
   PEER_PROJECT_IMPORT_PATH,
   PeerProjectImportResponse,
@@ -37,16 +38,13 @@ const authorizeLink = Effect.fn("PeerProjectTransferRoute.authorizeLink")(functi
   if (client._tag === "None" || !client.value.peerLink) {
     return Option.some(refuse(401, "unauthorized", "Only a linked environment can copy projects."));
   }
-  const linksOn = yield* settings.getSettings.pipe(
-    Effect.map((current) => current.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
-  if (!linksOn) {
+  const linksDisabled = managedCapabilityDenial(settings.managedPolicy, "linkedEnvironments");
+  if (linksDisabled !== undefined) {
     return Option.some(
       refuse(
         403,
         "linked_environments_off",
-        "Linked environments is off on this machine. Turn it on in its Settings → Labs.",
+        "Linked environments is turned off by this machine's managed policy.",
       ),
     );
   }

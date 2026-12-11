@@ -560,23 +560,18 @@ export function ThreadAgentsScreen(props?: { readonly inspector?: ThreadAgentsIn
                 subagent={row.rawSubagent ?? row.subagent}
                 group={row.workflowGroup}
                 memberDescendants={overview.workflowMemberDescendants}
-                renderDescendant={(descendant) => (
-                  <View key={descendant.key} layout={{ paddingLeft: 14, paddingRight: 14 }}>
-                    <AgentRow
-                      environmentId={threadRef.environmentId}
-                      row={descendant}
-                      target={resolveRowTarget(descendant)}
-                      nowMs={nowMs}
-                      onOpen={open}
-                    />
-                  </View>
-                )}
-                stopButton={
-                  <StopButton
-                    environmentId={threadRef.environmentId}
-                    subagent={row.rawSubagent ?? row.subagent}
-                    stopTarget={row.stopTarget}
-                  />
+                renderDescendants={(descendants) =>
+                  descendants.map((descendant) => (
+                    <View key={descendant.key} layout={{ paddingLeft: 14, paddingRight: 14 }}>
+                      <AgentRow
+                        environmentId={threadRef.environmentId}
+                        row={descendant}
+                        target={resolveRowTarget(descendant)}
+                        nowMs={nowMs}
+                        onOpen={open}
+                      />
+                    </View>
+                  ))
                 }
                 onOpen={(childThreadId: ThreadId, title: string) =>
                   open({ environmentId: threadRef.environmentId, threadId: childThreadId }, title)

@@ -826,7 +826,7 @@ function AgentMcpServerRows({
     <EditControl lockedReason={undefined} disabledReason={editDisabledReason}>
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
         disabled={!canSwitch}
         onClick={() =>
@@ -1068,11 +1068,11 @@ function AgentMcpServerRows({
           <div
             key={`off:${name}`}
             className={cn(
-              "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 last:rounded-b-xl @min-[42rem]/tools-table:py-1.5",
+              "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 last:rounded-b-card @min-[42rem]/tools-table:py-1.5",
               SUBGRID_ROW,
               servers.length + index > 0
-                ? "border-t border-border/50"
-                : "@max-[42rem]/tools-table:rounded-t-xl",
+                ? "border-t border-divider"
+                : "@max-[42rem]/tools-table:rounded-t-card",
             )}
           >
             <div className="min-w-0">

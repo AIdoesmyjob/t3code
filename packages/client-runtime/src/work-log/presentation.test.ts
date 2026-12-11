@@ -270,6 +270,10 @@ describe("MCP server display name formatting", () => {
     ).toBe("Failed to connect to linear-mcp right now.");
     expect(formatSystemNoticeDisplayText("Plain notice without plugins.")).toBe(
       "Plain notice without plugins.",
+    );
+  });
+});
+
 describe("summarizeToolGroup follow-on clauses", () => {
   const entry = (id: string, itemType: "command_execution" | "file_search", title: string) =>
     ({
