@@ -24814,5 +24814,6 @@
   "c6fcc247fc1ddb08": "Réinitialiser la suggestion du prochain prompt à la valeur par défaut",
   "fd57ce952a2aa416": "facultatif",
   "22061727f95c9104": "Script de contrôle",
-  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0."
+  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
+  "b7d923328bbaa631": ["Ajouter une surface au panneau (", ["shortcut"], ")"]
 }

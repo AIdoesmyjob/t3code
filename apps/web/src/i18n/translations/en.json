@@ -24373,5 +24373,6 @@
   "c6fcc247fc1ddb08": "Reset suggest next prompt to default",
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate script",
-  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0."
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "b7d923328bbaa631": ["Add panel surface (", ["shortcut"], ")"]
 }

@@ -24731,5 +24731,6 @@
   "c6fcc247fc1ddb08": "Restablecer la sugerencia del siguiente prompt al valor predeterminado",
   "fd57ce952a2aa416": "opcional",
   "22061727f95c9104": "Script de control",
-  "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0."
+  "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
+  "b7d923328bbaa631": ["Añadir vista al panel (", ["shortcut"], ")"]
 }

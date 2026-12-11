@@ -108,6 +108,7 @@ import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { preventThumbButtonFocus, takeThumbButtonNavigation } from "./preview/thumbButtons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { shortcutLabelForCommand } from "~/keybindings";
 import {
   previewFaviconOf,
   SurfaceIcon,
@@ -1276,24 +1277,39 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
   };
 
+  // The panel is open whenever this button shows, so the label resolves the binding as open.
+  const addSurfaceShortcutLabel = shortcutLabelForCommand(props.keybindings, "rightPanel.new", {
+    context: { rightPanelOpen: true, terminalFocus: false },
+  });
   const addSurfaceMenu =
     paneTabsId !== null ? (
       <LayoutNewTabButton tabId={paneTabsId} />
     ) : // A notch keeps it while empty too: an empty notch reads as a broken corner.
     canAddSurface && (props.open !== false || props.surfaces.length > 0 || notched) ? (
       <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-        <MenuTrigger
+        <SharedTooltipTrigger
           render={
-            <Button
-              aria-label={gt`Add panel surface`}
-              className="shrink-0"
-              size="icon-xs"
-              variant="ghost-muted"
+            <MenuTrigger
+              render={
+                <Button
+                  aria-label={gt`Add panel surface`}
+                  className="shrink-0"
+                  size="icon-xs"
+                  variant="ghost-muted"
+                />
+              }
             />
           }
+          label={
+            addSurfaceShortcutLabel
+              ? gt`Add panel surface (${{ shortcut: addSurfaceShortcutLabel }})`
+              : gt`Add panel surface`
+          }
+          side="bottom"
+          disabled={addSurfaceMenuOpen}
         >
           <Plus className="size-3.5" />
-        </MenuTrigger>
+        </SharedTooltipTrigger>
         <MenuPopup
           align="start"
           side="bottom"

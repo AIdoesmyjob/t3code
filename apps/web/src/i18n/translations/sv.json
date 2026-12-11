@@ -24569,5 +24569,6 @@
   "c6fcc247fc1ddb08": "Återställ förslag på nästa prompt till standard",
   "fd57ce952a2aa416": "valfritt",
   "22061727f95c9104": "Kontrollskript",
-  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0."
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "b7d923328bbaa631": ["Lägg till panelyta (", ["shortcut"], ")"]
 }
