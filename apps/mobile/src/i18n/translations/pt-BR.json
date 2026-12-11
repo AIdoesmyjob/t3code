@@ -14353,5 +14353,15 @@
   "67188fcfac4d9eec": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
   "b67865fd16914cde": "Código de pareamento dos ambientes vinculados",
   "dcb37f1f6878146d": "Conectar ambientes vinculados",
-  "771962ef67527f6f": "Espaço para usar"
+  "771962ef67527f6f": "Espaço para usar",
+  "ed38905fcb789a13": ["Sua sessão em ", ["targetName"], " não pode criar códigos de pareamento."],
+  "1ea17acfdb86b419": "Usar um código de pareamento em vez disso",
+  "0f383e3376d7de0b": ["Verificando o acesso em ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " está desativado neste app."],
+  "99cddd640ca89e9f": "Ative-o para vincular sem um código de pareamento.",
+  "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
+  "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
+  "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
+  "308d0f4d21435be5": [["target"], " não está online no T3 Code."],
+  "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento."
 }
