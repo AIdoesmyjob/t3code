@@ -13,6 +13,7 @@ import {
   SearchIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { textDirection } from "~/textDirection";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
@@ -310,7 +311,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                   >
                     <Radio value={project.id} />
                     <span className="min-w-0">
-                      <span className="block text-label">{project.title}</span>
+                      <span className="block text-label" dir={textDirection(project.title)}>{project.title}</span>
                       <SharedTooltipTrigger
                         render={
                           <span className="flex min-w-0 font-mono text-meta text-muted-foreground" />
