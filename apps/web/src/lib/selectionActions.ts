@@ -62,6 +62,7 @@ export function observeSelectionActions({
   getActionElement,
   restoreAfterScroll = false,
   immediateMultiClick = false,
+  usesDocumentSelection = true,
   onSelection,
   onDismiss,
 }: {
@@ -73,6 +74,7 @@ export function observeSelectionActions({
    * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
+  usesDocumentSelection?: boolean;
   onSelection: () => void;
   onDismiss: (reason: "interaction" | "cancel") => void;
 }) {
@@ -202,7 +204,13 @@ export function observeSelectionActions({
     selectionChanged() {
       if (isActionTarget(document.activeElement)) return;
       // A caret (typing elsewhere) shows nothing, and with no actions open there is nothing to dismiss.
-      if (getActionElement && !getActionElement() && document.getSelection()?.isCollapsed) return;
+      if (
+        usesDocumentSelection &&
+        getActionElement &&
+        !getActionElement() &&
+        document.getSelection()?.isCollapsed
+      )
+        return;
       if (pointerDown || gestureActive) {
         onDismiss("cancel");
       } else if (!dismissed && timer === null && frame === null) {

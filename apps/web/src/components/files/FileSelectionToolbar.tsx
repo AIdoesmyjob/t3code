@@ -186,6 +186,8 @@ export function FileSelectionToolbar({
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,
       immediateMultiClick: true,
+      // The editable code surface tracks keyboard selections outside the document selection.
+      usesDocumentSelection: !watchKeyboard,
       onSelection: update,
       onDismiss: clear,
     });
