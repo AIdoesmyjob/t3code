@@ -193,7 +193,10 @@ import {
   isCommanderThread,
   subscribeCommanderDictation,
 } from "../../skofo/commander/commanderConstants";
-import { commanderSpeechController, useThreadVoiceSpeechOutput } from "../../skofo/commander/commanderSpeech";
+import {
+  commanderSpeechController,
+  useThreadVoiceSpeechOutput,
+} from "../../skofo/commander/commanderSpeech";
 import { COMPOSER_PILL_SLOT_BUTTON_CLASS_NAME } from "./ComposerPrimaryActions";
 import {
   ComposerSpeechButton,

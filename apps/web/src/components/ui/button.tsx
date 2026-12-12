@@ -76,7 +76,7 @@ const buttonVariants = cva(
         pill: "surface-neutral-pill text-foreground [:hover,[data-pressed]]:surface-raised-hover",
         // Secondary: the raised recipe.
         secondary:
-          "surface-raised focus-visible:[--surface-rim:var(--surface-fill)] text-foreground [:hover,[data-pressed]]:surface-raised-hover",
+          "surface-raised focus-visible:[--surface-rim:var(--surface-fill)] text-foreground [:hover,[data-pressed]]:surface-raised-hover forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2",
         "success-outline":
           "surface-tint [--surface-tint:var(--success-foreground)] text-success-foreground [:hover,[data-pressed]]:[--surface-tint:color-mix(in_srgb,var(--success-foreground),var(--foreground)_20%)]",
         "warning-outline":

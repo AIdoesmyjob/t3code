@@ -454,7 +454,8 @@ export function createWorkspaceFocusController(doc: Document) {
       const outer = area.parentElement?.closest<HTMLElement>(AREA_SELECTOR);
       return outer ? place(outer) : order(area);
     };
-    const compare = (left: HTMLElement, right: HTMLElement) => place(left) - place(right) || order(left) - order(right);
+    const compare = (left: HTMLElement, right: HTMLElement) =>
+      place(left) - place(right) || order(left) - order(right);
     const areas = Array.from(groups.values())
       .map((group) => group.sort(compare))
       .sort((left, right) => compare(left[0]!, right[0]!))

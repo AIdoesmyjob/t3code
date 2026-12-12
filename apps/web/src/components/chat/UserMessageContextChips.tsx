@@ -105,7 +105,7 @@ function FileQuoteCard(props: {
         <CitationCardTitle>{props.label}</CitationCardTitle>
         <span
           dir="ltr"
-          className={cn(fileToolResultGridClassName, "mt-0.5 text-left font-mono text-xs")}
+          className={cn(fileToolResultGridClassName, "mt-0.5 text-left font-mono text-meta")}
         >
           <span
             aria-hidden

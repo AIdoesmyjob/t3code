@@ -1124,7 +1124,6 @@ function EditableFileSurface({
 }: EditableFileSurfaceProps) {
   const gt = useGT();
   const diffThemeName = useDiffThemeName(resolvedTheme);
-  const gt = useGT();
   const messages = useMessages();
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -1278,6 +1277,7 @@ function EditableFileSurface({
   };
 
   const quoteAnnotationEntry = (entryId: string, text: string) => {
+    if (!composerDraftTarget) return;
     if (text.trim().length > 0) {
       submitAnnotationEntry(entryId, text);
       return;
@@ -1394,6 +1394,7 @@ function EditableFileSurface({
     return placement ? { range, placement } : null;
   };
   const quoteSelectedRange = ({ startLine, endLine }: FileLineSelectionRange) => {
+    if (!composerDraftTarget) return;
     addReviewComment(
       composerDraftTarget,
       buildFileReviewComment({
@@ -1498,7 +1499,7 @@ function EditableFileSurface({
                       onCancel={() => removeAnnotationEntry(entry.id)}
                       onComment={(text) => submitAnnotationEntry(entry.id, text)}
                       onDelete={() => removeAnnotationEntry(entry.id)}
-                      {...(entry.kind === "draft"
+                      {...(composerDraftTarget && entry.kind === "draft"
                         ? {
                             secondaryAction: {
                               label: gt({
@@ -1520,7 +1521,7 @@ function EditableFileSurface({
         </Virtualizer>
         <FileSelectionToolbar
           container={scrollContainer}
-          disabled={hasOpenCommentForm}
+          disabled={!composerDraftTarget || hasOpenCommentForm}
           resetKey={`${externalFile.cacheKey}:${selectionDismissRevision}`}
           watchKeyboard
           toolbarElementRef={toolbarElementRef}
@@ -1640,6 +1641,7 @@ function FilePreviewPanelContent({
   const draft = typeof composerDraftTarget !== "object";
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const quoteReadOnlySelection = (filePath: string, selection: ReadOnlySourceQuoteSelection) => {
+    if (!composerDraftTarget) return;
     addReviewComment(
       composerDraftTarget,
       buildFileReviewComment({
@@ -2365,7 +2367,12 @@ function FilePreviewPanelContent({
               revealLine={revealLine}
               revealRequestId={revealRequestId}
               wordWrap={wordWrap}
-              onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+              {...(composerDraftTarget
+                ? {
+                    onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                      quoteReadOnlySelection(relativePath, selection),
+                  }
+                : {})}
             />
           ) : relativePath &&
             absolutePath &&
@@ -2456,7 +2463,12 @@ function FilePreviewPanelContent({
                 text={file.data.contents}
                 onPostRender={fileLineReveal("codeView")}
                 wordWrap={wordWrap}
-                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+                {...(composerDraftTarget
+                  ? {
+                      onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                        quoteReadOnlySelection(relativePath, selection),
+                    }
+                  : {})}
               />
             ) : (
               <DiffWorkerPoolProvider>

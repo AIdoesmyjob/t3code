@@ -1,4 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalFetchInEffect:off globalJsonInEffect:off - reads optional local token file and calls configured local LAN voice service.
+// oxlint-disable effecttsgo/node-builtin-import -- The local voice client reads optional configuration from disk.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- The voice client uses the native fetch API for LAN audio requests.
+// oxlint-disable effecttsgo/global-json-in-effect -- Encodes the voice service request payloads.
 import * as NodeFS from "node:fs";
 import type {
   EnvironmentSpeechBeepRequest,

@@ -530,7 +530,10 @@ const UserMessage = memo(function UserMessage(props: {
           />
         ))}
         {fileCards === null &&
-        (text.length > 0 || bubbleAttachments.length > 0 || citations.length > 0 || body.quotes.length > 0) ? (
+        (text.length > 0 ||
+          bubbleAttachments.length > 0 ||
+          citations.length > 0 ||
+          body.quotes.length > 0) ? (
           <SurfaceFrame
             tokens={theme.surfaceTokens.bubble}
             cornerRadius={20}
