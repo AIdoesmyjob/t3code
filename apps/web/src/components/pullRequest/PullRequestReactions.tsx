@@ -87,6 +87,7 @@ export function ReactionBar({
               size="xs-pill"
               variant={reaction.viewerHasReacted ? "secondary" : "pill"}
               aria-pressed={reaction.viewerHasReacted}
+              className="forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2"
               aria-label={gt({
                 context: "reaction button: reaction name and how many people used it",
               })`${{ reaction: pullRequestReactionName(reaction.content, messages) }}, ${{ count: reaction.count }}`}
@@ -119,6 +120,7 @@ export function ReactionBar({
                     size="icon-sm"
                     variant={reacted ? "secondary" : "ghost"}
                     aria-pressed={reacted}
+              className="forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-solid forced-colors:aria-pressed:-outline-offset-2"
                     aria-label={pullRequestReactionName(content, messages)}
                     onClick={() => {
                       setPickerOpen(false);
