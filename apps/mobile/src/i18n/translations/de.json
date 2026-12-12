@@ -14421,5 +14421,13 @@
   "b871ee0fa3883270": "2000px",
   "ff76abc4460e9be7": "volle auflösung",
   "d54b1c23533a3a4c": "originalgröße",
-  "eaf3beb8101eccd9": "Nichts ausgewählt"
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
+  "652e3e4292197762": "Nur wenn ein Thread dich braucht",
+  "c484a6192b725afd": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
+  "733b1f24386eec96": "Benachrichtigungen konnten nicht aktualisiert werden",
+  "4c4d9a8e710982ea": [
+    "Deine Auswahl ist gespeichert, aber dieses Gerät konnte ",
+    ["product"],
+    " nicht erreichen. Sie wird beim nächsten Öffnen der App übernommen."
+  ]
 }
