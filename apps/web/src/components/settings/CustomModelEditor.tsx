@@ -319,6 +319,7 @@ export function CustomModelEditor({
         </label>
         <Input
           id={domId("name")}
+          dir="auto"
           size="sm"
           autoFocus
           value={draft.name}
