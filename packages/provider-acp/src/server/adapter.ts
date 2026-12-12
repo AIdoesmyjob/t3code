@@ -1,5 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
-
 import {
   type ChatAttachment,
   type MessageId,
@@ -446,6 +444,17 @@ export function acpPerTurnPromptUsage(
   };
 }
 
+/** Work the agent runs outside the turn's own tools and subagents. */
+export interface AcpPromptBackgroundActivity {
+  /** Work is running now, so the deadline waits even when no progress token is new. */
+  readonly holdsDeadline: boolean;
+  /**
+   * One opaque token per item of work, which changes when that item advances. A token missing
+   * from the last check extends the deadline; a token that disappears alone does not.
+   */
+  readonly progressTokens: ReadonlyArray<string>;
+}
+
 interface AcpPromptOutcomeFailure {
   readonly failure: OrchestrationV2ProviderFailure;
   readonly threadDisposition: "reusable" | "broken";
@@ -855,6 +864,16 @@ export interface AcpAdapterV2Flavor {
    * outcome once this grace elapses and complete and recycle the runtime if the turn finished.
    */
   readonly unsettledReplyVerifyGrace?: Duration.Input;
+  /**
+   * Checks provider-managed background activity (such as a native swarm worker running outside
+   * this turn's ACP tool/subagent stream) before `promptInactivityTimeout` retires an open prompt.
+   * `agentStartedAt` is the clock millis when the current agent process started: work recorded
+   * before it cannot be alive. A prompt retired while this still reports work ends as failed.
+   */
+  readonly readPromptBackgroundActivity?: (
+    sessionId: string,
+    agentStartedAt: number,
+  ) => Effect.Effect<AcpPromptBackgroundActivity | undefined>;
   /** Grok can retain task_already_running until process exit. */
   readonly restartRuntimeAfterInterrupt?: boolean;
   /** Prompt failures after which the agent process keeps failing until replaced. */
@@ -1010,6 +1029,9 @@ export interface AcpAdapterV2Options {
   };
   readonly testHooks?: {
     readonly onDeferredFinalizeScheduled?: (debounce: Duration.Input) => Effect.Effect<void>;
+    readonly onPromptInactivityCheck?: (
+      outcome: "done" | "rearm" | "retired",
+    ) => Effect.Effect<void>;
     /** `cancelAfterPromptStarts`: Stop is holding `session/cancel` until the prompt starts. */
     readonly onCancelHeld?: () => Effect.Effect<void>;
     readonly afterPromptWireSettled?: () => Effect.Effect<void>;
@@ -2050,7 +2072,7 @@ export interface AcpPromptSteerBoundary {
     readonly hasPendingSteers: boolean;
     readonly hasCompletedPreSteerReply: boolean;
     readonly isKnownToolCall: boolean;
-  }) => "mark_reply_complete" | "release_deferred" | "none";
+  }) => "mark_reply_complete" | "release_deferred" | "finalize_reply" | "none";
   /** Called for a root-session `session/request_permission` before emitting its question or approval item. */
   readonly onPermissionRequest?: (input: {
     readonly request: EffectAcpSchema.RequestPermissionRequest;
@@ -2183,6 +2205,7 @@ interface ActiveAcpTurn {
   nativePromptId: string | undefined;
   /** Clock millis of the prompt's last progress, for `promptInactivityTimeout`. */
   lastProgressAt: number;
+  lastBackgroundProgressTokens: ReadonlyArray<string> | undefined;
   inactivityWatchdog: Fiber.Fiber<void> | undefined;
   inactivityOutcomeCheck: AcpPromptOutcomeCheck | undefined;
   /** The outcome check of the turn's first prompt, which later prompt-steers build on. */
@@ -2191,11 +2214,16 @@ interface ActiveAcpTurn {
   readonly steerBoundary: AcpPromptSteerBoundary | undefined;
   /** Prompt-steers deferred until the agent finishes its prior reply and starts answering them. */
   readonly pendingPromptSteers: Array<PendingPromptSteer>;
-  /** Assistant reply anchored by `steerBoundary` while deferred steers are pending. */
-  completedPreSteerReply: ActiveTextSegment | null;
+  /**
+   * Step completed by `steerBoundary` while deferred steers are pending, with its assistant reply
+   * when it wrote one; a tool-only step has none.
+   */
+  completedPreSteerStep: { readonly reply: ActiveTextSegment | null } | null;
 }
 
 const PROMPT_OUTCOME_CHECK_TIMEOUT = Duration.seconds(5);
+/** Bounds `readPromptBackgroundActivity`; send and steer hold runtime permits while it runs. */
+const PROMPT_BACKGROUND_ACTIVITY_READ_TIMEOUT = Duration.seconds(5);
 
 type AcpRuntimeTeardownState =
   | { readonly _tag: "Idle" }
@@ -2971,6 +2999,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           input.runtimePolicy;
         const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
         const activeTurn = yield* Ref.make<ActiveAcpTurn | null>(null);
+        // Foreground completion releases the turn while its prompt RPC can remain open.
+        const pendingWirePrompts = new Set<object>();
         // Keyed by the agent's steer id; an injection can arrive before its send returns.
         const steerInjections = new Map<string, Deferred.Deferred<void>>();
         const steerInjection = (steerId: string) => {
@@ -3624,7 +3654,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               (yield* Ref.get(nativeMetadataBySessionId)).get(sessionId) ??
               knownProviderThread.nativeMetadata ??
               null,
-            updatedAt: now,
+            // The server orders a late report against the turn's closing snapshot by this
+            // stamp, and agents can send both within the same millisecond.
+            updatedAt:
+              context === null
+                ? DateTime.max(
+                    now,
+                    DateTime.add(knownProviderThread.updatedAt, { milliseconds: 1 }),
+                  )
+                : now,
           };
           yield* Ref.update(providerThreadByNativeSessionId, (current) =>
             new Map(current).set(sessionId, providerThread),
@@ -3756,6 +3794,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
         });
         const clearTerminatedBackgroundWork = Effect.fnUntraced(function* () {
+          pendingWirePrompts.clear();
           yield* endReleasedTools("failed");
           agentRequests.clear();
           yield* cancelPendingRuntimeRequests();
@@ -3996,6 +4035,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           };
         };
         let runtimeScope: Scope.Closeable | undefined;
+        let runtimeStartedAt = 0;
         let runtime!: AcpSessionRuntime.AcpSessionRuntime["Service"];
         let runtimeMcpBridge: AcpMcpOverAcpBridge | undefined;
         // The process environment carries this thread's identity and MCP access.
@@ -4475,7 +4515,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           context: ActiveAcpTurn,
           settledStatus: "completed" | "interrupted" | "failed" | "cancelled",
         ) {
-          context.completedPreSteerReply = null;
+          context.completedPreSteerStep = null;
           for (const steer of context.pendingPromptSteers.splice(0)) {
             const everDispatched = yield* Deferred.isDone(steer.dispatched);
             const inFlight =
@@ -4493,9 +4533,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         });
 
         const releaseDeferredPromptSteers = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
-          const preSteerReply = context.completedPreSteerReply;
-          if (preSteerReply === null) return;
-          context.completedPreSteerReply = null;
+          const preSteerStep = context.completedPreSteerStep;
+          if (preSteerStep === null) return;
+          context.completedPreSteerStep = null;
           const ready: Array<PendingPromptSteer> = [];
           const remaining: Array<PendingPromptSteer> = [];
           for (const steer of context.pendingPromptSteers) {
@@ -4505,7 +4545,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           if (ready.length === 0) return;
           context.pendingPromptSteers.splice(0, context.pendingPromptSteers.length, ...remaining);
-          yield* finalizePreSteerReply(context, preSteerReply);
+          if (preSteerStep.reply === null) {
+            yield* closeTextStreams(context);
+          } else {
+            yield* finalizePreSteerReply(context, preSteerStep.reply);
+          }
           for (const steer of ready) {
             yield* emitPendingSteer(context, steer);
             steer.released = true;
@@ -4527,16 +4571,21 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             notification,
             ingestsOutput: acpRootSessionUpdateIngestsOutput(notification),
             hasPendingSteers: context.pendingPromptSteers.length > 0,
-            hasCompletedPreSteerReply: context.completedPreSteerReply !== null,
+            hasCompletedPreSteerReply: context.completedPreSteerStep !== null,
             isKnownToolCall,
           });
           if (action === "mark_reply_complete") {
             const reply = lastAssistantReply(context);
-            if (reply !== null && reply.text.trim().length > 0) {
-              context.completedPreSteerReply = reply;
-            }
+            context.completedPreSteerStep = {
+              reply: reply !== null && reply.text.trim().length > 0 ? reply : null,
+            };
           } else if (action === "release_deferred") {
             yield* releaseDeferredPromptSteers(context);
+          } else if (action === "finalize_reply") {
+            const reply = lastAssistantReply(context);
+            if (reply !== null && reply.text.trim().length > 0) {
+              yield* finalizePreSteerReply(context, reply);
+            }
           }
         });
 
@@ -4550,7 +4599,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const action = boundary.onPermissionRequest({
             request,
             hasPendingSteers: context.pendingPromptSteers.length > 0,
-            hasCompletedPreSteerReply: context.completedPreSteerReply !== null,
+            hasCompletedPreSteerReply: context.completedPreSteerStep !== null,
             isKnownToolCall: context.tools.has(request.toolCall.toolCallId),
           });
           if (action === "release_deferred") {
@@ -4565,7 +4614,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           if (boundary?.onUserInputRequest === undefined || context.finalized) return;
           const action = boundary.onUserInputRequest({
             hasPendingSteers: context.pendingPromptSteers.length > 0,
-            hasCompletedPreSteerReply: context.completedPreSteerReply !== null,
+            hasCompletedPreSteerReply: context.completedPreSteerStep !== null,
           });
           if (action === "release_deferred") {
             yield* releaseDeferredPromptSteers(context);
@@ -9928,6 +9977,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             yield* Scope.close(runtimeScope, Exit.void);
           }
           runtimeScope = yield* Scope.make();
+          runtimeStartedAt = yield* Clock.currentTimeMillis;
           runtimeThreadId = threadId;
           const mcpContext = yield* readMcpContext(threadId);
           runtimeMcpBridge = yield* makeRuntimeMcpBridge(mcpContext, runtimeScope);
@@ -9979,6 +10029,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           // Keep live callbacks active until replacement startup succeeds.
           const replacementGeneration = yield* allocateRuntimeCallbackGeneration;
           const replacementScope = yield* Scope.make();
+          const replacementStartedAt = yield* Clock.currentTimeMillis;
           const replacementAgentRequests = new Set<string>();
           type CandidateLifecycle =
             | { readonly _tag: "Starting" }
@@ -10078,6 +10129,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   yield* quarantineNativeTransportAtGeneration(previousGeneration);
                   runtime = replacementExit.value.replacementRuntime;
                   runtimeScope = replacementScope;
+                  runtimeStartedAt = replacementStartedAt;
                   runtimeThreadId = threadId;
                   runtimeMcpBridge = replacementMcpBridge;
                   openAgentRequests = replacementAgentRequests;
@@ -11166,6 +11218,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             verifyGeneration: number,
             dispatched: Deferred.Deferred<void, never>,
             activitySeq: number,
+            backgroundActivity: AcpPromptBackgroundActivity | undefined,
           ) {
             const retired = yield* runRuntimeCallbackAtGeneration(
               runtimeGeneration,
@@ -11252,6 +11305,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   yield* finalizeTurn(context, "completed");
                   return "detached" as const;
                 }
+                // Recycling would kill native swarm work; the inactivity watchdog keeps tracking it.
+                if (backgroundActivity !== undefined) return "skipped" as const;
                 context.unsettledReplyVerifyFiber = undefined;
                 openAgentRequests.clear();
                 yield* quarantineNativeTransportAtGeneration(runtimeGeneration);
@@ -11307,6 +11362,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const activitySeq = promptActivitySeq;
           context.unsettledReplyVerifyFiber = yield* Effect.gen(function* () {
             yield* Effect.sleep(Duration.millis(unsettledReplyVerifyGraceMillis));
+            // Read before the permit so Stop and the next turn never wait on it. This check
+            // leaves `lastBackgroundProgressTokens` to the inactivity watchdog.
+            const backgroundActivity = yield* readPromptBackgroundActivity(context.nativeThreadId);
             yield* runtimeTransitionPermit.withPermit(
               retireFinishedSilentPrompt(
                 context,
@@ -11314,6 +11372,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 verifyGeneration,
                 dispatched,
                 activitySeq,
+                backgroundActivity,
               ),
             );
           }).pipe(
@@ -11361,6 +11420,22 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           },
         );
 
+        const readPromptBackgroundActivity = Effect.fn("AcpAdapterV2.readPromptBackgroundActivity")(
+          function* (sessionId: string) {
+            if (flavor.readPromptBackgroundActivity === undefined) return undefined;
+            // A failed or hung read reports no background work, so a silent prompt still retires.
+            return yield* flavor.readPromptBackgroundActivity(sessionId, runtimeStartedAt).pipe(
+              Effect.timeout(PROMPT_BACKGROUND_ACTIVITY_READ_TIMEOUT),
+              Effect.catchCause((cause) =>
+                Effect.logWarning("failed to read ACP prompt background activity", {
+                  driver,
+                  reason: Cause.isTimeoutError(Cause.squash(cause)) ? "timeout" : "defect",
+                }).pipe(Effect.as(undefined)),
+              ),
+            );
+          },
+        );
+
         const promptInactivityPaused = Effect.fn("AcpAdapterV2.promptInactivityPaused")(function* (
           context: ActiveAcpTurn,
           ignoreTool?: (tool: AcpToolCallState) => boolean,
@@ -11387,6 +11462,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           generation: number,
           timeoutMillis: number,
           dispatched: Deferred.Deferred<void, never>,
+          activity: AcpPromptBackgroundActivity | undefined,
         ) {
           const retired = yield* runRuntimeCallbackAtGeneration(
             generation,
@@ -11401,7 +11477,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               if (yield* Deferred.isDone(context.promptWireSettled)) return "done" as const;
               const now = yield* Clock.currentTimeMillis;
               if (context.lastProgressAt + timeoutMillis > now) return "rearm" as const;
-              if (yield* promptInactivityPaused(context)) {
+              const previousTokens = context.lastBackgroundProgressTokens;
+              context.lastBackgroundProgressTokens = activity?.progressTokens;
+              const backgroundAdvanced =
+                activity !== undefined &&
+                (activity.holdsDeadline ||
+                  activity.progressTokens.some(
+                    (token) => previousTokens?.includes(token) !== true,
+                  ));
+              if (backgroundAdvanced || (yield* promptInactivityPaused(context))) {
                 context.lastProgressAt = now;
                 return "rearm" as const;
               }
@@ -11426,22 +11510,24 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                         }).pipe(Effect.as(undefined)),
                       ),
                     );
-              if (recorded === "completed") {
+              // Retirement stops background work the last check still saw, so a finished reply
+              // does not make the turn completed.
+              const stopsBackgroundWork = context.lastBackgroundProgressTokens !== undefined;
+              if (recorded === "completed" && !stopsBackgroundWork) {
                 yield* finalizeTurn(context, "completed");
                 return "retired" as const;
               }
+              const failed = recorded === "completed" ? undefined : recorded;
               const minutes = Math.max(1, Math.round(timeoutMillis / 60_000));
               yield* finalizeTurn(
                 context,
                 "failed",
-                recorded?.failure ??
+                failed?.failure ??
                   makeProviderFailure({
                     class: "provider_error",
                     message: `${flavor.runtimeHarness ?? driver} sent nothing for ${minutes} ${minutes === 1 ? "minute" : "minutes"}, so T3 Code stopped the turn and restarted the agent. Send a message to continue.`,
                   }),
-                recorded === undefined
-                  ? undefined
-                  : { threadDisposition: recorded.threadDisposition },
+                failed === undefined ? undefined : { threadDisposition: failed.threadDisposition },
               );
               return "retired" as const;
             }),
@@ -11488,9 +11574,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               }
               continue;
             }
+            // Read before the permits so callbacks, Stop and the next turn never wait on it;
+            // retirement then revalidates the prompt against anything that arrived meanwhile.
+            const activity = yield* readPromptBackgroundActivity(context.nativeThreadId);
             const outcome = yield* runtimeTransitionPermit.withPermit(
-              retireInactivePrompt(context, generation, timeoutMillis, dispatched),
+              retireInactivePrompt(context, generation, timeoutMillis, dispatched, activity),
             );
+            yield* options.testHooks?.onPromptInactivityCheck?.(outcome) ?? Effect.void;
             if (outcome !== "rearm") return;
           }
         });
@@ -11742,7 +11832,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               context.appContextOffered = settle.appContext.before;
             }
           };
-          return prompt(superseded).pipe(
+          return Effect.acquireUseRelease(
+            Effect.sync(() => {
+              const pending = {};
+              pendingWirePrompts.add(pending);
+              return pending;
+            }),
+            () => prompt(superseded),
+            (pending) =>
+              Effect.sync(() => {
+                pendingWirePrompts.delete(pending);
+              }),
+          ).pipe(
             // Settle the wire before the completion callback's permit so a settled-soft
             // Stop sees the native return. Capture usage only before finalize: a late
             // response must not flip a settled turn.
@@ -12288,12 +12389,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               replyOpen: false,
               nativePromptId: undefined,
               lastProgressAt: 0,
+              lastBackgroundProgressTokens: undefined,
               inactivityWatchdog: undefined,
               inactivityOutcomeCheck: undefined,
               turnOutcomeCheck: undefined,
               steerBoundary: flavor.promptSteerBoundary?.(),
               pendingPromptSteers: [],
-              completedPreSteerReply: null,
+              completedPreSteerStep: null,
             };
             const carryover = yield* Ref.getAndSet(carryoverSubagents, null);
             let rehydratedCarryoverSubagents: ReadonlyArray<ActiveAcpSubagent> = [];
@@ -12485,6 +12587,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             };
             context.promptSentAt = yield* Clock.currentTimeMillis;
             if (promptInactivityTimeoutMillis !== undefined) {
+              context.lastBackgroundProgressTokens = (yield* readPromptBackgroundActivity(
+                requestedSessionId,
+              ))?.progressTokens;
               context.inactivityWatchdog = yield* watchPromptInactivity(
                 context,
                 promptGeneration,
@@ -12695,6 +12800,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       if (watchdog !== undefined) {
                         yield* Fiber.interrupt(watchdog).pipe(Effect.forkDetach, Effect.asVoid);
                       }
+                      context.lastBackgroundProgressTokens = (yield* readPromptBackgroundActivity(
+                        context.nativeThreadId,
+                      ))?.progressTokens;
                       context.inactivityWatchdog = yield* watchPromptInactivity(
                         context,
                         generation,
@@ -12927,11 +13035,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }),
         );
 
-        // A replacement agent can negotiate capabilities the initial agent did not have.
-        const canReportBackgroundWork =
-          continuationRequests !== undefined &&
-          (flavor.followAgentWorkState === true || Boolean(flavor.enablePostSettleContinuation));
         const sessionHasPendingBackgroundWork = Effect.gen(function* () {
+          if (pendingWirePrompts.size > 0) return true;
           if (!postSettleContinuationEnabled && !followsAgentWorkState) return false;
           const rootSessionId = yield* Ref.get(activeSessionId);
           if (
@@ -12984,9 +13089,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     : flavor.getModelContextWindow?.(selection, session);
                 },
               }),
-          ...(canReportBackgroundWork
-            ? { hasPendingBackgroundWork: sessionHasPendingBackgroundWork }
-            : {}),
+          hasPendingBackgroundWork: sessionHasPendingBackgroundWork,
           ...(flavor.backgroundTasksEndWithProcess === true
             ? { backgroundTasksEndWithProcess: true as const }
             : {}),
@@ -12994,9 +13097,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           // (includeSubagents) keep the session-wide answer they used before this probe existed.
           hasPendingBackgroundWorkForThread: (providerThread, options) =>
             options?.includeSubagents === true
-              ? canReportBackgroundWork
-                ? sessionHasPendingBackgroundWork
-                : Effect.succeed(false)
+              ? sessionHasPendingBackgroundWork
               : Effect.sync(() =>
                   [...trailingTranscriptDrains].some(
                     (subagent) =>

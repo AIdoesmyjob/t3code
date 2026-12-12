@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   AudioModule,
+  PermissionStatus,
   requestRecordingPermissionsAsync,
   setIsAudioActiveAsync,
   type AudioRecorder,
@@ -12,6 +13,7 @@ vi.mock("../voice-input/voiceDestination", () => ({
 }));
 vi.mock("expo-audio", () => ({
   AudioModule: { AudioRecorder: vi.fn() },
+  PermissionStatus: { GRANTED: "granted" },
   RecordingPresets: { HIGH_QUALITY: { ios: {}, android: {} } },
   requestRecordingPermissionsAsync: vi.fn(async () => ({ granted: false })),
   createAudioPlayer: vi.fn(),
@@ -69,10 +71,10 @@ describe("mobileCommanderVoiceChat", () => {
     });
     vi.mocked(requestRecordingPermissionsAsync).mockResolvedValueOnce({
       granted: true,
-      status: "granted",
+      status: PermissionStatus.GRANTED,
       canAskAgain: true,
       expires: "never",
-    } as Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>);
+    });
     vi.mocked(setIsAudioActiveAsync).mockImplementation(async (active) => {
       if (!active) {
         releaseStarted.resolve();
@@ -116,12 +118,8 @@ describe("mobileCommanderVoiceChat", () => {
   it("keeps Voice Chat alive while Android's permission dialog backgrounds the app", async () => {
     const supersededPermission =
       Promise.withResolvers<Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>>();
-    const permission = Promise.withResolvers<{
-      granted: boolean;
-      status: string;
-      canAskAgain: boolean;
-      expires: string;
-    }>();
+    const permission =
+      Promise.withResolvers<Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>>();
     const recorder = {
       isRecording: false,
       uri: "file:///voice.m4a",
@@ -137,9 +135,7 @@ describe("mobileCommanderVoiceChat", () => {
     vi.mocked(requestRecordingPermissionsAsync)
       .mockClear()
       .mockReturnValueOnce(supersededPermission.promise)
-      .mockReturnValueOnce(
-        permission.promise as ReturnType<typeof requestRecordingPermissionsAsync>,
-      );
+      .mockReturnValueOnce(permission.promise);
     const unregister = mobileCommanderVoiceChat.registerHost("env-1:thread-perm", {
       prepared: { environmentId: "env-1" } as never,
       sendMessage: async () => "message-voice",
@@ -153,10 +149,10 @@ describe("mobileCommanderVoiceChat", () => {
 
       supersededPermission.resolve({
         granted: true,
-        status: "granted",
+        status: PermissionStatus.GRANTED,
         canAskAgain: true,
         expires: "never",
-      } as Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>);
+      });
       await supersededStart;
 
       // Android permission activity backgrounds the app.
@@ -164,7 +160,12 @@ describe("mobileCommanderVoiceChat", () => {
       mobileCommanderVoiceChat.handleAppStateChange("background");
       expect(mobileCommanderVoiceChat.getSnapshot().phase).toBe("starting");
 
-      permission.resolve({ granted: true, status: "granted", canAskAgain: true, expires: "never" });
+      permission.resolve({
+        granted: true,
+        status: PermissionStatus.GRANTED,
+        canAskAgain: true,
+        expires: "never",
+      });
       await Promise.resolve();
       await Promise.resolve();
 
@@ -231,10 +232,10 @@ describe("mobileCommanderVoiceChat", () => {
     });
     vi.mocked(requestRecordingPermissionsAsync).mockResolvedValueOnce({
       granted: true,
-      status: "granted",
+      status: PermissionStatus.GRANTED,
       canAskAgain: true,
       expires: "never",
-    } as Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>);
+    });
     const { File } = await import("expo-file-system");
     vi.mocked(File).mockImplementation(function () {
       return {
@@ -297,10 +298,10 @@ describe("mobileCommanderVoiceChat", () => {
       mobileCommanderVoiceChat.finishHold(threadKey, true);
       permission.resolve({
         granted: true,
-        status: "granted",
+        status: PermissionStatus.GRANTED,
         canAskAgain: true,
         expires: "never",
-      } as Awaited<ReturnType<typeof requestRecordingPermissionsAsync>>);
+      });
       await starting;
       expect(AudioModule.AudioRecorder).not.toHaveBeenCalled();
       expect(sendMessage).not.toHaveBeenCalled();

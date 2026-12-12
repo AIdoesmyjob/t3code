@@ -329,7 +329,11 @@ export function SecretSourceInput({
           ) : null}
         </div>
         {rejectedReference !== null ? (
-          <p id={rejectedReferenceErrorId} role="alert" className="text-meta text-destructive">
+          <p
+            id={rejectedReferenceErrorId}
+            role="alert"
+            className="text-meta text-destructive-foreground"
+          >
             {definition
               ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
               : gt`Enter a valid secret reference.`}

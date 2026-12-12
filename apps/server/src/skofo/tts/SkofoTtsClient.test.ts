@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - local test HTTP server.
+// oxlint-disable effecttsgo/node-builtin-import -- Starts a local HTTP server for the voice client tests.
 import * as NodeHttp from "node:http";
 import { it as effectIt } from "@effect/vitest";
 import { afterEach, describe, expect } from "vite-plus/test";

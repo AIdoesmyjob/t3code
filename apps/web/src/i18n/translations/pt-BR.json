@@ -5466,7 +5466,6 @@
   "a0617ef433010e57": "PR",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Projeto",
-  "c58b93a7d1fc5b54": "Issue",
   "bbb46141e6b2842e": "ID ou link",
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
@@ -6478,7 +6477,6 @@
   "0a11016604287688": "Localizar na página do navegador",
   "1e4799a24780496c": "Copiar link do prompt",
   "e7c030ee935e6eff": "Copiar link do prompt com repositório e modelo",
-  "39314babd17a059d": "Copiar link do PR",
   "646a8bc95b317f8c": "Copiar thread",
   "a9d175e987c826db": "Vincular pull request à thread",
   "521642b9445bb6f1": "Mostrar itens vinculados",
@@ -8476,13 +8474,10 @@
   "9d28d58651b90271": "Marcar como não lida",
   "37217296b2d03faf": "Mover para projeto…",
   "73b1134b02efda15": "Continuar em outra máquina…",
-  "c3f232dde5df8094": "Mostrar todos os projetos",
-  "25d4455656910848": "Mostrar só este projeto",
   "be9c6f9e4e9bd781": "Transformar em projeto",
   "662e3aee2fab6995": "Comportamento da conclusão automática",
   "b342eb56e62beedd": "Seguir as configurações",
   "8f769eaef1b7d7e8": "Nunca",
-  "1f8bf7d711574275": "Thread",
   "53f81ff92ff07943": "ID da thread",
   "875235e18aff9e7e": "Arquivar thread",
   "22cdd22bba830acc": "Excluir",
@@ -9500,6 +9495,9 @@
   "392f151cfaf9c7cc": "Enter para salvar o comentário da citação; Command/Ctrl+Enter para salvar e enviar; Shift+Enter para nova linha.",
   "719979312f837062": "Adicione um comentário opcional...",
   "5faaba2f94d48413": "Encurtar comentário",
+  "49e356fb6a8bc6f1": ["Salvar no editor (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Salvar e enviar (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Enviar",
   "55ea4384a5bea291": "Salvar",
   "f4238bce6dd83f34": [
     "Comentários podem ter até",
@@ -16686,7 +16684,6 @@
   "13488d9b83ff07dc": "Compartilhar",
   "be77eeb30301c795": "Copiar código",
   "5adbfd44f824ee4e": "Acessar esta máquina via",
-  "a04b8b310b86dada": "Copiar só o código",
   "ee9a4237b04b3cf5": "Sem QR code para este endpoint. Outro dispositivo que escaneasse um link de loopback chamaria a si mesmo; copie a URL para usar nesta máquina.",
   "415be9664d98e332": "Este dispositivo",
   "ee9249732796c1e0": "Usar em outro app (MCP)",
@@ -16735,16 +16732,6 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "segundo",
-        "other": "segundos"
-      }
-    ]
-  ],
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
   "4105164e21ea3baf": "Monitor de energia do host",
@@ -18178,7 +18165,6 @@
   "3c716c5afe54d002": "Editar a última mensagem da fila",
   "b852693338a22c42": "Thread anterior",
   "b9064e54c3136ab4": "Próxima thread",
-  "93f02db27510f3b2": "Copiar link para o pull request ou a thread",
   "b05d53f2d5707e4f": "Desfazer a última ação na thread",
   "d060e58d4df2e285": "Fazer commit e push",
   "77e088ca747bb79e": "Próxima aba",
@@ -20487,13 +20473,6 @@
   "2cc1ee6977e4b43a": "Aprove o app no GitHub para concluir o login.",
   "7979a498bb621ce5": "Um limite de requisições da API do GitHub bem maior que o de um token pessoal ou do gh login.",
   "f3884f4e29e50718": "Entrar com o GitHub",
-  "edf393ff951b533a": "Boas-vindas ao T3 Code",
-  "f932a5c20cca3fa7": "Entre abaixo para ter a melhor experiência",
-  "4ce0ed431793c08c": "Entrar com o Google",
-  "ac1c9d60f51adb0b": "Entrar com e-mail",
-  "02b46c0369b573ca": "Entrar com uma chave de acesso",
-  "0bf62ec4a057e34d": "Não foi possível entrar",
-  "32597d36fc24d5f2": "Tente novamente ou pule por enquanto.",
   "c97e21dd6897fa79": [
     "Conectado como",
     {
@@ -21411,8 +21390,6 @@
   "d6680863aecd5aad": "Equilíbrio entre precisão e velocidade para os idiomas selecionados nos benchmarks de referência do Handy.",
   "99c5bc662e896a52": "Mais rápido que \"Recomendado\" neste hardware de referência, com precisão útil.",
   "56f4cf580fe3fccc": "Maior precisão com um tempo de processamento de referência mais longo para os idiomas selecionados.",
-  "1f78b910c2f0f606": "Transcrição em tempo real",
-  "9650fe80711554d9": "Este modelo pode transcrever sua fala durante a gravação.",
   "0e49a875f4e8853c": "Traduzir",
   "e8ec4ed1bb30bb41": "Pode escrever texto em inglês a partir de fala em outro idioma. Ative Traduzir para o inglês para usar.",
   "d7a188a723ac7d5a": [
@@ -21449,7 +21426,6 @@
   "cb68cc443bde7c35": "Usar um modelo de limpeza separado",
   "75449ad90d0c0de2": "Não foi possível carregar os modelos de transcrição",
   "ab732b0fa2fbcd09": "Transcrição em streaming",
-  "79223fd2dc2e037f": "Transcreve durante a gravação. Nos dois modos, o rascunho só é atualizado depois que você para. Desative para transcrever depois de parar, o que pode ajudar quando a transcrição fica para trás.",
   "8fa4062d32019264": "Este modelo não suporta streaming nativo.",
   "4bf3d831ca39ec14": "Hardware",
   "35ed9ff75aeec07f": "Automático usa a GPU do ambiente quando houver uma.",
@@ -21490,7 +21466,6 @@
   "170505c0489f4421": "Fechar teste do modelo",
   "a836a4f621b15434": "Apple Speech (indisponível)",
   "f08f50f15e5fb4d4": "Gerenciar chave",
-  "84f46bbfb6d142e3": "Entrada",
   "c24ee4d1a8a1787a": "A entrada de voz usa o primeiro microfone conectado desta lista.",
   "6b881c141776e1a9": "Atalho de ditado",
   "e8cf331376ab432d": "Modo do atalho de ditado",
@@ -21794,7 +21769,6 @@
   "88a0f175a2ee5030": "beta compartilhar convidado convite link colega acompanhar t3 connect túnel",
   "250a9fc4b7e8bbda": "beta workflow execuções duráveis automação etapas agendamento webhook pasta",
   "ad9c3407cab83d7a": "workflow histórico retenção excluir antigas execuções ignoradas webhook history retention skipped runs",
-  "7e4e0b984dd8e00d": "beta tab autocompletar prever próxima mensagem claude codex texto fantasma",
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
   "53893f6abff70b43": "beta rápido worktree checkout clonar apfs copy-on-write cache macos velocidade",
@@ -23647,7 +23621,6 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "99176868269d7231": "Mais",
-  "d45dc451f6f567a2": "Organizar",
   "768276567a03861e": "Concluir",
   "9d8419ae066f8832": "Reordenar",
   "a0e3354bdf2fe7d5": "Fixar",
@@ -23931,11 +23904,11 @@
   "e66a7be3b25ae8b9": "Customize permissions",
   "3e3b7d420e31bd65": ["Scale: 0–", ["max"], "%"],
   "5eb60a2950bb0967": "CPU average & peak",
-  "53504c3ce6a2d7d3": "Default actions",
-  "863dde9b86f04626": "Inherited by every project on this environment unless overridden.",
+  "53504c3ce6a2d7d3": "Ações padrão",
+  "863dde9b86f04626": "Herdadas por todo projeto deste ambiente, a menos que sejam substituídas.",
   "4ff06f666ff94b22": "Different default actions across environments",
   "03e4c00ee227b46d": "Narrow the selection above to one environment to edit its list. Adding an action here adds it to every selected environment.",
-  "eafd7a8385a152ce": "Runs in each project's checkout or worktree, with an optional shortcut.",
+  "eafd7a8385a152ce": "Roda no checkout ou na worktree de cada projeto, com um atalho opcional.",
   "497f922ae69a05a5": ["Peak CPU ", ["cpu"], "%"],
   "353f746c318930d5": ["Peak I/O ", ["io"]],
   "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
@@ -24372,7 +24345,6 @@
   "42b160509203f90d": "Mostrar janela",
   "4e4aef4304d3d46b": "Voltar para a janela principal",
   "fdce7a834dd0dc4e": "Abrir em janela separada",
-  "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
   "e777e0b0e69bb860": "A API da área de transferência não está disponível ao copiar os detalhes do erro.",
@@ -24555,6 +24527,114 @@
   "7b3b3f1955015af3": "A tarefa em segundo plano informou",
   "359ba545c57e988e": ["código de saída ", ["code"]],
   "5a7748634bb1d668": "pull request",
+  "0f383e3376d7de0b": ["Verificando o acesso em ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " está desativado neste app."],
+  "99cddd640ca89e9f": "Ative-o para vincular sem um código de pareamento.",
+  "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
+  "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
+  "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
+  "308d0f4d21435be5": [["target"], " não está online no T3 Code."],
+  "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
+  "c58b93a7d1fc5b54": "Issue",
+  "0105dde41a49394c": [
+    "A API da área de transferência não está disponível ao copiar o link ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "da solicitação de alteração",
+        "mr": "do merge request",
+        "other": "do pull request"
+      }
+    ],
+    "."
+  ],
+  "107f6f2346d8a602": [
+    "Falha ao copiar o link ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "da solicitação de alteração",
+        "mr": "do merge request",
+        "other": "do pull request"
+      }
+    ],
+    " para a área de transferência."
+  ],
+  "ade31d8f3cd4a6ba": [
+    "Copiar link ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "da solicitação de mudança",
+        "mr": "do MR",
+        "other": "do PR"
+      }
+    ]
+  ],
+  "c1326b53eb15df5e": [
+    "Link ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "da solicitação de mudança",
+        "mr": "do MR",
+        "other": "do PR"
+      }
+    ],
+    " copiado"
+  ],
+  "11e0375b8134ab22": "Caminho do arquivo copiado",
+  "b8cf40695721fb68": "Falha ao copiar o caminho do arquivo",
+  "2eb72a7acdbc040b": "A API da área de transferência está indisponível ao copiar a URL do navegador.",
+  "1ea98fb1513b6a6b": "Falha ao copiar a URL do navegador para a área de transferência.",
+  "59cd571af059f811": "Copiar URL do navegador",
+  "c0f31b9d40b4aa85": "URL do navegador copiada",
+  "d5b4e63a37c269b0": "Falha ao copiar a URL do navegador",
+  "b05ae817465ddd3d": "A API da área de transferência está indisponível ao copiar o link da issue.",
+  "8b6b2e00da0850df": "Falha ao copiar o link da issue para a área de transferência.",
+  "00db45070352eb0e": "Copiar link da issue",
+  "c1239f4991e5cfc4": "Link da issue copiado",
+  "6e4585dde54a2de5": "Falha ao copiar o link da issue",
+  "05194d9cc16021dc": "A API da área de transferência está indisponível ao copiar o caminho da pasta.",
+  "d5e3da8fe4351191": "Falha ao copiar o caminho da pasta para a área de transferência.",
+  "bffc0568e5a8a02f": "Copiar caminho da pasta",
+  "0a764ad416af5d9f": "Caminho da pasta copiado",
+  "8b7fe7c0b46f87af": "Falha ao copiar o caminho da pasta",
+  "105692901fd804b5": "A API da área de transferência está indisponível ao copiar o SHA do commit.",
+  "6073fdce618424d0": "Falha ao copiar o SHA do commit para a área de transferência.",
+  "2c3e0ec0fbb00819": "Copiar SHA do commit",
+  "a045b52b2f442f74": "SHA do commit copiado",
+  "04e228d8ab05eeb2": "Falha ao copiar o SHA do commit",
+  "fa895ba7c209a3e5": [
+    "Sua sessão em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não pode criar códigos de pareamento."
+  ],
+  "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
+  "f43fa890850a3e27": "Desativado",
+  "34866ffe6c166212": "Desativar",
+  "0bf62ec4a057e34d": "Não foi possível entrar",
+  "32597d36fc24d5f2": "Tente novamente ou pule por enquanto.",
+  "4ce0ed431793c08c": "Entrar com o Google",
+  "ac1c9d60f51adb0b": "Entrar com e-mail",
+  "02b46c0369b573ca": "Entrar com uma chave de acesso",
+  "edf393ff951b533a": "Boas-vindas ao T3 Code",
+  "f932a5c20cca3fa7": "Entre abaixo para ter a melhor experiência",
+  "a04b8b310b86dada": "Copiar só o código",
+  "f118db00d1f20f49": "Copiar link do painel direito ou da thread",
+  "906ff163a619191c": "Usar um código de pareamento em vez disso",
+  "c6fcc247fc1ddb08": "Redefinir a sugestão do próximo prompt para o padrão",
+  "2354a8fa6832f30f": ["Reativar ", ["server"], " para os agentes no T3 Code"],
+  "6e033e6754f40bdd": "Ativar",
+  "ab997b43212e2afa": "Este host de dispositivos não existe mais.",
+  "d2f2aa0fd4e21fc9": "tab complete autocompletar completar prever próximo prompt mensagem claude codex texto fantasma",
   "9632291b725b9bb8": "verificações falharam",
   "0fea61175bfe6347": "verificações aprovadas",
   "2cabb35678b1b97f": "verificações ainda falhando",
@@ -24669,37 +24749,129 @@
       }
     ]
   ],
-  "ab997b43212e2afa": "Este host de dispositivos não existe mais.",
-  "0f383e3376d7de0b": ["Verificando o acesso em ", ["target"], "…"],
-  "375a5129f8602c27": [["target"], " está desativado neste app."],
-  "99cddd640ca89e9f": "Ative-o para vincular sem um código de pareamento.",
-  "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
-  "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
-  "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
-  "308d0f4d21435be5": [["target"], " não está online no T3 Code."],
-  "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
-  "fa895ba7c209a3e5": [
-    "Sua sessão em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " não pode criar códigos de pareamento."
-  ],
-  "906ff163a619191c": "Usar um código de pareamento em vez disso",
-  "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
-  "34866ffe6c166212": "Desativar",
-  "f43fa890850a3e27": "Desativado",
-  "2354a8fa6832f30f": ["Reativar ", ["server"], " para os agentes no T3 Code"],
-  "6e033e6754f40bdd": "Ativar",
-  "d2f2aa0fd4e21fc9": "tab complete autocompletar completar prever próximo prompt mensagem claude codex texto fantasma",
-  "c6fcc247fc1ddb08": "Redefinir a sugestão do próximo prompt para o padrão",
-  "fd57ce952a2aa416": "opcional",
-  "22061727f95c9104": "Script de verificação",
-  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
-  "b7d923328bbaa631": ["Adicionar superfície ao painel (", ["shortcut"], ")"],
+  "41c31c6ea26aba37": "Organizar",
+  "cdba86ce40c29852": "Transferir",
+  "da60b023e109ece8": ["Imagem anexada, ", ["name"], ", ", ["size"], ", ", ["status"]],
+  "5d17cc8341b19ee1": "Link da thread",
+  "f9849d33b5718e2e": "Desafixar",
+  "1d0c0c1419decff5": "Fixar",
+  "7e902de2e09b5afc": "Despertar",
+  "f80e32a081fb3147": "Reabrir",
+  "aefb74928bd5de6a": "Concluir",
+  "afa99739f00a3690": "Compartilhar com convidado…",
+  "73d28359cd450c43": "Renomear…",
+  "fcdec2506ba52c87": "Organizar",
+  "4412f47232ce48f8": "Transferir",
+  "232e5d23fb153493": "Arquivar",
+  "3929694003d683ca": "Excluir…",
+  "f0b5887a12663c84": "Pressione o microfone para começar a ditar.",
+  "44efb3045fac788d": "Cancelar download",
   "6926af8ef81aa40a": "Desktop",
   "e29138233134f2b1": "Celular",
   "b496347fa0c25ab7": "Tablet",
-  "cf351d5d12aa11e4": "Bot"
+  "cf351d5d12aa11e4": "Bot",
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
+  "22061727f95c9104": "Script de verificação",
+  "fd57ce952a2aa416": "opcional",
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
+  "1f78b910c2f0f606": "Transcrição em tempo real",
+  "9650fe80711554d9": "Este modelo pode transcrever sua fala durante a gravação.",
+  "79223fd2dc2e037f": "Transcreve durante a gravação. Nos dois modos, o rascunho só é atualizado depois que você para. Desative para transcrever depois de parar, o que pode ajudar quando a transcrição fica para trás.",
+  "a00f790f49e96b07": "Não baixado",
+  "5d91deb6e6c5cb88": "Pronto",
+  "d659486fcc3a2f0b": [
+    "Seu primeiro ditado usa ",
+    ["label"],
+    ", então o áudio fica neste computador."
+  ],
+  "d72471303c3d1414": "Reconhecimento",
+  "6ab3d09cfcebe160": "Navegação",
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread com pull request"],
+        "other": [["shown"], " threads com pull request"]
+      }
+    ]
+  ],
+  "cfabc77556534791": "Nenhuma fala ouvida",
+  "1957ad8996a70911": [
+    "Na fila (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "bloqueada",
+        "mergeable": "pronta para mesclar",
+        "other": "aguardando verificações",
+        "queued": "aguardando",
+        "unmergeable": "não é possível mesclar"
+      }
+    ],
+    ")"
+  ],
+  "7f077a6f7a5a8548": [
+    "Prepara o contexto enquanto o agente trabalha com ",
+    ["providers"],
+    ". Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+  ],
+  "7ce4baaec52762dd": "Volte para a janela principal para iniciar um chat paralelo.",
+  "75564189a4660dd1": "Localizar no terminal",
+  "0a669d9783403000": "Abrir diff",
+  "bfe8496c33b2169d": "Compactação em segundo plano",
+  "ab8f35e31aabf233": "beta compactar compactação contexto janela de contexto resumir pausa codex claude pi opencode",
+  "44f4b38d4af447bd": [
+    "Atualizar ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " provedor"],
+        "other": [["providers"], " provedores"]
+      }
+    ],
+    " em ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " máquina"],
+        "other": [["machines"], " máquinas"]
+      }
+    ]
+  ],
+  "1fc9a5b50f2757e7": "Não foi possível abrir a janela da thread",
+  "9bcd5d376f71671d": "Esta aba do navegador está na janela principal",
+  "8d5cae422ef84b98": "Voltar para a janela principal para ver o navegador",
+  "33f48a29f21532b7": "Thread: abrir em janela separada",
+  "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
+  "00965e5fc25107db": ["Interromper (", ["shortcut"], ")"],
+  "d01cbbcbbb3545c6": "Mover para cima",
+  "020d18c320e5dd3f": "Mover para baixo",
+  "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
+  "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
+  "d5fee41d56b41893": "Trecho do arquivo",
+  "1d693f240f41851d": "Citar",
+  "dcb66ca96253d444": "Citar seleção no editor de mensagens",
+  "d1e9fedec3944e77": "Comentar seleção",
+  "742ebcf8df19d4d8": "Comentar",
+  "291741e84bb0c0fd": "Redimensionar imagens anexadas",
+  "0385e3e3daecde0e": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em threads longas. Salvo neste dispositivo.",
+  "1665f300c7036112": "Redefinir o redimensionamento de imagens anexadas para o padrão",
+  "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
+  "eaf3beb8101eccd9": "Nenhuma opção selecionada"
 }

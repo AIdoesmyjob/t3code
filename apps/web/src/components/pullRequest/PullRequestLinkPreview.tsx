@@ -171,7 +171,9 @@ export function PullRequestLinkPreview({
                 ) : subject?.kind === "commit" ? (
                   <LinkedCommit commit={subject.commit} />
                 ) : (
-                  <WorkItemPreviewCardTitle>{card.title}</WorkItemPreviewCardTitle>
+                  <WorkItemPreviewCardTitle dir={textDirection(card.title)}>
+                    {card.title}
+                  </WorkItemPreviewCardTitle>
                 )}
                 {card.author === undefined || subject !== null || pendingSubject !== null ? null : (
                   <WorkItemPreviewCardAuthor
@@ -242,8 +244,18 @@ export function WorkItemPreviewCardHeader({
   );
 }
 
-export function WorkItemPreviewCardTitle({ children }: { children: ReactNode }) {
-  return <p className="mt-1 text-label leading-snug text-foreground text-pretty">{children}</p>;
+export function WorkItemPreviewCardTitle({
+  children,
+  dir,
+}: {
+  children: ReactNode;
+  dir?: string | undefined;
+}) {
+  return (
+    <p dir={dir} className="mt-1 text-label leading-snug text-foreground text-pretty">
+      {children}
+    </p>
+  );
 }
 
 /** Who opened it, and when once that is known. */
@@ -379,7 +391,10 @@ function LinkedCommit({
   const author = commit.authors?.[0];
   return (
     <div className="mt-2 min-w-0">
-      <p className="text-label leading-snug text-foreground text-pretty">
+      <p
+        dir={textDirection(commit.messageHeadline)}
+        className="text-label leading-snug text-foreground text-pretty"
+      >
         {commit.messageHeadline}
       </p>
       <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">

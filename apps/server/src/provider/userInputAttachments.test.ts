@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- builds archive fixtures with zlib on disk and spies on the real execFile probe
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -159,6 +159,11 @@ describe("question answer paths", () => {
       "The fee is $700.",
     ],
     ["default ANSI code page", String.raw`{\rtf1\ansi\ansicpg0 Caf\'e9}`, "Café"],
+    [
+      "font code page before charset",
+      String.raw`{\rtf1\ansi{\fonttbl{\f0\fnil\cpg1251\fcharset0 Arial;}}\f0 \'df}`,
+      "Я",
+    ],
     [
       "UTF-8 U+FEFF in text, nested cells and notes",
       String.raw`{\rtf1\ansi\ansicpg65001 A\'ef\'bb\'bfB C\nestcell\'ef\'bb\'bfD E{\footnote \'ef\'bb\'bf}F{\footnote x\'ef\'bb\'bf }}`,

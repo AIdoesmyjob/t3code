@@ -12,13 +12,13 @@ import {
   Clock3Icon,
   CopyIcon,
   FlaskConicalIcon,
-  GitBranchIcon,
   InboxIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PackageIcon,
   PencilIcon,
   PlayIcon,
+  GitBranchIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -42,7 +42,10 @@ import {
   WEBHOOK_FILTER_OPS,
   type WebhookFilterDraft,
 } from "@t3tools/client-runtime/scheduled-task-webhook";
-import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
+import {
+  nextLocalHour,
+  scheduleTimeZoneLabel,
+} from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
 import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -93,7 +96,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { StatusDot } from "../ui/status-dot";
 import { AuthOrchestrationOperateScope, clampManagedRuntimeMode } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
-import { markdownProseDirection } from "~/textDirection";
+import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
 import { readEnvironmentScope } from "~/state/session";
@@ -602,7 +605,7 @@ function ScheduledTaskEnvironmentList({
     }
   }
 
-  const templateEnvironment = states[0];
+  const empty = populated.length === 0 && loaded.length > 0 && !loading;
   const hiddenBySelection = loaded.some((state) => state.hasAnyTask);
   return (
     <>
@@ -661,7 +664,7 @@ function ScheduledTaskEnvironmentList({
         {placeholder ? (
           <SettingsLoadingRows label={gt`Loading scheduled tasks…`} count={2} />
         ) : null}
-        {populated.length === 0 && loaded.length > 0 && !loading ? (
+        {empty ? (
           <SettingsRow
             title={gt`No scheduled tasks`}
             description={gt`No tasks match this environment and project selection.`}
@@ -688,12 +691,7 @@ function ScheduledTaskEnvironmentList({
           );
         })}
       </SettingsSection>
-      {!loading &&
-      templateEnvironment?.connected &&
-      templateEnvironment.error === null &&
-      templateEnvironment.tasks?.length === 0 &&
-      !hiddenBySelection &&
-      onUseTemplate ? (
+      {empty && !hiddenBySelection && onUseTemplate ? (
         <ScheduledTaskTemplates onUseTemplate={onUseTemplate} />
       ) : null}
     </>
@@ -808,7 +806,9 @@ function ScheduledTaskEnvironmentSection({
           </>
         )}
       </SettingsSection>
-      {empty && onUseTemplate ? <ScheduledTaskTemplates onUseTemplate={onUseTemplate} /> : null}
+      {empty && !hasAnyTask && onUseTemplate ? (
+        <ScheduledTaskTemplates onUseTemplate={onUseTemplate} />
+      ) : null}
     </>
   );
 }
@@ -931,7 +931,7 @@ function ScheduledTaskRow({
   };
   return (
     <SettingsRow
-      title={task.title}
+      title={<span dir={textDirection(task.title)}>{task.title}</span>}
       description={<span className="line-clamp-2">{task.prompt}</span>}
       status={
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1528,7 +1528,9 @@ function ScheduledTaskDestination({
             <ComboboxList scrollAreaClassName="max-h-72">
               {rows.map((row, index) => (
                 <ComboboxItem key={row.id} index={index} value={row.id}>
-                  <span className="block truncate">{row.title}</span>
+                  <span className="block truncate" dir={textDirection(row.title)}>
+                    {row.title}
+                  </span>
                 </ComboboxItem>
               ))}
             </ComboboxList>
@@ -1885,14 +1887,19 @@ function ScheduledTaskEditorForm({
                 }
               >
                 <SelectTrigger size="sm" id="scheduled-task-project">
-                  <SelectValue placeholder={gt`Select a project`}>
+                  <SelectValue
+                    placeholder={gt`Select a project`}
+                    dir={selectedProject ? textDirection(selectedProject.title) : undefined}
+                  >
                     {selectedProject?.title}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id} label={project.title}>
-                      <span className="block truncate">{project.title}</span>
+                      <span className="block truncate" dir={textDirection(project.title)}>
+                        {project.title}
+                      </span>
                       {allProjects.some(
                         (other) =>
                           other.title === project.title &&
@@ -2109,9 +2116,7 @@ function ScheduledTaskEditorForm({
                   )
                     setDraft((current) => {
                       const suggested =
-                        mode === "once" && !current.runAt
-                          ? new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000)
-                          : null;
+                        mode === "once" && !current.runAt ? nextLocalHour(Date.now()) : null;
                       return {
                         ...current,
                         scheduleMode: mode,

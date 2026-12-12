@@ -482,6 +482,7 @@ export function SettingsRow({
     isProjectScope,
     scopedKeys,
     environmentWide,
+    sectionLock,
   } = useSettingsControlLock({
     serverScoped,
     devicePreference,
@@ -491,7 +492,6 @@ export function SettingsRow({
   });
   const clearOverrides = useClearScopedSettings();
   const clearProjectOverrides = useClearProjectOverrides();
-  const sectionLock = useContext(SettingsSectionLockContext);
   const registerWithSection = sectionLock?.register;
   const rowScopeKind: SettingsRowScopeKind | null = !isProjectScope
     ? null
@@ -545,24 +545,23 @@ export function SettingsRow({
   const overridingProjects = isProjectScope
     ? []
     : projectOverrides(context, scopedKeys, settingField);
-  const renderedReset =
-    !writable || environmentWide ? null : isProjectScope && scopedKeys.length > 0 ? (
-      source === "project" || source === "mixed" ? (
-        <SettingResetButton
-          ariaLabel={
-            typeof title === "string"
-              ? gt`Reset ${{ title }} to default`
-              : gt`Reset override to default`
-          }
-          tooltip={gt`Reset to inherited value`}
-          onClick={() =>
-            onResetOverride ? onResetOverride() : clearOverrides(scopedKeys, settingField)
-          }
-        />
-      ) : null
-    ) : (
-      resetAction
-    );
+  const renderedReset = !writable ? null : isProjectScope && scopedKeys.length > 0 ? (
+    source === "project" || source === "mixed" ? (
+      <SettingResetButton
+        ariaLabel={
+          typeof title === "string"
+            ? gt`Reset ${{ title }} to default`
+            : gt`Reset override to default`
+        }
+        tooltip={gt`Reset to inherited value`}
+        onClick={() =>
+          onResetOverride ? onResetOverride() : clearOverrides(scopedKeys, settingField)
+        }
+      />
+    ) : null
+  ) : (
+    resetAction
+  );
   const renderedControl =
     inertReason !== undefined && control ? (
       <SettingsInertControl
@@ -717,6 +716,32 @@ export function SettingsRow({
   );
 }
 
+/**
+ * A line of explanation inside a settings group, between or above its rows,
+ * inset to the rows' padding. `icon` leads a one-line warning or hint.
+ */
+export function SettingsNote({
+  icon,
+  children,
+}: {
+  readonly icon?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  if (icon === undefined) {
+    return (
+      <p className="px-3 py-2.5 text-body text-muted-foreground [--type-body:var(--type-meta)] sm:px-4">
+        {children}
+      </p>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2 px-3 py-2.5 text-body leading-normal text-muted-foreground [--type-body:var(--type-meta)] sm:px-4 [&>svg]:size-3.5 [&>svg]:h-lh [&>svg]:shrink-0">
+      {icon}
+      <span>{children}</span>
+    </div>
+  );
+}
+
 /** Why a settings control can't act right now, or undefined when it can; shared with controls outside a `SettingsRow`. */
 export function useSettingsControlLock({
   serverScoped = false,
@@ -766,8 +791,6 @@ export function useSettingsControlLock({
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
   const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
   const deviceReadOnly = isProjectScope && devicePreference;
-  // A locked section explains the environment-wide lock once beside its title.
-  const sectionLocked = useContext(SettingsSectionLockContext)?.locked === true;
   const unavailable =
     serverScoped &&
     (!canWriteSettings ||
@@ -785,6 +808,7 @@ export function useSettingsControlLock({
         ? gt`This connection lacks permission to change settings on the selected environment.`
         : gt`This connection lacks permission to change settings on the primary environment.`;
   };
+  const sectionLock = useContext(SettingsSectionLockContext);
   const reason =
     managed ??
     (managedBy !== undefined
@@ -795,21 +819,26 @@ export function useSettingsControlLock({
           : context
             ? gt`Reconnect the selected environment to change this setting.`
             : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE
-        : environmentWide && !sectionLocked
+        : environmentWide && !sectionLock?.locked
           ? gt`Environment-wide setting. Select an environment to change it.`
           : deviceReadOnly
             ? gt`Saved on this device. Select All projects to change it.`
             : undefined);
   return {
     reason,
+    environmentWide,
+    sectionLock,
     unavailable,
-    // An environment-wide setting stays resettable; every other lock leaves nothing to write.
-    writable: !unavailable && !deviceReadOnly && managedBy === undefined && managed === undefined,
+    writable:
+      !unavailable &&
+      !environmentWide &&
+      !deviceReadOnly &&
+      managedBy === undefined &&
+      managed === undefined,
     context,
     canWriteSettings,
     isProjectScope,
     scopedKeys,
-    environmentWide,
   };
 }
 
@@ -840,32 +869,6 @@ export function SettingsInertControl({
         {children}
       </div>
     </SharedTooltipTrigger>
-  );
-}
-
-/**
- * A line of explanation inside a settings group, between or above its rows,
- * inset to the rows' padding. `icon` leads a one-line warning or hint.
- */
-export function SettingsNote({
-  icon,
-  children,
-}: {
-  readonly icon?: ReactNode;
-  readonly children: ReactNode;
-}) {
-  if (icon === undefined) {
-    return (
-      <p className="px-3 py-2.5 text-body text-muted-foreground [--type-body:var(--type-meta)] sm:px-4">
-        {children}
-      </p>
-    );
-  }
-  return (
-    <div className="flex items-start gap-2 px-3 py-2.5 text-body leading-normal text-muted-foreground [--type-body:var(--type-meta)] sm:px-4 [&>svg]:size-3.5 [&>svg]:h-lh [&>svg]:shrink-0">
-      {icon}
-      <span>{children}</span>
-    </div>
   );
 }
 

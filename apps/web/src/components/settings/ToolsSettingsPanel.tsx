@@ -1068,7 +1068,7 @@ function AgentMcpServerRows({
           <div
             key={`off:${name}`}
             className={cn(
-              "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 last:rounded-b-card @min-[42rem]/tools-table:py-1.5",
+              "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-card hover:surface-ghost-hover @min-[42rem]/tools-table:py-1.5",
               SUBGRID_ROW,
               servers.length + index > 0
                 ? "border-t border-divider"
