@@ -22,6 +22,7 @@ import {
   IDLE_COMPACTING_LABELS,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
+  splitUserMessageFileQuotes,
 } from "@t3tools/client-runtime/user-message";
 import {
   isJsonToolText,
@@ -101,6 +102,7 @@ import { alert, prompt } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import {
+  FileQuoteCard,
   openAssistantCitationSheet,
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
@@ -470,16 +472,17 @@ const UserMessage = memo(function UserMessage(props: {
     props.entry.switchHandoff?.item ??
     (item?.type === "user_message" ? item.modelSwitch : undefined);
   const presentation = resolveUserMessagePresentation(message);
-  const citations = collectAssistantCitations(presentation.text);
+  const body = splitUserMessageFileQuotes(presentation.text, message.context?.records);
+  const citations = collectAssistantCitations(body.text);
   // Context chips, such as review comments, read as their labels.
   const withoutRefs = replaceComposerContextReferences(
-    presentation.text,
+    body.text,
     (reference) => reference.label || reference.kind,
   );
   const shown = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
   const text = shown.trim();
   // Null for text that markdown would draw the same, which keeps its plain text node.
-  const markdown = text.length > 0 ? userMessageMarkdown(presentation.text, shown) : null;
+  const markdown = text.length > 0 ? userMessageMarkdown(body.text, shown) : null;
   const attachments = message.attachments ?? [];
   // apps/mobile: media stands above the bubble, and a message of only files is file cards.
   const standaloneMedia =
@@ -527,7 +530,7 @@ const UserMessage = memo(function UserMessage(props: {
           />
         ))}
         {fileCards === null &&
-        (text.length > 0 || bubbleAttachments.length > 0 || citations.length > 0) ? (
+        (text.length > 0 || bubbleAttachments.length > 0 || citations.length > 0 || body.quotes.length > 0) ? (
           <SurfaceFrame
             tokens={theme.surfaceTokens.bubble}
             cornerRadius={20}
@@ -600,6 +603,9 @@ const UserMessage = memo(function UserMessage(props: {
                 {shown}
               </Text>
             ) : null}
+            {body.quotes.map(({ record, start }) => (
+              <FileQuoteCard key={start} record={record} />
+            ))}
           </SurfaceFrame>
         ) : null}
         {switchSource ? (
