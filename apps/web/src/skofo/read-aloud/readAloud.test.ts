@@ -1,19 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { runEnvironmentSpeech } from "~/speech/runEnvironmentSpeech";
-import { commanderSpeechController } from "./commanderSpeech";
+import { readAloudController } from "./readAloud";
 
 vi.mock("~/speech/runEnvironmentSpeech", () => ({ runEnvironmentSpeech: vi.fn() }));
 
-describe("commanderSpeechController", () => {
-  it("toggles talk-back while idle", () => {
-    commanderSpeechController.stop();
-    commanderSpeechController.setTalkBackEnabled(true);
-    commanderSpeechController.toggleTalkBack();
-    expect(commanderSpeechController.getSnapshot().talkBackEnabled).toBe(false);
-    commanderSpeechController.toggleTalkBack();
-    expect(commanderSpeechController.getSnapshot().talkBackEnabled).toBe(true);
-  });
-
+describe("readAloudController", () => {
   it("primes one element and retries a blocked retained clip directly from the click", async () => {
     const play = vi
       .fn()
@@ -35,12 +26,12 @@ describe("commanderSpeechController", () => {
       mimeType: "audio/mp3",
     });
     try {
-      commanderSpeechController.primePlayback();
+      readAloudController.primePlayback();
       expect(play).toHaveBeenCalledTimes(1);
       expect(audio.src).toMatch(/^data:audio\/wav/);
       const playing = vi.fn();
       expect(
-        await commanderSpeechController.speak({
+        await readAloudController.speak({
           prepared: { environmentId: "local" } as never,
           text: "Ready for instructions.",
           messageId: "reply",
@@ -48,9 +39,9 @@ describe("commanderSpeechController", () => {
         }),
       ).toBe("error");
       expect(playing).not.toHaveBeenCalled();
-      expect(commanderSpeechController.getSnapshot().recovery).toBe("play");
+      expect(readAloudController.getSnapshot().recovery).toBe("play");
 
-      const reply = commanderSpeechController.retry();
+      const reply = readAloudController.retry();
       expect(play).toHaveBeenCalledTimes(3);
       await Promise.resolve();
       expect(playing).toHaveBeenCalledTimes(1);
@@ -59,7 +50,7 @@ describe("commanderSpeechController", () => {
       expect(createAudio).toHaveBeenCalledTimes(1);
       expect(runEnvironmentSpeech).toHaveBeenCalledTimes(1);
     } finally {
-      commanderSpeechController.stop();
+      readAloudController.stop();
       vi.unstubAllGlobals();
     }
   });

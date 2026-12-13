@@ -188,15 +188,6 @@ import {
   useSpeechUnavailableReason,
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
-import {
-  consumeCommanderDictation,
-  isCommanderThread,
-  subscribeCommanderDictation,
-} from "../../skofo/commander/commanderConstants";
-import {
-  commanderSpeechController,
-  useThreadVoiceSpeechOutput,
-} from "../../skofo/commander/commanderSpeech";
 import { COMPOSER_PILL_SLOT_BUTTON_CLASS_NAME } from "./ComposerPrimaryActions";
 import {
   ComposerSpeechButton,
@@ -2555,42 +2546,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     </div>
   ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
-  const commanderVoiceChatAvailable =
-    useThreadVoiceSpeechOutput(
-      activeThread && isCommanderThread(activeThread) ? activeThread.environmentId : null,
-    ) !== null;
-  const commanderDictationThreadKey =
-    activeThread && !commanderVoiceChatAvailable
-      ? `${activeThread.environmentId}:${activeThread.id}`
-      : null;
-  const startCommanderDictation = useStableCallback(() => {
-    if (
-      hiddenThread ||
-      dictationDisabled ||
-      !speechInput.available ||
-      speechInput.state.phase !== "idle"
-    ) {
-      return;
-    }
-    commanderSpeechController.stop();
-    commanderSpeechController.setTalkBackEnabled(true);
-    void speechInput.start();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for one-tap Voice button clicks from the fixed top Computer sidebar card
-  useEffect(() => {
-    if (commanderDictationThreadKey === null || hiddenThread) return;
-    if (consumeCommanderDictation(commanderDictationThreadKey)) {
-      startCommanderDictation();
-    }
-    return subscribeCommanderDictation((requestedKey) => {
-      if (
-        requestedKey === commanderDictationThreadKey &&
-        consumeCommanderDictation(commanderDictationThreadKey)
-      ) {
-        startCommanderDictation();
-      }
-    });
-  }, [commanderDictationThreadKey, hiddenThread, startCommanderDictation]);
 
   const resolveActiveComposerTrigger = (): {
     snapshot: { value: string; cursor: number; expandedCursor: number };
@@ -3147,7 +3102,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       disabled={dictationDisabled || speechInput.busyElsewhere || speechDownload !== null}
       unavailableReason={speechUnavailableReason}
       onStart={() => {
-        commanderSpeechController.stop();
         if (isComposerCollapsedMobile) expandMobileComposerStable();
         void speechInput.start();
       }}

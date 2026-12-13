@@ -205,7 +205,6 @@ const makeTestRelay = Effect.fnUntraced(function* (
   const catchUp = { activitySnapshotReads: 0 };
   const threads = ThreadManagementService.ThreadManagementService.of({
     getThreadShell: unused,
-    getLatestThreadActivity: () => Effect.die("not used"),
     getShellSnapshot: unused,
     getAgentAwarenessSnapshot: (threadId) =>
       threadId === undefined

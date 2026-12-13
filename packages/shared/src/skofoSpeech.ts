@@ -1,6 +1,6 @@
 /**
  * Utilities for turning assistant markdown replies into concise, natural spoken sentences
- * for Skofo Computer voice playback across web and mobile clients.
+ * for on-demand read-aloud across web and mobile clients.
  */
 
 const FULL_MAX_SENTENCES = 8;
@@ -247,69 +247,4 @@ export function splitIntoSpokenSentences(
   return selected;
 }
 
-export type CommanderSpeakOutcome = "completed" | "stopped" | "error";
-
-export class CommanderVoiceReply {
-  private claimed = false;
-  private settled = false;
-  private audioDone = false;
-
-  readonly messageId: string;
-
-  constructor(messageId: string) {
-    this.messageId = messageId;
-  }
-
-  observe(run: { readonly status: string }, text: string) {
-    if (["failed", "cancelled", "interrupted", "rolled_back"].includes(run.status)) {
-      return { type: "failed" } as const;
-    }
-    this.settled = run.status === "completed";
-    if (!this.claimed) {
-      const brief = extractLeadingSpokenBrief(text);
-      if (brief || (this.settled && text.trim())) {
-        this.claimed = true;
-        return { type: "speak", text: brief ?? text } as const;
-      }
-      if (this.settled) return { type: "empty" } as const;
-    }
-    return this.audioDone && this.settled ? ({ type: "listen" } as const) : null;
-  }
-
-  finishAudio(outcome: CommanderSpeakOutcome) {
-    if (outcome === "completed") this.audioDone = true;
-    return this.audioDone && this.settled;
-  }
-}
-
-export function isCommanderReplyItem(
-  item: import("@t3tools/contracts").OrchestrationV2TurnItem,
-): item is Extract<typeof item, { type: "assistant_message" }> {
-  return (
-    item.type === "assistant_message" &&
-    item.phase !== "commentary" &&
-    item.status !== "failed" &&
-    item.status !== "cancelled" &&
-    item.status !== "interrupted"
-  );
-}
-
-export function commanderReplyForMessage(
-  runs: ReadonlyArray<
-    Pick<import("@t3tools/contracts").OrchestrationV2Run, "id" | "userMessageId" | "status">
-  >,
-  rows: ReadonlyArray<import("@t3tools/contracts").OrchestrationV2ProjectedTurnItem>,
-  messageId: string | null,
-) {
-  if (messageId === null) return null;
-  const run = runs.findLast((candidate) => candidate.userMessageId === messageId);
-  if (!run) return null;
-  const row = rows.findLast(
-    ({ item, visibility }) =>
-      visibility === "local" &&
-      item.runId === run.id &&
-      isCommanderReplyItem(item) &&
-      (run.status !== "completed" || item.text.trim() !== ""),
-  );
-  return { run, item: row && isCommanderReplyItem(row.item) ? row.item : null };
-}
+export type SpeakOutcome = "completed" | "stopped" | "error";

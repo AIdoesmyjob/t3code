@@ -122,14 +122,6 @@ import {
   VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import {
-  consumeMobileCommanderDictation,
-  isCommanderThread,
-  subscribeMobileCommanderDictation,
-} from "../commander/commander";
-import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
-import { mobileCommanderSpeech } from "../commander/mobileCommanderSpeech";
-import { MobileCommanderHoldToTalkButton } from "../commander/MobileCommanderHoldToTalkButton";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
@@ -480,38 +472,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
   });
-  const mobileCommanderVoiceChatAvailable =
-    useAtomValue(
-      voiceSpeechOutputConnectionAtom(
-        isCommanderThread(props.selectedThread) ? props.environmentId : null,
-      ),
-    ) !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- triggers voice dictation when opened via the top Computer card mic button (falls back only if Voice Chat is unavailable)
-  useEffect(() => {
-    if (props.isDraft || !props.canOperateThread || mobileCommanderVoiceChatAvailable) return;
-    const maybeStart = () => {
-      if (!voiceInput.isAvailable || voiceInput.isBusy) return;
-      if (consumeMobileCommanderDictation(composerOwnerKey)) {
-        mobileCommanderSpeech.stop();
-        mobileCommanderSpeech.setTalkBackEnabled(true);
-        voiceInput.start();
-      }
-    };
-    maybeStart();
-    return subscribeMobileCommanderDictation((requestedKey) => {
-      if (requestedKey === composerOwnerKey) {
-        maybeStart();
-      }
-    });
-  }, [
-    composerOwnerKey,
-    mobileCommanderVoiceChatAvailable,
-    props.canOperateThread,
-    props.isDraft,
-    voiceInput,
-  ]);
-  const canStartCommanderVoiceChat =
-    !props.isDraft && props.canOperateThread && mobileCommanderVoiceChatAvailable;
   const isSubmissionLocked =
     props.interactionLocked === true || queuedEdit?.saving === true || voiceInput.blocksSubmission;
   const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state, 0, messages);
@@ -1212,24 +1172,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {modelControl}
                 </Animated.View>
                 <ComposerSendPill size={usesLargeControls ? "large" : "regular"}>
-                  {canStartCommanderVoiceChat ? (
-                    <MobileCommanderHoldToTalkButton
-                      threadKey={composerOwnerKey}
-                      large={usesLargeControls}
-                      disabled={isSubmissionLocked}
-                    />
-                  ) : (
-                    <ComposerDictationButton
-                      statusLabel={voicePresentation.statusLabel}
-                      onStop={voiceInput.stop}
-                      size={usesLargeControls ? "large" : "regular"}
-                      state={voiceInput.state}
-                      isAvailable={voiceInput.isAvailable}
-                      disabled={isSubmissionLocked}
-                      onStart={voiceInput.start}
-                      onCancel={voiceInput.cancel}
-                    />
-                  )}
+                  <ComposerDictationButton
+                    statusLabel={voicePresentation.statusLabel}
+                    onStop={voiceInput.stop}
+                    size={usesLargeControls ? "large" : "regular"}
+                    state={voiceInput.state}
+                    isAvailable={voiceInput.isAvailable}
+                    disabled={isSubmissionLocked}
+                    onStart={voiceInput.start}
+                    onCancel={voiceInput.cancel}
+                  />
                   {showStopAction && !dictationOwnsSend ? (
                     <ComposerSendPillSlot
                       size={usesLargeControls ? "large" : "regular"}

@@ -376,11 +376,6 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { pendingApprovalSlotLabel } from "./chat/MessagesTimeline.logic";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader, type HiddenTerminalChip } from "./chat/ChatHeader";
-import { isCommanderThread } from "../skofo/commander/commanderConstants";
-import {
-  CommanderVoiceChatBar,
-  CommanderReplyObserver,
-} from "../skofo/commander/CommanderVoiceControls";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useRemoteOpenState } from "~/remoteOpen";
@@ -2034,11 +2029,6 @@ export default function ChatView(props: ChatViewProps) {
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
-  const isCommanderView =
-    isServerThread &&
-    activeThread !== undefined &&
-    activeThreadShell !== undefined &&
-    isCommanderThread(activeThreadShell);
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const deferredChat = use(DeferredChatContext);
   const [timelineInstance, setTimelineInstance] = useState({
@@ -2374,22 +2364,6 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
-  const submitPromptText = useStableCallback(async (text: string) => {
-    if (!isCommanderView || activeThreadId === null) return null;
-    const messageId = newMessageId();
-    const result = await startThreadTurn({
-      environmentId,
-      input: {
-        threadId: activeThreadId,
-        message: { messageId, role: "user", text, attachments: [] },
-        runtimeMode,
-        interactionMode: DEFAULT_INTERACTION_MODE,
-        dispatchMode: "queue",
-        commanderVoice: true,
-      },
-    });
-    return result._tag === "Success" ? messageId : null;
-  });
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
@@ -4281,14 +4255,6 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {isCommanderView && routeThreadDetailRef ? (
-        <CommanderReplyObserver
-          key={routeThreadKey}
-          threadRef={routeThreadDetailRef}
-          ready={!threadDetailLoading}
-          submitPromptText={submitPromptText}
-        />
-      ) : null}
       {rightPanelControlsAtRoot && !embedded && !poppedOut ? panelLayoutControls : null}
       <div
         className={cn(
@@ -4669,13 +4635,6 @@ export default function ChatView(props: ChatViewProps) {
                                   />
                                 ) : null
                               }
-                            />
-                          ) : null}
-                          {isCommanderView && activeThread ? (
-                            <CommanderVoiceChatBar
-                              environmentId={activeThread.environmentId}
-                              threadId={activeThread.id}
-                              isCommander={isCommanderView}
                             />
                           ) : null}
                           {!composerMounted ? null : (

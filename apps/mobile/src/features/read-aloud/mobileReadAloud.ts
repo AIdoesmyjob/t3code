@@ -1,11 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import {
-  fetchEnvironmentSpeechBeep,
-  synthesizeEnvironmentSpeech,
-} from "@t3tools/client-runtime/voice-input";
-import type { SpeechBeepKind } from "@t3tools/contracts";
-import { splitIntoSpokenSentences, type CommanderSpeakOutcome } from "@t3tools/shared/skofoSpeech";
+import { synthesizeEnvironmentSpeech } from "@t3tools/client-runtime/voice-input";
+import { splitIntoSpokenSentences, type SpeakOutcome } from "@t3tools/shared/skofoSpeech";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 
@@ -32,8 +28,7 @@ interface SpeechJob {
   clip: { readonly audioBase64: string; readonly mimeType: string } | null;
 }
 
-interface MobileCommanderSpeechState {
-  readonly talkBackEnabled: boolean;
+interface MobileReadAloudState {
   readonly status: "idle" | "loading" | "speaking";
   readonly speakingMessageId: string | null;
   readonly error: string | null;
@@ -62,9 +57,8 @@ function disposeAudioPlayer(player: AudioPlayer): void {
   }
 }
 
-class MobileCommanderSpeechController {
-  private state: MobileCommanderSpeechState = {
-    talkBackEnabled: true,
+class MobileReadAloudController {
+  private state: MobileReadAloudState = {
     status: "idle",
     speakingMessageId: null,
     error: null,
@@ -75,7 +69,6 @@ class MobileCommanderSpeechController {
   private abortController = new AbortController();
   private audioQueue = Promise.resolve();
   private job: SpeechJob | null = null;
-  private beepUriCache = new Map<string, string>();
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -84,28 +77,13 @@ class MobileCommanderSpeechController {
     };
   };
 
-  getSnapshot = (): MobileCommanderSpeechState => this.state;
+  getSnapshot = (): MobileReadAloudState => this.state;
 
-  private emit(patch: Partial<MobileCommanderSpeechState>) {
+  private emit(patch: Partial<MobileReadAloudState>) {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) {
       listener();
     }
-  }
-
-  setTalkBackEnabled(enabled: boolean) {
-    if (!enabled) {
-      this.stop();
-    }
-    this.emit({ talkBackEnabled: enabled, error: null });
-  }
-
-  toggleTalkBack() {
-    if (this.state.status !== "idle") {
-      this.stop();
-      return;
-    }
-    this.setTalkBackEnabled(!this.state.talkBackEnabled);
   }
 
   stop() {
@@ -115,10 +93,6 @@ class MobileCommanderSpeechController {
     if (this.state.status !== "idle" || this.state.canRetry) {
       this.emit({ status: "idle", speakingMessageId: null, error: null, canRetry: false });
     }
-  }
-
-  whenIdle(): Promise<void> {
-    return this.audioQueue;
   }
 
   private enqueueAudio<T>(operation: () => Promise<T>): Promise<T> {
@@ -196,31 +170,7 @@ class MobileCommanderSpeechController {
     }
   }
 
-  playBeep(prepared: PreparedConnection, kind: SpeechBeepKind): Promise<void> {
-    const { signal } = this.abortController;
-    return this.enqueueAudio(async () => {
-      if (signal.aborted) return;
-      try {
-        const cacheKey = `${prepared.environmentId}:${kind}`;
-        let uri = this.beepUriCache.get(cacheKey);
-        if (!uri) {
-          const result = await runSpeech(fetchEnvironmentSpeechBeep(prepared, kind), signal);
-          if (signal.aborted) return;
-          const beepFile = new File(Paths.cache, `skofo-beep-${kind}.mp3`);
-          beepFile.write(base64ToBytes(result.audioBase64));
-          uri = beepFile.uri;
-          this.beepUriCache.set(cacheKey, uri);
-        }
-        await this.withPlaybackSession(signal, (playbackSignal) =>
-          this.playFile(uri, playbackSignal, 1_500),
-        );
-      } catch {
-        // Cues are optional.
-      }
-    });
-  }
-
-  speak(input: SpeechRequest): Promise<CommanderSpeakOutcome> {
+  speak(input: SpeechRequest): Promise<SpeakOutcome> {
     if (this.job) this.stop();
     const sentences = splitIntoSpokenSentences(input.text, { mode: input.mode ?? "full" });
     if (sentences.length === 0) return Promise.resolve("completed");
@@ -229,12 +179,12 @@ class MobileCommanderSpeechController {
     return this.playReply(job);
   }
 
-  retry(): Promise<CommanderSpeakOutcome> {
+  retry(): Promise<SpeakOutcome> {
     if (!this.job || !this.state.canRetry) return Promise.resolve("stopped");
     return this.playReply(this.job);
   }
 
-  private playReply(job: SpeechJob): Promise<CommanderSpeakOutcome> {
+  private playReply(job: SpeechJob): Promise<SpeakOutcome> {
     const { signal } = this.abortController;
     this.emit({
       status: "loading",
@@ -312,12 +262,12 @@ class MobileCommanderSpeechController {
   }
 }
 
-export const mobileCommanderSpeech = new MobileCommanderSpeechController();
+export const mobileReadAloud = new MobileReadAloudController();
 
-export function useMobileCommanderSpeechState(): MobileCommanderSpeechState {
+export function useMobileReadAloudState(): MobileReadAloudState {
   return useSyncExternalStore(
-    mobileCommanderSpeech.subscribe,
-    mobileCommanderSpeech.getSnapshot,
-    mobileCommanderSpeech.getSnapshot,
+    mobileReadAloud.subscribe,
+    mobileReadAloud.getSnapshot,
+    mobileReadAloud.getSnapshot,
   );
 }

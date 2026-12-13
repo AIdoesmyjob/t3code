@@ -254,7 +254,6 @@ import {
   useThreadJumpHintsVisible,
   type SidebarListItem,
   type SidebarSection,
-  withoutCommanderThreads,
 } from "./Sidebar.logic";
 import {
   createSidebarCollisionDetection,
@@ -298,11 +297,6 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
-import { CommanderSidebarCard } from "../skofo/commander/CommanderSidebarCard";
-import {
-  computeCommanderSidebarStats,
-  findCommanderThread,
-} from "../skofo/commander/commanderConstants";
 import { DraftId, useComposerDraftStore, usePromotingDraftThreadKeys } from "../composerDraftStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import {
@@ -735,7 +729,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   }
   // Availability gates dragging only; sorting stays consistent across clients.
   const partition = partitionThreadList({
-    threads: withoutCommanderThreads(threads),
+    threads,
     now: preciseNow,
     scopedProjectKeys,
     delegatedUnderParent,
@@ -3797,13 +3791,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     shortcutLabelForCommand(keybindings, "chat.newLocal");
-  const commanderThread = findCommanderThread(listedThreads);
-  const commanderThreadKey = commanderThread
-    ? scopedThreadKey(scopeThreadRef(commanderThread.environmentId, commanderThread.id))
-    : null;
-  const commanderStats = commanderThread
-    ? computeCommanderSidebarStats(listedThreads, commanderThreadKey)
-    : null;
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
@@ -3845,17 +3832,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            {commanderThread && commanderStats ? (
-              <CommanderSidebarCard
-                thread={commanderThread}
-                stats={commanderStats}
-                isActive={commanderThreadKey === routeRowThreadKey}
-                onOpen={(ref) => {
-                  void navigateToThread(ref);
-                }}
-                onOpenToSide={openThreadToTheSide}
-              />
-            ) : null}
           </SidebarGroup>
         }
       >

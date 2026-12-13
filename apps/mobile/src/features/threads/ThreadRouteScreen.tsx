@@ -27,14 +27,12 @@ import {
   type ReactNode,
 } from "react";
 import { useGT, useMessages } from "gt-react-native";
-import { AppState } from "react-native";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
@@ -145,25 +143,6 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
-import {
-  consumeMobileCommanderDictation,
-  isCommanderThread,
-  subscribeMobileCommanderDictation,
-} from "../commander/commander";
-import {
-  mobileCommanderVoiceChat,
-  useMobileCommanderVoiceChatState,
-} from "../commander/mobileCommanderVoiceChat";
-import {
-  commanderReplyForMessage,
-  extractLeadingSpokenBrief,
-  isCommanderReplyItem,
-} from "@t3tools/shared/skofoSpeech";
-import {
-  mobileCommanderSpeech,
-  useMobileCommanderSpeechState,
-} from "../commander/mobileCommanderSpeech";
-import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
 import { useThreadActivityAction } from "./ThreadAgentsSheet";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
@@ -1475,177 +1454,6 @@ function ThreadRouteContent(
     connectionRetrying ? routeConnectionError : null,
     RECONNECT_ERROR_DELAY_MS,
   );
-  const isSelectedCommander = selectedThread !== null && isCommanderThread(selectedThread);
-  const commanderHistoryReady = selectedThreadDetail !== null;
-  const commanderVoicePrepared = useAtomValue(voiceSpeechOutputConnectionAtom(environmentId));
-  const commanderSpeech = useMobileCommanderSpeechState();
-  const commanderVoiceChat = useMobileCommanderVoiceChatState();
-  const commanderThreadKey = selectedThread
-    ? scopedThreadKey(selectedThread.environmentId, selectedThread.id)
-    : null;
-  const routeFocused = useIsFocused();
-  const voiceRows = isSelectedCommander ? (selectedThreadDetail?.visibleTurnItems ?? []) : [];
-  const onMobileVoiceSend = useEffectEvent(async (text: string) => {
-    if (!selectedThread || !canOperateThread) return null;
-    const messageId = MessageId.make(uuidv4());
-    const result = await continueThreadRun({
-      environmentId: selectedThread.environmentId,
-      input: {
-        threadId: selectedThread.id,
-        message: { messageId, role: "user", text, attachments: [] },
-        runtimeMode: selectedThread.runtimeMode,
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        creationSource: "mobile",
-        dispatchMode: "queue",
-        commanderVoice: true,
-      },
-    });
-    return result._tag === "Success" ? messageId : null;
-  });
-
-  const commanderVoicePreparedRef = useRef(commanderVoicePrepared);
-  const hasCommanderVoicePrepared = commanderVoicePrepared !== null;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- updates the active host connection without pausing Voice Chat on token refresh
-  useEffect(() => {
-    commanderVoicePreparedRef.current = commanderVoicePrepared;
-    if (commanderThreadKey !== null && commanderVoicePrepared !== null) {
-      mobileCommanderVoiceChat.updateHostPrepared(commanderThreadKey, commanderVoicePrepared);
-    }
-  }, [commanderThreadKey, commanderVoicePrepared]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- owns microphone and playback while the Computer route is focused
-  useEffect(() => {
-    const prepared = commanderVoicePreparedRef.current;
-    if (
-      !isSelectedCommander ||
-      !routeFocused ||
-      commanderThreadKey === null ||
-      !hasCommanderVoicePrepared ||
-      prepared === null
-    )
-      return;
-    const unregister = mobileCommanderVoiceChat.registerHost(commanderThreadKey, {
-      prepared,
-      sendMessage: (text) => onMobileVoiceSend(text),
-    });
-    const start = (requestedKey: string) => {
-      if (
-        requestedKey === commanderThreadKey &&
-        consumeMobileCommanderDictation(commanderThreadKey) &&
-        AppState.currentState === "active"
-      ) {
-        void mobileCommanderVoiceChat.startForThread(commanderThreadKey);
-      }
-    };
-    start(commanderThreadKey);
-    const unsub = subscribeMobileCommanderDictation(start);
-    const appState = AppState.addEventListener("change", (state) => {
-      mobileCommanderVoiceChat.handleAppStateChange(state);
-    });
-    return () => {
-      appState.remove();
-      unsub();
-      unregister();
-    };
-  }, [isSelectedCommander, routeFocused, commanderThreadKey, hasCommanderVoicePrepared]);
-  const voiceActive =
-    commanderThreadKey !== null &&
-    commanderVoiceChat.activeThreadKey === commanderThreadKey &&
-    commanderVoiceChat.phase !== "off";
-  const voiceReply = commanderReplyForMessage(
-    selectedThreadDetail?.runs ?? [],
-    voiceRows,
-    voiceActive ? commanderVoiceChat.pendingMessageId : null,
-  );
-  const latestItem = voiceRows.findLast(
-    ({ item, visibility }) => visibility === "local" && isCommanderReplyItem(item),
-  )?.item;
-  const passiveReply = latestItem && isCommanderReplyItem(latestItem) ? latestItem : null;
-  const lastSpoken = useRef<{ threadKey: string; ordinal: number } | null>(null);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- claims live Computer replies for audio without replaying the initial snapshot
-  useEffect(() => {
-    if (!isSelectedCommander || !commanderHistoryReady || commanderThreadKey === null) return;
-    const ordinal = passiveReply?.ordinal ?? -1;
-    const cursor =
-      lastSpoken.current?.threadKey === commanderThreadKey
-        ? lastSpoken.current
-        : { threadKey: commanderThreadKey, ordinal };
-    const canPlay = routeFocused && AppState.currentState === "active" && commanderVoicePrepared;
-    lastSpoken.current =
-      voiceActive || !canPlay ? { ...cursor, ordinal: Math.max(cursor.ordinal, ordinal) } : cursor;
-    if (!canPlay) return;
-    if (voiceActive) {
-      if (voiceReply) {
-        mobileCommanderVoiceChat.observeReply(
-          commanderThreadKey,
-          voiceReply.run,
-          voiceReply.item?.text ?? "",
-        );
-      }
-      return;
-    }
-    if (!passiveReply || ordinal <= cursor.ordinal) return;
-    const brief = extractLeadingSpokenBrief(passiveReply.text);
-    if (!brief && (passiveReply.streaming || !passiveReply.text.trim())) return;
-    lastSpoken.current = { threadKey: commanderThreadKey, ordinal };
-    if (commanderSpeech.talkBackEnabled) {
-      void mobileCommanderSpeech.speak({
-        prepared: commanderVoicePrepared,
-        text: brief ?? passiveReply.text,
-        messageId: passiveReply.messageId,
-        mode: "auto",
-      });
-    }
-  }, [
-    isSelectedCommander,
-    commanderHistoryReady,
-    commanderThreadKey,
-    routeFocused,
-    commanderVoicePrepared,
-    voiceActive,
-    voiceReply,
-    passiveReply,
-    commanderSpeech.talkBackEnabled,
-    lastSpoken,
-  ]);
-
-  const handsFreeActive = voiceActive && commanderVoiceChat.inputMode === "hands-free";
-  const commanderVoiceChatHeaderAction =
-    isSelectedCommander && commanderVoicePrepared && commanderThreadKey !== null
-      ? {
-          accessibilityLabel: handsFreeActive
-            ? gt`End Voice Chat with Computer`
-            : gt`Start Voice Chat with Computer`,
-          icon: handsFreeActive ? ("xmark.circle.fill" as const) : ("headphones" as const),
-          selected: handsFreeActive,
-          separateBackground: false,
-          onPress: () => void mobileCommanderVoiceChat.toggleForThread(commanderThreadKey),
-        }
-      : null;
-
-  const commanderVoiceHeaderAction =
-    isSelectedCommander && commanderVoicePrepared
-      ? {
-          accessibilityLabel:
-            commanderSpeech.status !== "idle"
-              ? gt`Stop Computer voice`
-              : commanderSpeech.talkBackEnabled
-                ? gt`Mute Computer talk-back`
-                : gt`Enable Computer talk-back`,
-          icon:
-            commanderSpeech.status !== "idle"
-              ? ("stop.fill" as const)
-              : commanderSpeech.talkBackEnabled
-                ? ("speaker.wave.2" as const)
-                : ("speaker.slash" as const),
-          selected: commanderSpeech.status !== "idle" || commanderSpeech.talkBackEnabled,
-          separateBackground: false,
-          onPress: () => mobileCommanderSpeech.toggleTalkBack(),
-        }
-      : null;
-
   const connectionStatusLabel = connectionRetryLabel(
     {
       connectionError: retryConnectionError,
@@ -1756,8 +1564,6 @@ function ThreadRouteContent(
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
-              voiceChatAction={commanderVoiceChatHeaderAction}
-              voiceAction={commanderVoiceHeaderAction}
             />
           )
         }

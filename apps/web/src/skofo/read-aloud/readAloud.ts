@@ -1,22 +1,13 @@
 import { useSyncExternalStore } from "react";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type SpeechBeepKind,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import {
-  fetchEnvironmentSpeechBeep,
-  synthesizeEnvironmentSpeech,
-} from "@t3tools/client-runtime/voice-input";
-import { splitIntoSpokenSentences, type CommanderSpeakOutcome } from "@t3tools/shared/skofoSpeech";
+import { synthesizeEnvironmentSpeech } from "@t3tools/client-runtime/voice-input";
+import { splitIntoSpokenSentences, type SpeakOutcome } from "@t3tools/shared/skofoSpeech";
 import * as Option from "effect/Option";
 
 import { runEnvironmentSpeech } from "~/speech/runEnvironmentSpeech";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
-
-const TALK_BACK_STORAGE_KEY = "skofo.computer.talkBack";
 
 const SILENT_AUDIO = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAAC${"AgIC".repeat(133)}A`;
 
@@ -35,22 +26,11 @@ interface SpeechJob {
   clip: Blob | null;
 }
 
-interface CommanderSpeechState {
-  readonly talkBackEnabled: boolean;
+interface ReadAloudState {
   readonly status: "idle" | "loading" | "speaking";
   readonly speakingMessageId: string | null;
   readonly error: string | null;
   readonly recovery: "play" | "retry" | null;
-}
-
-function readInitialTalkBack(): boolean {
-  try {
-    const raw = globalThis.localStorage?.getItem(TALK_BACK_STORAGE_KEY);
-    if (raw === "0" || raw === "false") return false;
-    return true;
-  } catch {
-    return true;
-  }
 }
 
 function base64ToBlob(base64: string, mimeType: string): Blob {
@@ -62,9 +42,8 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType });
 }
 
-class CommanderSpeechController {
-  private state: CommanderSpeechState = {
-    talkBackEnabled: readInitialTalkBack(),
+class ReadAloudController {
+  private state: ReadAloudState = {
     status: "idle",
     speakingMessageId: null,
     error: null,
@@ -74,9 +53,7 @@ class CommanderSpeechController {
   private generation = 0;
   private abortController = new AbortController();
   private audio: HTMLAudioElement | null = null;
-  private cue = Promise.resolve();
   private job: SpeechJob | null = null;
-  private beepCache = new Map<string, Blob>();
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -85,33 +62,13 @@ class CommanderSpeechController {
     };
   };
 
-  getSnapshot = (): CommanderSpeechState => this.state;
+  getSnapshot = (): ReadAloudState => this.state;
 
-  private emit(patch: Partial<CommanderSpeechState>) {
+  private emit(patch: Partial<ReadAloudState>) {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) {
       listener();
     }
-  }
-
-  setTalkBackEnabled(enabled: boolean) {
-    try {
-      globalThis.localStorage?.setItem(TALK_BACK_STORAGE_KEY, enabled ? "1" : "0");
-    } catch {
-      // Ignore storage failures in private browsing.
-    }
-    if (!enabled) {
-      this.stop();
-    }
-    this.emit({ talkBackEnabled: enabled, error: null });
-  }
-
-  toggleTalkBack() {
-    if (this.state.status !== "idle") {
-      this.stop();
-      return;
-    }
-    this.setTalkBackEnabled(!this.state.talkBackEnabled);
   }
 
   primePlayback() {
@@ -171,30 +128,7 @@ class CommanderSpeechController {
     });
   }
 
-  playBeep(prepared: PreparedConnection, kind: SpeechBeepKind): Promise<void> {
-    if (typeof Audio === "undefined") return Promise.resolve();
-    const { signal } = this.abortController;
-    this.cue = this.cue.then(async () => {
-      if (signal.aborted) return;
-      try {
-        const cacheKey = `${prepared.environmentId}:${kind}`;
-        let blob = this.beepCache.get(cacheKey);
-        if (!blob) {
-          const result = await runEnvironmentSpeech(fetchEnvironmentSpeechBeep(prepared, kind), {
-            signal,
-          });
-          blob = base64ToBlob(result.audioBase64, result.mimeType);
-          this.beepCache.set(cacheKey, blob);
-        }
-        if (!signal.aborted) await this.playBlob(blob, signal, 0.65, undefined, 1_500);
-      } catch {
-        // Cues are optional.
-      }
-    });
-    return this.cue;
-  }
-
-  async speak(input: SpeechRequest): Promise<CommanderSpeakOutcome> {
+  async speak(input: SpeechRequest): Promise<SpeakOutcome> {
     if (this.state.status !== "idle" || this.job) this.stop();
     const sentences = splitIntoSpokenSentences(input.text, { mode: input.mode ?? "full" });
     if (sentences.length === 0) return "completed";
@@ -208,17 +142,16 @@ class CommanderSpeechController {
       error: null,
       recovery: null,
     });
-    await this.cue;
     return generation === this.generation ? this.playReply(job) : "stopped";
   }
 
-  retry(): Promise<CommanderSpeakOutcome> {
+  retry(): Promise<SpeakOutcome> {
     if (!this.job || !this.state.recovery) return Promise.resolve("stopped");
     this.emit({ status: "loading", error: null, recovery: null });
     return this.playReply(this.job);
   }
 
-  private async playReply(job: SpeechJob): Promise<CommanderSpeakOutcome> {
+  private async playReply(job: SpeechJob): Promise<SpeakOutcome> {
     const generation = this.generation;
     const { signal } = this.abortController;
     const isCurrent = () => generation === this.generation && !signal.aborted;
@@ -274,13 +207,13 @@ class CommanderSpeechController {
   }
 }
 
-export const commanderSpeechController = new CommanderSpeechController();
+export const readAloudController = new ReadAloudController();
 
-export function useCommanderSpeechState(): CommanderSpeechState {
+export function useReadAloudState(): ReadAloudState {
   return useSyncExternalStore(
-    commanderSpeechController.subscribe,
-    commanderSpeechController.getSnapshot,
-    commanderSpeechController.getSnapshot,
+    readAloudController.subscribe,
+    readAloudController.getSnapshot,
+    readAloudController.getSnapshot,
   );
 }
 

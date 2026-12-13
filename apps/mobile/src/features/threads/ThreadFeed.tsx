@@ -368,10 +368,7 @@ import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-ope
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  mobileCommanderSpeech,
-  useMobileCommanderSpeechState,
-} from "../commander/mobileCommanderSpeech";
+import { mobileReadAloud, useMobileReadAloudState } from "../read-aloud/mobileReadAloud";
 import { stripSpokenTagsForDisplay } from "@t3tools/shared/skofoSpeech";
 import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
 import {
@@ -561,7 +558,7 @@ function AssistantSpeakButton(props: {
   readonly text: string;
 }) {
   const prepared = useAtomValue(voiceSpeechOutputConnectionAtom(props.environmentId));
-  const speech = useMobileCommanderSpeechState();
+  const speech = useMobileReadAloudState();
   const gt = useGT();
 
   if (!prepared || !props.text.trim()) return null;
@@ -575,10 +572,10 @@ function AssistantSpeakButton(props: {
       onPress={() => {
         void Haptics.selectionAsync();
         if (isThisSpeaking) {
-          mobileCommanderSpeech.stop();
+          mobileReadAloud.stop();
           return;
         }
-        void mobileCommanderSpeech.speak({
+        void mobileReadAloud.speak({
           prepared,
           text: props.text,
           messageId: props.messageId,
