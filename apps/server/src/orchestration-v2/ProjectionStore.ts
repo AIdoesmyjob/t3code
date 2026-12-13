@@ -3059,6 +3059,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "node.updated": {
               const payloadJson = yield* encodeNodePayload(event.payload);
               const payload = parseEncodedPayload(payloadJson);
+              // Node readers use the provider IDs in payload_json. Clear older writers' copies on update.
               yield* sql`
               INSERT INTO orchestration_v2_projection_nodes (
                 node_id,
@@ -3068,8 +3069,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 root_node_id,
                 kind,
                 status,
-                provider_thread_id,
-                provider_turn_id,
                 started_at,
                 completed_at,
                 payload_json
@@ -3082,8 +3081,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${event.payload.rootNodeId},
                 ${event.payload.kind},
                 ${event.payload.status},
-                ${event.payload.providerThreadId},
-                ${event.payload.providerTurnId},
                 ${nullableStringField(payload, "startedAt")},
                 ${nullableStringField(payload, "completedAt")},
                 ${payloadJson}
@@ -3096,8 +3093,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 root_node_id = excluded.root_node_id,
                 kind = excluded.kind,
                 status = excluded.status,
-                provider_thread_id = excluded.provider_thread_id,
-                provider_turn_id = excluded.provider_turn_id,
+                provider_thread_id = NULL,
+                provider_turn_id = NULL,
                 started_at = excluded.started_at,
                 completed_at = excluded.completed_at,
                 payload_json = excluded.payload_json
