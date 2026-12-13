@@ -3838,6 +3838,7 @@ it.effect("a fork's bounded snapshot pages into an inherited turn longer than a 
       threadId: ThreadId,
       runId: RunId,
       assistantRows: number,
+      offset = 0,
     ) {
       const nodeId = NodeId.make(`node:${runId}`);
       const userMessageId = MessageId.make(`message:${runId}:user`);
@@ -3850,7 +3851,7 @@ it.effect("a fork's bounded snapshot pages into an inherited turn longer than a 
         payload: {
           id: runId,
           threadId,
-          ordinal: 1,
+          ordinal: offset + 1,
           providerInstanceId: instanceId,
           modelSelection,
           providerThreadId: null,
@@ -3875,7 +3876,7 @@ it.effect("a fork's bounded snapshot pages into an inherited turn longer than a 
           providerTurnId: null,
           nativeItemRef: null,
           parentItemId: null,
-          ordinal: index,
+          ordinal: offset + index,
           status: "completed",
           title: null,
           startedAt: at,
@@ -3940,6 +3941,22 @@ it.effect("a fork's bounded snapshot pages into an inherited turn longer than a 
     assert.deepEqual(
       seen,
       full.projection.visibleTurnItems.map((row) => row.sourceItemId),
+    );
+
+    // Two local turns fill the initial page even though neither is longer than a window.
+    yield* completedTurn(forkId, RunId.make("run:fork-long-turn:next"), 490, 21);
+    const filled = yield* store.getThreadSnapshotWindow(forkId, {
+      rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
+      userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
+    });
+    assert.isTrue(filled.projection.visibleTurnItems.every((row) => row.visibility === "local"));
+    const recent = buildBoundedThreadProjection(filled);
+    assert.isDefined(decodeThreadHistoryCursor(recent.historyCursor!).o);
+    const older = yield* store.getThreadHistoryPage(forkId, recent.historyCursor!);
+    assert.isTrue(older.items.some((row) => row.visibility === "inherited"));
+    assert.equal(
+      older.items.at(-1)?.item.ordinal,
+      recent.projection.visibleTurnItems[0]!.item.ordinal - 1,
     );
   }).pipe(Effect.provide(layerTest)),
 );
