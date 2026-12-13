@@ -31,6 +31,7 @@ import { copyThreadReference } from "~/lib/copyThreadReference";
 import { usePaneCommands } from "../../layout/paneCommands";
 import { openPullRequestWorkspace } from "../../layout/openRules";
 import { usePullRequestStack } from "~/state/usePullRequestStack";
+import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   executeAtomQuery,
@@ -160,7 +161,6 @@ import {
   latestPullRequestReviewOutcomes,
   resolvePullRequestViewerReview,
   readableFailure,
-  pullRequestReferenceHostTarget,
   resolvePullRequestReferenceHost,
   resolvePullRequestPrimaryControl,
   allowedPullRequestMergeMethods,
