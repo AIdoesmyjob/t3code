@@ -37,6 +37,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { textDirection } from "../../textDirection";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
