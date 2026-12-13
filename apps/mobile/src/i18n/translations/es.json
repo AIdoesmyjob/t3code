@@ -13902,7 +13902,6 @@
   "58ca2fa0558f5710": "Hecho",
   "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
   "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno.",
-  "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "d54834c9ff78cc32": "No se pudieron desactivar las actualizaciones de actividad de agentes.",
   "45ec8af7ad5160ba": "No se pudieron cargar los modelos de transcripción",
@@ -14399,7 +14398,6 @@
   "2cec26b48868bb17": "Crear",
   "24f4b84c739c460f": ["¿Desagrupar ", ["name"], "?"],
   "3399ff8d8652ca56": "Los hilos se quedan en sus listas actuales.",
-  "4ae50f4e814f3569": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo para añadirlo a un grupo, o el encabezado de un grupo para renombrarlo o desagruparlo.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -14423,5 +14421,8 @@
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",
   "5de57696f3ecc2e5": "Oculta los hilos del grupo.",
   "1055bdbfa8f7525f": "Los hilos de un grupo aparecen juntos, también entre proyectos y máquinas.",
-  "1d712cbfb1c36bc6": "Nombre del grupo"
+  "1d712cbfb1c36bc6": "Nombre del grupo",
+  "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "45fa5f7cada5d246": "En la barra lateral de la web o la app de escritorio, elige «Añadir a un grupo…» o «Mover a un grupo…» (en «Organizar» si aparece). Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte."
 }

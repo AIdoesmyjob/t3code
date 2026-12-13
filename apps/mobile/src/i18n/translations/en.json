@@ -13691,7 +13691,6 @@
   "58ca2fa0558f5710": "Done",
   "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
-  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "2f50aa20dc2b1bf0": "Thread groups",
   "d54834c9ff78cc32": "Could not turn off agent activity updates.",
   "45ec8af7ad5160ba": "Couldn’t load transcription models",
@@ -14172,7 +14171,6 @@
   "2cec26b48868bb17": "Create",
   "24f4b84c739c460f": ["Ungroup ", ["name"], "?"],
   "3399ff8d8652ca56": "Threads stay in their current lists.",
-  "4ae50f4e814f3569": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long press a thread to add it to a group, or a group's heading to rename or ungroup it.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -14196,5 +14194,8 @@
   "3e9a8eef15d24479": "Shows the group's threads.",
   "5de57696f3ecc2e5": "Hides the group's threads.",
   "1055bdbfa8f7525f": "Threads in a group list together, also across projects and machines.",
-  "1d712cbfb1c36bc6": "Group name"
+  "1d712cbfb1c36bc6": "Group name",
+  "9f93cd2411723c4a": "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
+  "3842b7c563d94e76": "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
+  "45fa5f7cada5d246": "In the web or desktop sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate."
 }

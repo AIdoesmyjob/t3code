@@ -24418,9 +24418,7 @@
   "f5abe37d221769d7": "Neue Gruppe…",
   "17a26127d9e6c769": "Gruppe erstellen",
   "b1d47cb8da547ee1": "Threads bleiben in ihren aktuellen Listen.",
-  "450a2adc716f74ab": "Hält zusammengehörige Threads dieses Rechners in der Seitenleiste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Solange es aus ist, behalten seine Threads ihre Gruppen, aber nichts zeigt sie an.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
-  "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "d13b02f1d40e3334": "Gruppe wieder öffnen",
   "dd34a9899eea60c4": "Gruppe abschließen",
@@ -24983,5 +24981,7 @@
   "1665f300c7036112": "Skalierung von Bildanhängen auf Standard zurücksetzen",
   "299583213d216715": "skalieren verkleinern 2000px original volle auflösung foto screenshot upload eingabefeld",
   "eaf3beb8101eccd9": "Nichts ausgewählt",
-  "dbffeb94bb6f66bb": "Anderes kopieren"
+  "dbffeb94bb6f66bb": "Anderes kopieren",
+  "163de303cac06994": "Wähle in der Seitenleiste „Zur Gruppe hinzufügen…“ oder „In Gruppe verschieben…“ (ggf. unter „Organisieren“). Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
+  "5e44213d3518a6cd": "beta gruppe zusammengehörige threads seitenleiste rechner zur Gruppe hinzufügen in Gruppe verschieben organisieren nach Thema Projekte Forks Subagenten"
 }

@@ -24345,9 +24345,7 @@
   "f5abe37d221769d7": "Nuevo grupo…",
   "17a26127d9e6c769": "Crear grupo",
   "b1d47cb8da547ee1": "Los hilos se quedan en sus listas actuales.",
-  "450a2adc716f74ab": "Mantén juntos en la barra lateral los hilos relacionados de esta máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mientras está desactivado, sus hilos conservan sus grupos, pero nada los muestra.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "d13b02f1d40e3334": "Reabrir grupo",
   "dd34a9899eea60c4": "Finalizar grupo",
@@ -24919,5 +24917,7 @@
   "1665f300c7036112": "Restablecer el redimensionamiento de imágenes adjuntas al valor predeterminado",
   "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
   "eaf3beb8101eccd9": "Ninguna opción seleccionada",
-  "dbffeb94bb6f66bb": "Copiar otros"
+  "dbffeb94bb6f66bb": "Copiar otros",
+  "163de303cac06994": "En la barra lateral, elige «Añadir a un grupo…» o «Mover a un grupo…» (en «Organizar» si aparece). Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "5e44213d3518a6cd": "beta grupo hilos relacionados barra lateral máquinas añadir a un grupo mover a un grupo organizar por tema proyectos bifurcaciones subagentes"
 }

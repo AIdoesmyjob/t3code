@@ -24432,9 +24432,7 @@
   "f5abe37d221769d7": "Nouveau groupe…",
   "17a26127d9e6c769": "Créer un groupe",
   "b1d47cb8da547ee1": "Les fils restent dans leurs listes actuelles.",
-  "450a2adc716f74ab": "Garde ensemble dans la barre latérale les fils liés de cette machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Tant qu'il est désactivé, ses fils gardent leurs groupes, mais rien ne les affiche.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
-  "cb6e8342b756a092": "bêta groupe fils liés barre latérale machines",
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "d13b02f1d40e3334": "Rouvrir le groupe",
   "dd34a9899eea60c4": "Clore le groupe",
@@ -25002,5 +25000,7 @@
   "1665f300c7036112": "Réinitialiser le redimensionnement des images jointes par défaut",
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
   "eaf3beb8101eccd9": "Aucune sélection",
-  "dbffeb94bb6f66bb": "Copier autre chose"
+  "dbffeb94bb6f66bb": "Copier autre chose",
+  "163de303cac06994": "Dans la barre latérale, choisissez « Ajouter à un groupe… » ou « Déplacer vers un groupe… » (sous « Organiser » si présent). Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
+  "5e44213d3518a6cd": "bêta groupe fils liés barre latérale machines ajouter à un groupe déplacer vers un groupe organiser par sujet projets forks sous-agents"
 }

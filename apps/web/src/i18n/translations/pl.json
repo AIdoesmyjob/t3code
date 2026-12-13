@@ -26033,9 +26033,7 @@
   "f5abe37d221769d7": "Nowa grupa…",
   "17a26127d9e6c769": "Utwórz grupę",
   "b1d47cb8da547ee1": "Wątki pozostaną na obecnych listach.",
-  "450a2adc716f74ab": "Trzymaj powiązane wątki tego komputera razem na pasku bocznym, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Gdy jest wyłączone, jego wątki zachowują grupy, ale nic ich nie pokazuje.",
   "2f50aa20dc2b1bf0": "Grupy wątków",
-  "cb6e8342b756a092": "beta grupa powiązane wątki panel boczny komputery",
   "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
   "d13b02f1d40e3334": "Otwórz grupę ponownie",
   "dd34a9899eea60c4": "Zakończ grupę",
@@ -26627,5 +26625,7 @@
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "299583213d216715": "skalowanie zmniejszanie 2000px oryginał pełna rozdzielczość zdjęcie zrzut ekranu przesyłanie edytor",
   "eaf3beb8101eccd9": "Nic nie wybrano",
-  "dbffeb94bb6f66bb": "Kopiuj inne"
+  "dbffeb94bb6f66bb": "Kopiuj inne",
+  "163de303cac06994": "Na pasku bocznym wybierz „Dodaj do grupy…” lub „Przenieś do grupy…” (w „Uporządkuj”, jeśli jest widoczne). Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
+  "5e44213d3518a6cd": "beta grupa powiązane wątki panel boczny komputery dodaj do grupy przenieś do grupy organizuj uporządkuj według tematu projekty forki subagenci"
 }

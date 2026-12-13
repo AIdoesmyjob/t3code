@@ -24002,9 +24002,7 @@
   "f5abe37d221769d7": "New group…",
   "17a26127d9e6c769": "Create group",
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
-  "450a2adc716f74ab": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.",
   "2f50aa20dc2b1bf0": "Thread groups",
-  "cb6e8342b756a092": "beta group related threads sidebar machines",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
   "d13b02f1d40e3334": "Reopen group",
   "dd34a9899eea60c4": "Settle group",
@@ -24561,5 +24559,7 @@
   "1665f300c7036112": "Reset image attachment resizing to default",
   "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
   "eaf3beb8101eccd9": "None selected",
-  "dbffeb94bb6f66bb": "Copy other"
+  "dbffeb94bb6f66bb": "Copy other",
+  "163de303cac06994": "In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.",
+  "5e44213d3518a6cd": "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents"
 }
