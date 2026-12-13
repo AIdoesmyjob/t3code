@@ -26498,7 +26498,6 @@
   "41c31c6ea26aba37": "Organizuj",
   "cdba86ce40c29852": "Przekaż",
   "da60b023e109ece8": ["Załącznik obrazu, ", ["name"], ", ", ["size"], ", ", ["status"]],
-  "5d17cc8341b19ee1": "Link do wątku",
   "f9849d33b5718e2e": "Odepnij",
   "1d0c0c1419decff5": "Przypnij",
   "7e902de2e09b5afc": "Wybudź",
@@ -26627,5 +26626,6 @@
   "0385e3e3daecde0e": "Skaluj załączone obrazy do maksymalnie 2000px na dłuższym boku. Wyłącz, aby zachować oryginalne wymiary do 10 MB; niektórzy dostawcy odrzucają zbyt duże obrazy w długich wątkach. Zapisane na tym urządzeniu.",
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "299583213d216715": "skalowanie zmniejszanie 2000px oryginał pełna rozdzielczość zdjęcie zrzut ekranu przesyłanie edytor",
-  "eaf3beb8101eccd9": "Nic nie wybrano"
+  "eaf3beb8101eccd9": "Nic nie wybrano",
+  "dbffeb94bb6f66bb": "Kopiuj inne"
 }

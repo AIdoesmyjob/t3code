@@ -24754,7 +24754,6 @@
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
   "da60b023e109ece8": ["Imagem anexada, ", ["name"], ", ", ["size"], ", ", ["status"]],
-  "5d17cc8341b19ee1": "Link da thread",
   "f9849d33b5718e2e": "Desafixar",
   "1d0c0c1419decff5": "Fixar",
   "7e902de2e09b5afc": "Despertar",
@@ -24875,5 +24874,6 @@
   "0385e3e3daecde0e": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em threads longas. Salvo neste dispositivo.",
   "1665f300c7036112": "Redefinir o redimensionamento de imagens anexadas para o padrão",
   "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
-  "eaf3beb8101eccd9": "Nenhuma opção selecionada"
+  "eaf3beb8101eccd9": "Nenhuma opção selecionada",
+  "dbffeb94bb6f66bb": "Copiar outros"
 }

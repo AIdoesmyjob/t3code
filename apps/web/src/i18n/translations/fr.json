@@ -24881,7 +24881,6 @@
   "41c31c6ea26aba37": "Organiser",
   "cdba86ce40c29852": "Transférer",
   "da60b023e109ece8": ["Image jointe, ", ["name"], ", ", ["size"], ", ", ["status"]],
-  "5d17cc8341b19ee1": "Lien du fil",
   "f9849d33b5718e2e": "Désépingler",
   "1d0c0c1419decff5": "Épingler",
   "7e902de2e09b5afc": "Réveiller",
@@ -25002,5 +25001,6 @@
   "0385e3e3daecde0e": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils. Enregistré sur cet appareil.",
   "1665f300c7036112": "Réinitialiser le redimensionnement des images jointes par défaut",
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
-  "eaf3beb8101eccd9": "Aucune sélection"
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "dbffeb94bb6f66bb": "Copier autre chose"
 }

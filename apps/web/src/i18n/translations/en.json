@@ -24440,7 +24440,6 @@
   "41c31c6ea26aba37": "Organize",
   "cdba86ce40c29852": "Hand off",
   "da60b023e109ece8": ["Image attachment, ", ["name"], ", ", ["size"], ", ", ["status"]],
-  "5d17cc8341b19ee1": "Thread link",
   "f9849d33b5718e2e": "Unpin",
   "1d0c0c1419decff5": "Pin",
   "7e902de2e09b5afc": "Wake",
@@ -24561,5 +24560,6 @@
   "0385e3e3daecde0e": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads. Saved on this device.",
   "1665f300c7036112": "Reset image attachment resizing to default",
   "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
-  "eaf3beb8101eccd9": "None selected"
+  "eaf3beb8101eccd9": "None selected",
+  "dbffeb94bb6f66bb": "Copy other"
 }
