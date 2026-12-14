@@ -16,7 +16,7 @@ import {
   TextFieldSpeechControls,
   type TextFieldSpeech,
 } from "~/speech/useTextFieldSpeech";
-import { textDirection } from "~/textDirection";
+import { markdownProseDirection } from "~/textDirection";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { formatElapsedDurationLabel } from "~/timestampFormat";
 
@@ -180,7 +180,7 @@ export function DiffCommentAnnotation({
           />
         </div>
         <p
-          dir={textDirection(displayedText)}
+          dir={markdownProseDirection(displayedText)}
           className="min-w-0 px-2.5 pt-1.5 pb-2.5 whitespace-pre-wrap text-body leading-5"
         >
           {displayedText}
@@ -236,7 +236,7 @@ export function DiffCommentAnnotation({
         autoFocus={focusOnMount}
         size="sm"
         value={speech?.displayText ?? displayedText}
-        dir={textDirection(displayedText)}
+        dir={markdownProseDirection(displayedText)}
         placeholder={placeholder ?? gt`Add a comment…`}
         aria-label={gt`Comment on lines ${{ rangeLabel: reviewCommentRangeText(rangeLabel, messages) }}`}
         onValueChange={onTextChange ?? setLocalDraftText}

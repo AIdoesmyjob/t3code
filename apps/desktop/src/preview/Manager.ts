@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.copyFile cannot request an exclusive copy.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
 import {
@@ -1728,7 +1728,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           if (
             forwarded.command === "workspace.focusNext" ||
             forwarded.command === "workspace.focusPrevious" ||
-            forwarded.command === "preview.focusUrl"
+            forwarded.command === "preview.focusUrl" ||
+            forwarded.command === "thread.copyReference"
           ) {
             // DOM focus in the renderer cannot by itself release the guest's native keyboard focus.
             host.focus();

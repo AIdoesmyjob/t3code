@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl, ThreadDetailsMoreButton } from "./ThreadDetailsControl";
@@ -185,7 +186,9 @@ export function ThreadAutomationsPanel(props: {
                 ) : null}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-label leading-4">{task.title}</span>
+                <span className="truncate text-label leading-4" dir={textDirection(task.title)}>
+                  {task.title}
+                </span>
                 <span className="truncate text-caption leading-4 text-muted-foreground">
                   {task.blockedByPolicy ??
                     (!task.enabled

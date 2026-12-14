@@ -3,7 +3,7 @@ import {
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -171,6 +171,7 @@ import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
 import {
+  SHELL_EVENT_BATCH_SIZE,
   applyShellStreamWireOptions,
   bufferShellLiveStream,
   coalesceShellApplicationEvents,
@@ -1659,8 +1660,6 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
   },
 );
 
-const SHELL_EVENT_BATCH_SIZE = 512;
-
 export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subscribeShell")(
   function* (input: {
     readonly afterSequence?: number;
@@ -2683,6 +2682,7 @@ export const layerWsRpc = (
 
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
+        [WS_METHODS.issuesSummaries]: (input) => issues.summaries(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
         [WS_METHODS.issuesComments]: (input) => issues.comments(input),
         [WS_METHODS.issuesTemplates]: (input) => issues.templates(input),
@@ -2723,7 +2723,8 @@ export const layerWsRpc = (
                         ThreadManagementService.withCreationProvenance(command, {
                           createdBy: "user",
                           creationSource:
-                            "creationSource" in command ? command.creationSource : "web",
+                            ("creationSource" in command ? command.creationSource : undefined) ??
+                            "web",
                         }),
                         {
                           managesProviders:

@@ -205,7 +205,6 @@ const makeTestRelay = Effect.fnUntraced(function* (
   const catchUp = { activitySnapshotReads: 0 };
   const threads = ThreadManagementService.ThreadManagementService.of({
     getThreadShell: unused,
-    getLatestThreadActivity: () => Effect.die("not used"),
     getShellSnapshot: unused,
     getAgentAwarenessSnapshot: (threadId) =>
       threadId === undefined
@@ -337,6 +336,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
       topologyRevision: Effect.succeed(0),
       getById: () => Ref.get(currentProject).pipe(Effect.asSome),
     }),
+    Effect.provide(FetchHttpClient.layer),
     Effect.provideService(FetchHttpClient.Fetch, fetch),
     Effect.provide(NodeCrypto.layer),
   );

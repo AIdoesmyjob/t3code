@@ -1,3 +1,4 @@
+import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -53,7 +54,6 @@ import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspace
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
-import { nativeHeaderScrollEdgeEffects } from "../../native/scrollEdgeEffects";
 import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
@@ -81,6 +81,7 @@ import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   renderThreadListV2ProjectFolderRow,
+  ThreadListV2GroupHeader,
   ThreadListV2PendingRow,
   ThreadListV2Row,
   ThreadListV2SettledShelfHeader,
@@ -125,8 +126,6 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
-import { CommanderTopCard } from "../commander/CommanderTopCard";
-import { computeMobileCommanderStats, findCommanderThread } from "../commander/commander";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import {
@@ -236,13 +235,7 @@ function HomeScrollView(props: ComponentProps<typeof ScrollView>) {
 
   // Register the scroll view explicitly; layout and header siblings hide it from UIKit.
   return (
-    <ScrollViewMarker
-      style={{ flex: 1 }}
-      scrollEdgeEffects={{
-        ...nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version),
-        top: Number.parseInt(String(Platform.Version), 10) >= 27 ? "automatic" : "soft",
-      }}
-    >
+    <ScrollViewMarker style={{ flex: 1 }}>
       <ScrollView
         {...props}
         // UIKit's scroll-edge material needs the scroll view's own surface color.
@@ -484,11 +477,15 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
+    toggledGroupKeys,
+    toggleThreadGroup,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListV2ShelfPreferences();
+  const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
+  const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
     projectFolders,
     scopeByKey: folderScopeByKey,
@@ -553,6 +550,7 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
+    toggledGroupKeys,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -703,6 +701,19 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
+    if (item.type === "v2-group") {
+      return (
+        <ThreadListV2GroupHeader
+          heading={item.heading}
+          sharedWakeLabelText={item.sharedWakeLabelText}
+          canEdit={item.heading.environmentIds.every(
+            (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread === true,
+          )}
+          onToggle={toggleThreadGroup}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
     if (item.type === "v2-project-folder" || item.type === "v2-project-folder-more") {
       return renderThreadListV2ProjectFolderRow({
         item,
@@ -769,6 +780,10 @@ export function HomeScreen(props: HomeScreenProps) {
         thread={thread}
         variant={item.item.variant}
         outline={item.item.outline}
+        groupEnd={item.item.groupEnd}
+        groupActive={item.item.groupActive}
+        canGroupThreads={rowPermissions.canGroupThreads}
+        threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
@@ -843,6 +858,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
   // extraData changes invalidate every visible row; put reorder support and the minute clock on items to limit updates.
   const v2ExtraData = {
+    listedThreadGroups,
     snoozeMenuLocale,
     activeNewTask,
     projectByKey,
@@ -937,31 +953,11 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  const commanderThread = findCommanderThread(props.threads);
-  const commanderThreadKey = commanderThread
-    ? scopedThreadKey(commanderThread.environmentId, commanderThread.id)
-    : null;
-  const commanderStats = commanderThread
-    ? computeMobileCommanderStats(props.threads, commanderThreadKey)
-    : null;
-  const commanderCard =
-    commanderThread && commanderStats ? (
-      <CommanderTopCard
-        thread={commanderThread}
-        stats={commanderStats}
-        selected={commanderThreadKey === selectedThreadKey}
-        horizontalPadding={
-          12 + (contentSideInsets?.left ?? 0) + (sidebarSurface ? 8 : 0) + androidListGutter
-        }
-        onSelectThread={selectThread}
-      />
-    ) : null;
   const listHeader = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
 
   const v2ListHeader = (
     <>
       {listHeader}
-      {Platform.OS === "ios" ? commanderCard : null}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
@@ -1035,8 +1031,6 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
-          {/* sticky Computer card on Android empty filter */}
-          {commanderCard}
           <View
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}
@@ -1056,7 +1050,6 @@ export function HomeScreen(props: HomeScreenProps) {
           ref={bindContainer}
           className={cn("flex-1", Platform.OS !== "android" && contentBackground)}
         >
-          {Platform.OS === "android" ? commanderCard : null}
           <SwipeableScrollGateProvider enabled={swipeEnabled} activation={swipeRowActivation}>
             <GestureDetector gesture={homeScrollGesture}>
               <AnimatedLegendList

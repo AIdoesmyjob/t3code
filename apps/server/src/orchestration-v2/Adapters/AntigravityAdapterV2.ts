@@ -26,7 +26,6 @@ import {
   antigravityPermissionMode,
   antigravityRuntimeModeForSessionMode,
   antigravitySteersWithPrompt,
-  antigravityThinkingConfig,
   applyAntigravityAcpModelSelection,
   buildAntigravityPrompt,
   type AntigravityAcpRuntimeInput,
@@ -40,6 +39,7 @@ import {
   readAntigravityDetachedChildrenAtWork,
   readAntigravityExecutedModel,
   readAntigravityPendingReply,
+  readAntigravityPromptBackgroundActivity,
   readAntigravitySubagentTranscript,
 } from "../../provider/acp/AntigravityChildWork.ts";
 import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityClientFiles.ts";
@@ -354,23 +354,6 @@ export function makeAntigravityAcpAdapterFlavor(
         mapError: (cause) => cause,
       });
     }),
-    prepareCommanderVoicePrompt: Effect.fn("AntigravityAdapterV2.prepareCommanderVoicePrompt")(
-      function* (runtime) {
-        const thinking = antigravityThinkingConfig(yield* runtime.getConfigOptions);
-        if (thinking === undefined || thinking.currentValue === "low") return Effect.void;
-        const choices = thinking.options.flatMap((entry) =>
-          "value" in entry ? [entry.value] : entry.options.map((choice) => choice.value),
-        );
-        if (!choices.includes("low")) return Effect.void;
-        yield* runtime.setConfigOption(thinking.id, "low");
-        return runtime.setConfigOption(thinking.id, thinking.currentValue).pipe(
-          Effect.asVoid,
-          Effect.catch((error) =>
-            Effect.logWarning("Could not restore Antigravity thinking level", error),
-          ),
-        );
-      },
-    ),
     sessionModeForPolicy: (policy) => antigravityPermissionMode(policy.runtimeMode),
     runtimeModeForSessionMode: antigravityRuntimeModeForSessionMode,
     clientFileSystem: {
@@ -443,6 +426,12 @@ export function makeAntigravityAcpAdapterFlavor(
             readAntigravityPendingReply({
               profileDirectory,
               sessionId,
+            }),
+          readPromptBackgroundActivity: (sessionId: string, agentStartedAt: number) =>
+            readAntigravityPromptBackgroundActivity({
+              profileDirectory,
+              rootSessionId: sessionId,
+              agentStartedAt,
             }),
           executedModel: (sessionId: string) =>
             readAntigravityExecutedModel({ profileDirectory, sessionId }),

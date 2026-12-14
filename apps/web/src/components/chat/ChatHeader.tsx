@@ -40,6 +40,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects, useQuietThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -54,7 +55,6 @@ import { ContentButton } from "../ui/button";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { GuestShareIndicator } from "./GuestShareControls";
-import { CommanderVoiceHeaderButton } from "../../skofo/commander/CommanderVoiceControls";
 import { useLayoutPane } from "../../layout/layoutPaneContext";
 import { handlePaneTabClick, useIsLayoutTabSelected } from "../../layout/paneTabSelection";
 import {
@@ -253,6 +253,7 @@ export const ChatHeader = memo(function ChatHeader({
     leadingItems: layoutMenuItems,
     onLeadingAction: runLayoutMenuAction,
     onNewSideChat,
+    shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
   });
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
@@ -532,12 +533,6 @@ export const ChatHeader = memo(function ChatHeader({
         {layoutTabId !== null ? <LayoutNewTabButton tabId={layoutTabId} /> : null}
       </PaneNotch>
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
-      {isServerThread ? (
-        <CommanderVoiceHeaderButton
-          environmentId={activeThreadEnvironmentId}
-          threadId={activeThreadId}
-        />
-      ) : null}
     </div>
   );
 });

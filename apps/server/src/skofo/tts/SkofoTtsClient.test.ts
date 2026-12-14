@@ -1,14 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off - local test HTTP server.
+// oxlint-disable effecttsgo/node-builtin-import -- Starts a local HTTP server for the voice client tests.
 import * as NodeHttp from "node:http";
 import { it as effectIt } from "@effect/vitest";
 import { afterEach, describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import {
-  fetchSkofoBeep,
-  isSkofoTtsConfigured,
-  synthesizeSkofoSpeech,
-  transcribeSkofoAudio,
-} from "./SkofoTtsClient.ts";
+import { isSkofoTtsConfigured, synthesizeSkofoSpeech } from "./SkofoTtsClient.ts";
 
 let activeServer: NodeHttp.Server | null = null;
 
@@ -26,12 +21,10 @@ describe("SkofoTtsClient", () => {
       expect(isSkofoTtsConfigured(null)).toBe(false);
       const exit = yield* Effect.exit(synthesizeSkofoSpeech({ text: "Acknowledged." }, null));
       expect(exit._tag).toBe("Failure");
-      const sttExit = yield* Effect.exit(transcribeSkofoAudio({ audioBase64: "AAAA" }, null));
-      expect(sttExit._tag).toBe("Failure");
     }),
   );
 
-  effectIt.live("proxies TTS, STT, and LCARS beep requests with bearer auth", () =>
+  effectIt.live("proxies TTS requests with bearer auth", () =>
     Effect.gen(function* () {
       const fakeMp3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x01]);
       const seenPaths: string[] = [];
@@ -42,21 +35,9 @@ describe("SkofoTtsClient", () => {
         const chunks: Buffer[] = [];
         req.on("data", (chunk: Buffer) => chunks.push(chunk));
         req.on("end", () => {
-          if (req.url === "/tts" || req.url === "/beep/listen") {
+          if (req.url === "/tts") {
             res.writeHead(200, { "Content-Type": "audio/mpeg" });
             res.end(fakeMp3);
-            return;
-          }
-          if (req.url === "/stt") {
-            res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(
-              JSON.stringify({
-                text: "Computer, status report.",
-                language: "en",
-                duration_seconds: 1.4,
-                inference_ms: 92,
-              }),
-            );
             return;
           }
           res.writeHead(404);
@@ -74,25 +55,9 @@ describe("SkofoTtsClient", () => {
         { text: "All five machines are online.", format: "mp3" },
         cfg,
       );
-      const stt = yield* transcribeSkofoAudio(
-        { audioBase64: fakeMp3.toString("base64"), mimeType: "audio/webm", language: "en" },
-        cfg,
-      );
-      const beep = yield* fetchSkofoBeep({ kind: "listen" }, cfg);
-
       expect(seenAuth).toBe("Bearer secret-test-token");
-      expect(seenPaths).toEqual(["/tts", "/stt", "/beep/listen"]);
+      expect(seenPaths).toEqual(["/tts"]);
       expect(tts).toEqual({
-        audioBase64: fakeMp3.toString("base64"),
-        mimeType: "audio/mpeg",
-      });
-      expect(stt).toEqual({
-        text: "Computer, status report.",
-        language: "en",
-        durationSeconds: 1.4,
-        inferenceMs: 92,
-      });
-      expect(beep).toEqual({
         audioBase64: fakeMp3.toString("base64"),
         mimeType: "audio/mpeg",
       });

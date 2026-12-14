@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeFS from "node:fs";
 
 import * as Effect from "effect/Effect";
@@ -24,7 +24,6 @@ const antigravityThoughtLevel = process.env.T3_ACP_ANTIGRAVITY_THOUGHT_LEVEL ===
 const antigravityDefaultWithoutThoughtLevel =
   process.env.T3_ACP_ANTIGRAVITY_DEFAULT_WITHOUT_THOUGHT_LEVEL === "1";
 const antigravityResumeThoughtLevel = process.env.T3_ACP_RESUME_THOUGHT_LEVEL;
-const antigravityThinking = process.env.T3_ACP_ANTIGRAVITY_THINKING === "1";
 // Google-account agy can answer a reopened session without its model list.
 const loadOmitsConfigOptions = process.env.T3_ACP_LOAD_OMITS_CONFIG_OPTIONS === "1";
 let resumesOmittingConfigOptions = Number(process.env.T3_ACP_RESUMES_OMITTING_CONFIG_OPTIONS ?? 0);
@@ -147,7 +146,7 @@ let currentModeId = antigravityProfile
 let currentModelId = antigravityProfile ? "gemini-test-low" : "default";
 let currentAntigravityThoughtLevel = "high";
 let parameterizedModelPicker = false;
-let currentReasoning = antigravityThinking ? "high" : "medium";
+let currentReasoning = "medium";
 let currentContext = "272k";
 let currentFast = false;
 let currentAgent = "";
@@ -215,21 +214,6 @@ function configOptions(): ReadonlyArray<AcpSchema.SessionConfigOption> {
                       { value: "high", name: "High" },
                       { value: "xhigh", name: "Extra" },
                     ],
-            },
-          ]
-        : []),
-      ...(antigravityThinking
-        ? [
-            {
-              configId: "thinking",
-              name: "Thinking",
-              category: "thought_level",
-              type: "select" as const,
-              currentValue: currentReasoning,
-              options: [
-                { value: "low", name: "Low" },
-                { value: "high", name: "High" },
-              ],
             },
           ]
         : []),
@@ -910,11 +894,7 @@ const program = Effect.gen(function* () {
       if (request.configId === "agent" && typeof request.value === "string") {
         currentAgent = request.value;
       }
-      if (
-        (request.configId === "reasoning" ||
-          (antigravityThinking && request.configId === "thinking")) &&
-        typeof request.value === "string"
-      ) {
+      if (request.configId === "reasoning" && typeof request.value === "string") {
         currentReasoning = request.value;
       }
       if (request.configId === "context" && typeof request.value === "string") {

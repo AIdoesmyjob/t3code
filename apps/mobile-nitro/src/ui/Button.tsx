@@ -46,8 +46,6 @@ function flatToneColors(theme: Theme, tone: ButtonTone) {
       return { background: theme.secondaryButton, foreground: theme.secondaryButtonForeground };
     case "danger":
       return { background: theme.dangerBackground, foreground: theme.danger };
-    case "contrast":
-      return { background: theme.foreground, foreground: theme.screen };
   }
 }
 

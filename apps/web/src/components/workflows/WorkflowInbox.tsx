@@ -49,6 +49,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { textDirection } from "../../textDirection";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button, ContentButton, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
@@ -1527,7 +1528,7 @@ function InboxRowItem({
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 rounded-row px-2",
           current
-            ? "surface-selected group-focus-visible/list:ring-2 group-focus-visible/list:ring-ring/70 group-focus-visible/list:ring-inset"
+            ? "surface-selected group-focus-visible/list:ring-2 group-focus-visible/list:ring-ring/70 group-focus-visible/list:ring-inset forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : "group-hover/row:surface-ghost-hover",
         )}
       >
@@ -1816,6 +1817,7 @@ function InboxPreview({
               rows={2}
               className="mt-2"
               value={reason}
+              dir={textDirection(reason) ?? "auto"}
               disabled={locked}
               aria-label={gt`Reason for ${{ title: view.title }}`}
               placeholder={gt`Reason (r). Goes with whichever answer you pick.`}

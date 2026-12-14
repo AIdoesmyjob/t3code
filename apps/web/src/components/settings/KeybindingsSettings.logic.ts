@@ -523,7 +523,7 @@ const COMMAND_LABELS: Partial<Record<string, string | Msg>> = {
   "thread.editQueuedMessage": msg("Edit last queued message"),
   "thread.previous": msg("Previous thread"),
   "thread.next": msg("Next thread"),
-  "thread.copyReference": msg("Copy link to pull request or thread"),
+  "thread.copyReference": msg("Copy link to right panel or thread"),
   "thread.settle": msg("Settle thread"),
   "thread.pin": msg("Pin thread"),
   "thread.undo": msg("Undo last thread action"),
@@ -568,6 +568,7 @@ const COMMAND_LABELS: Partial<Record<string, string | Msg>> = {
   "composer.cycleHost": msg("Composer: Cycle Host"),
   "composer.increaseEffort": msg("Composer: Increase Effort"),
   "composer.decreaseEffort": msg("Composer: Decrease Effort"),
+  "thread.popout": msg("Thread: Pop Out into Window"),
   "thread.regenerateTitle": msg("Thread: Regenerate Title"),
   "rightPanel.new": msg("Right Panel: New"),
   "rightPanel.toggleMaximized": msg("Right Panel: Toggle Maximized"),
@@ -650,17 +651,24 @@ function normalizeShortcutKeyToken(key: string): string | null {
 }
 
 export function keybindingFromKeyboardEvent(
-  event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
+  event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> &
+    Partial<Pick<KeyboardEvent, "getModifierState">>,
   platform: string,
   options?: {
     readonly layoutCharacter?: boolean;
   },
 ): string | null {
-  const keyToken = normalizeShortcutKeyToken(
-    options?.layoutCharacter
-      ? recordedLayoutShortcutKey(event, platform)
-      : shortcutKeyFromEvent(event, platform),
-  );
+  const key = options?.layoutCharacter
+    ? recordedLayoutShortcutKey(event, platform)
+    : shortcutKeyFromEvent(event, platform);
+  // Matching resolves a dead letter key (US Mac Option+E) to its letter, except under AltGr off macOS.
+  const deadLetter =
+    key === "dead" &&
+    (event.altKey || event.metaKey || event.ctrlKey) &&
+    (isMacPlatform(platform) || !event.getModifierState?.("AltGraph"))
+      ? event.code.match(/^Key([A-Z])$/)?.[1]
+      : undefined;
+  const keyToken = normalizeShortcutKeyToken(deadLetter ?? key);
   if (!keyToken) return null;
 
   const parts: string[] = [];

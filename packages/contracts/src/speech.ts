@@ -289,6 +289,13 @@ const SupportedSpeechStatus = Schema.Struct({
   supportsStreaming: Schema.Boolean,
   supportsBufferedStreaming: Schema.optionalKey(Schema.Boolean),
   supportsModelLinking: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The live `SPEECH_STREAM_PATH` socket reads `audioEncoding: "pcm16"` and `partialText: false` in
+   * its start message. Uploads are separate: the environment's `voicePcm16` capability covers them.
+   */
+  supportsStreamPcm16: Schema.optionalKey(Schema.Boolean),
+  /** Preparing the selected model can share its load with a recording that starts meanwhile. */
+  supportsConcurrentPreparation: Schema.optionalKey(Schema.Boolean),
   supportsTranslation: Schema.Boolean,
   languages: Schema.optionalKey(Schema.Array(Schema.String)),
   supportsLanguageDetection: Schema.optionalKey(Schema.Boolean),
@@ -403,8 +410,20 @@ export const SPEECH_STREAM_PATH = "/ws/voice";
 const SPEECH_SAMPLE_RATE = 16_000;
 export const SPEECH_STREAM_MAX_CHUNK_BYTES = SPEECH_SAMPLE_RATE * 4;
 
+/** 16 kHz mono little-endian samples. Float32 is the default every server accepts. */
+export const SpeechAudioEncoding = Schema.Literals(["float32", "pcm16"]);
+export type SpeechAudioEncoding = typeof SpeechAudioEncoding.Type;
+
 export const SpeechStreamCommand = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("start"), options: SpeechTranscriptionOptions }),
+  Schema.Struct({
+    type: Schema.Literal("start"),
+    options: SpeechTranscriptionOptions,
+    audioEncoding: SpeechAudioEncoding.pipe(
+      Schema.withDecodingDefault(Effect.succeed("float32" as const)),
+    ),
+    /** False acknowledges each chunk with `text: null`, for clients that show no live text. */
+    partialText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  }),
   Schema.Struct({ type: Schema.Literal("finish") }),
 ]);
 
@@ -438,28 +457,3 @@ export const EnvironmentSpeechSynthesizeResult = Schema.Struct({
   mimeType: Schema.String,
 });
 export type EnvironmentSpeechSynthesizeResult = typeof EnvironmentSpeechSynthesizeResult.Type;
-
-export const EnvironmentSpeechTranscribeAudioRequest = Schema.Struct({
-  audioBase64: Schema.String.check(Schema.isMinLength(4), Schema.isMaxLength(16_000_000)),
-  mimeType: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
-  language: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16))),
-});
-export type EnvironmentSpeechTranscribeAudioRequest =
-  typeof EnvironmentSpeechTranscribeAudioRequest.Type;
-
-export const EnvironmentSpeechTranscribeAudioResult = Schema.Struct({
-  text: Schema.String,
-  language: Schema.optionalKey(Schema.String),
-  durationSeconds: Schema.optionalKey(Schema.Number),
-  inferenceMs: Schema.optionalKey(Schema.Number),
-});
-export type EnvironmentSpeechTranscribeAudioResult =
-  typeof EnvironmentSpeechTranscribeAudioResult.Type;
-
-export const SpeechBeepKind = Schema.Literals(["listen", "ack"]);
-export type SpeechBeepKind = typeof SpeechBeepKind.Type;
-
-export const EnvironmentSpeechBeepRequest = Schema.Struct({
-  kind: SpeechBeepKind,
-});
-export type EnvironmentSpeechBeepRequest = typeof EnvironmentSpeechBeepRequest.Type;

@@ -82,9 +82,9 @@ vi.mock("expo-audio", () => ({
   setAudioModeAsync: audio.setAudioMode,
   setIsAudioActiveAsync: audio.setActive,
 }));
-vi.mock("../features/commander/mobileCommanderSpeech", () => ({
-  mobileCommanderSpeech: { speak: vi.fn(), stop: vi.fn() },
-  useMobileCommanderSpeechState: () => ({ status: "idle", speakingMessageId: null }),
+vi.mock("../features/read-aloud/mobileReadAloud", () => ({
+  mobileReadAloud: { speak: vi.fn(), stop: vi.fn() },
+  useMobileReadAloudState: () => ({ status: "idle", speakingMessageId: null }),
 }));
 vi.mock("../features/voice-input/voiceDestination", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -254,6 +254,9 @@ vi.mock("@legendapp/list/keyboard", () => ({
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
+}));
+vi.mock("react-native-nitro-modules", () => ({
+  NitroModules: { hasHybridObject: () => false },
 }));
 vi.mock("@legendapp/list/react-native", () => ({
   useViewabilityAmount: (callback: (token: { sizeVisible: number }) => void) =>

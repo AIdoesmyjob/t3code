@@ -157,7 +157,7 @@ describe("environmentsByGatewayOrigin", () => {
   it("groups direct HTTPS environments by origin and skips relay and plain HTTP ones", () => {
     const grouped = environmentsByGatewayOrigin([
       { environmentId: "a" as never, httpBaseUrl: `${ORIGIN}/` },
-      { environmentId: "b" as never, httpBaseUrl: `${ORIGIN}` },
+      { environmentId: "b" as never, httpBaseUrl: ORIGIN },
       { environmentId: "c" as never, httpBaseUrl: "http://10.2.2.236:4141" },
       { environmentId: "d" as never, httpBaseUrl: "https://relay.example", relayManaged: true },
     ]);

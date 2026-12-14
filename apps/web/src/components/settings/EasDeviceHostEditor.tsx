@@ -368,7 +368,7 @@ export function EasDeviceHostEditor(props: {
               </p>
             )}
             {props.removed ? (
-              <p className="text-meta text-destructive" role="alert">
+              <p className="text-meta text-destructive-foreground" role="alert">
                 <T>This device host no longer exists.</T>
               </p>
             ) : null}

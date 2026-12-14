@@ -1763,11 +1763,10 @@ const make = Effect.gen(function* () {
     managedPolicy,
     start,
     ready: Deferred.await(startedDeferred),
-    getSettings: Effect.zipWith(
-      getMaterializedSettings,
-      Ref.get(legacyLayoutRef),
-      (settings, legacyLayout) =>
+    getSettings: getMaterializedSettings.pipe(
+      Effect.zipWith(Ref.get(legacyLayoutRef), (settings, legacyLayout) =>
         legacyLayout === undefined ? settings : { ...settings, layout: legacyLayout },
+      ),
     ),
     updateSettings: (patch) =>
       updateAndPersistSettings(patch, (current) =>

@@ -41,6 +41,7 @@ import { Badge } from "../ui/badge";
 import {
   editPullRequestThreadComment,
   mergePullRequestThreadComments,
+  trimCommentBody,
   visibleBody,
 } from "./pullRequestDetail.logic";
 import {
@@ -175,8 +176,8 @@ export function PendingReviewCommentCard({
         }
       />
       <p
-        className="mt-1.5 whitespace-pre-wrap leading-relaxed"
         dir={markdownProseDirection(comment.body)}
+        className="mt-1.5 whitespace-pre-wrap leading-relaxed"
       >
         {comment.body}
       </p>
@@ -426,7 +427,7 @@ export function ReviewThreadCard({
   };
 
   const send = async (text: string) => {
-    const trimmed = text.trim();
+    const trimmed = trimCommentBody(text);
     if (trimmed.length === 0 || pending || sendingRef.current) return;
     sendingRef.current = true;
     const result = await settlePromise(() => onReply(trimmed));

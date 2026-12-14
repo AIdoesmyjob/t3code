@@ -107,8 +107,9 @@ import { previewBridge } from "./preview/previewBridge";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { preventThumbButtonFocus, takeThumbButtonNavigation } from "./preview/thumbButtons";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { textDirection } from "~/textDirection";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { shortcutLabelForCommand } from "~/keybindings";
 import {
   previewFaviconOf,
   SurfaceIcon,
@@ -128,6 +129,7 @@ import {
 export { surfaceShortcutActionForKey } from "./SurfaceLauncher";
 
 export interface RightPanelTabsHandle {
+  openAddSurfaceMenu: () => void;
   closeSelectedTabs: () => boolean;
 }
 
@@ -702,6 +704,8 @@ function RightPanelTab(
         !active && !notched && "max-w-36",
         ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         active && !notched && "font-medium",
+        (active || props.selected) &&
+          "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
         props.selected && layoutTabId === null
           ? "surface-tint [--surface-tint:var(--primary)] text-strong-foreground"
           : active
@@ -820,6 +824,7 @@ function RightPanelTab(
                 }}
               >
                 <span
+                  dir={textDirection(title)}
                   className={cn(
                     notched
                       ? active
@@ -865,6 +870,7 @@ const PANE_BODY_SURFACE_CLASS: Partial<Record<RightPanelSurface["kind"], string>
 };
 
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+  const view = useOwnerWindow();
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
@@ -931,6 +937,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const selectedIds = selectedSurfaces.map((surface) => surface.id);
   const clearSelection = useStableCallback(() => setSelection(null));
   useImperativeHandle(ref, () => ({
+    openAddSurfaceMenu: () => setAddSurfaceMenuOpen(true),
     closeSelectedTabs: () => {
       if (!hasSelection) return false;
       props.onCloseSelectedSurfaces(selectedSurfaces);
@@ -960,7 +967,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const scrollTabs = (direction: -1 | 1) => {
     const viewport = tabScrollViewport(tabListRef.current);
     if (!viewport) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = view.matchMedia("(prefers-reduced-motion: reduce)").matches;
     viewport.scrollBy({
       left: direction * Math.max(120, viewport.clientWidth * 0.75),
       behavior: reduceMotion ? "auto" : "smooth",
@@ -1277,39 +1284,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
   };
 
-  // The panel is open whenever this button shows, so the label resolves the binding as open.
-  const addSurfaceShortcutLabel = shortcutLabelForCommand(props.keybindings, "rightPanel.new", {
-    context: { rightPanelOpen: true, terminalFocus: false },
-  });
   const addSurfaceMenu =
     paneTabsId !== null ? (
       <LayoutNewTabButton tabId={paneTabsId} />
     ) : // A notch keeps it while empty too: an empty notch reads as a broken corner.
     canAddSurface && (props.open !== false || props.surfaces.length > 0 || notched) ? (
       <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-        <SharedTooltipTrigger
+        <MenuTrigger
           render={
-            <MenuTrigger
-              render={
-                <Button
-                  aria-label={gt`Add panel surface`}
-                  className="shrink-0"
-                  size="icon-xs"
-                  variant="ghost-muted"
-                />
-              }
+            <Button
+              aria-label={gt`Add panel surface`}
+              className="shrink-0"
+              size="icon-xs"
+              variant="ghost-muted"
             />
           }
-          label={
-            addSurfaceShortcutLabel
-              ? gt`Add panel surface (${{ shortcut: addSurfaceShortcutLabel }})`
-              : gt`Add panel surface`
-          }
-          side="bottom"
-          disabled={addSurfaceMenuOpen}
         >
           <Plus className="size-3.5" />
-        </SharedTooltipTrigger>
+        </MenuTrigger>
         <MenuPopup
           align="start"
           side="bottom"
@@ -1429,7 +1421,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onMouseUp={(event) =>
         takeThumbButtonNavigation(
           event,
-          focusedSurface?.kind === "preview" ? dispatchPreviewAction : undefined,
+          focusedSurface?.kind === "preview"
+            ? (action) => dispatchPreviewAction(action, view)
+            : undefined,
         )
       }
     >

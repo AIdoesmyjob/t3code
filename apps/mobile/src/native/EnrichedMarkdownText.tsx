@@ -300,6 +300,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       return {
         markdown: markdownWithTextDirection(
           markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+          mathEnabled,
         ),
         fileHrefs: new Set<string>(),
       };
@@ -311,9 +312,9 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
       ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
+      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const parsedLinksBySegmentRef = useRef(new Map<number, ReadonlyArray<string>>());
   const markdownSegments = useMemo(() => splitMarkdownTableBlocks(markdown), [markdown]);
