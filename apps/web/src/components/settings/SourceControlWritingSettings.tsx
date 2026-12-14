@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
+  isProviderCheckoutInvestigationCapable,
   type ProviderInstanceId,
   type ServerSettings,
   type SourceControlWritingStyleMode,
@@ -111,9 +112,8 @@ export function SourceControlWritingSettingsSection() {
   const textGenerationProviders = serverProviders.filter(
     (provider) => provider.supportsTextGeneration !== false,
   );
-  // Servers before `investigatesCheckout` omit it; keep their agents as before.
   const reviewGuideProviders = textGenerationProviders.filter(
-    (provider) => provider.investigatesCheckout !== false,
+    isProviderCheckoutInvestigationCapable,
   );
   const instanceEntries = providerInstanceEntriesFor(
     reviewGuideProviders,
@@ -190,6 +190,12 @@ export function SourceControlWritingSettingsSection() {
     projectAgentProviders,
     reviewGuideSelection.instanceId,
     reviewGuideSelection.model,
+  );
+  const reviewGuideModelDisabledReason = useScopedModelDisabledReason(
+    settings,
+    instanceEntries,
+    true,
+    true,
   );
   const canEnableReviewGuideModel = instanceEntries.some(
     (entry) =>
@@ -380,9 +386,9 @@ export function SourceControlWritingSettingsSection() {
                           : null
                       }
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
-                      getModelDisabledReason={writerModelDisabledReason}
+                      getModelDisabledReason={reviewGuideModelDisabledReason}
                       onInstanceModelChange={(instanceId, model) => {
-                        const reason = writerModelDisabledReason(instanceId, model);
+                        const reason = reviewGuideModelDisabledReason(instanceId, model);
                         if (reason) {
                           toastManager.add({
                             type: "error",
@@ -410,12 +416,21 @@ export function SourceControlWritingSettingsSection() {
                         updateSettings({ reviewGuideModelSelection: null });
                         return;
                       }
-                      const seed = projectAgentProviders.some(
-                        (provider) => provider.instanceId === activeSelection.instanceId,
-                      )
-                        ? activeSelection
-                        : reviewGuideSelection;
-                      const reason = writerModelDisabledReason(seed.instanceId, seed.model);
+                      const seedCandidates = [
+                        activeSelection,
+                        reviewGuideSelection,
+                        ...projectAgentProviders.map((provider) =>
+                          resolveAppModelSelectionState(settings, [provider]),
+                        ),
+                      ];
+                      const isUsableSeed = (candidate: typeof activeSelection) =>
+                        projectAgentProviders.some(
+                          (provider) => provider.instanceId === candidate.instanceId,
+                        ) &&
+                        reviewGuideModelDisabledReason(candidate.instanceId, candidate.model) ===
+                          null;
+                      const seed = seedCandidates.find(isUsableSeed) ?? reviewGuideSelection;
+                      const reason = reviewGuideModelDisabledReason(seed.instanceId, seed.model);
                       if (reason) {
                         toastManager.add({
                           type: "error",
