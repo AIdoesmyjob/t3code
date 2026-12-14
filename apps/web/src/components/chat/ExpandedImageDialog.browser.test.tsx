@@ -34,7 +34,7 @@ describe("ExpandedImageDialog", () => {
     try {
       await session.send("Fetch.enable", { patterns: [{ urlPattern: "*/gallery-pending-*.png" }] });
       const first = { src: "/gallery-pending-one.png", name: "one.png" };
-      const images = [first, { src: "/gallery-pending-two.png", name: "two.png" }];
+      const second = { src: "/gallery-pending-two.png", name: "two.png" };
       // A discarded render must not keep the first slide's request alive.
       const Pending = lazy(() => Promise.withResolvers<never>().promise);
       await using screen = await render(
@@ -46,12 +46,14 @@ describe("ExpandedImageDialog", () => {
         { router: false },
       );
       await screen.rerender(
-        <ExpandedImageDialog preview={{ images, index: 0 }} onClose={vi.fn()} />,
+        <ExpandedImageDialog preview={{ images: [first], index: 0 }} onClose={vi.fn()} />,
       );
       const firstRequest = await pausedRequests[0]!.promise;
       expect(firstRequest).toBeDefined();
       expect(pausedCount).toBe(1);
-      await userEvent.click(page.getByRole("button", { name: "Next media" }));
+      await screen.rerender(
+        <ExpandedImageDialog preview={{ images: [second], index: 0 }} onClose={vi.fn()} />,
+      );
       await cancellation(firstRequest!).promise;
       const secondRequest = await pausedRequests[1]!.promise;
       expect(secondRequest).toBeDefined();

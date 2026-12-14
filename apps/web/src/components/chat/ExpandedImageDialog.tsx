@@ -25,6 +25,7 @@ import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePre
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
 import { OpenMediaLink } from "../media/OpenMediaLink";
+import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import {
   MediaActions,
   type MediaActionSource,
@@ -196,6 +197,7 @@ function MediaThumbnail({ item }: { item: ExpandedImageItem }) {
   }
   return (
     <img
+      ref={cancelDetachedImage}
       src={item.src}
       alt=""
       aria-hidden="true"
