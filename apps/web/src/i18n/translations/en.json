@@ -24561,5 +24561,6 @@
   "eaf3beb8101eccd9": "None selected",
   "dbffeb94bb6f66bb": "Copy other",
   "163de303cac06994": "In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.",
-  "5e44213d3518a6cd": "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents"
+  "5e44213d3518a6cd": "beta group related threads sidebar machines add to group move to group organize by topic projects forks subagents",
+  "16cd2351d95d9dbc": "This setting no longer exists in the T3 Code version this environment runs."
 }
