@@ -4626,14 +4626,20 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   // regression: #55308 a hook warning's terminal colour codes reached the work row label verbatim
   it.effect("strips terminal escapes from a completed hook's warning", () =>
     Effect.gen(function* () {
-      const { harness, thread } = yield* openCodexHarness({
+      const nativeThreadId = "hook-warning-ansi-thread";
+      const nativeTurnId = "hook-warning-ansi-turn";
+      const transcript = makeCodexReplayTranscript({
         scenario: "codex-hook-warning-ansi",
-        client: {
-          onTurnStart: ({ threadId, turnId, controller }) =>
-            Effect.gen(function* () {
-              yield* controller.emitNotification("hook/completed", {
-                threadId,
-                turnId,
+        entries: [
+          ...codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "work" }),
+          {
+            type: "emit_inbound",
+            label: "hook/completed",
+            frame: {
+              method: "hook/completed",
+              params: {
+                threadId: nativeThreadId,
+                turnId: nativeTurnId,
                 run: {
                   id: "stop:0:/home/me/.codex/hooks.json",
                   eventName: "stop",
@@ -4655,15 +4661,38 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                     },
                   ],
                 },
-              });
-              yield* controller.completeTurn({ threadId, turnId, status: "completed" });
-            }),
-        },
+              },
+            },
+          },
+          {
+            type: "emit_inbound",
+            label: "turn/completed",
+            frame: {
+              method: "turn/completed",
+              params: {
+                threadId: nativeThreadId,
+                turn: makeCodexReplayTurn({ id: nativeTurnId, status: "completed" }),
+              },
+            },
+          },
+        ],
       });
-      yield* thread.turn("work");
-      const messages = harness
-        .turnItems()
-        .flatMap((item) => (item.type === "system_notice" ? [item.message] : []));
+      const harness = yield* makeCodexReplayHarness(transcript);
+      yield* harness.runtime.startTurn(
+        makeCodexTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("hook-warning-ansi-attempt"),
+          text: "work",
+        }),
+      );
+      yield* harness.firstTerminal;
+      const messages = harness.events.flatMap((event) =>
+        event.type === "turn_item.updated" && event.turnItem.type === "system_notice"
+          ? [event.turnItem.message]
+          : [],
+      );
       assert.include(messages, "[catellect] main* +25 -1 ?3");
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );

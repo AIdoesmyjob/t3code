@@ -292,6 +292,12 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
         reconnectMcpServer: () => Effect.void,
         callMcpTool: () => Effect.die("ClaudeQueryFake: unexpected callMcpTool"),
         listPermissionRules: Effect.succeed([]),
+        getContextUsage: Effect.fail(
+          new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
+            method: "getContextUsage",
+            cause: new Error("Unsupported control request subtype"),
+          }),
+        ),
         interrupt: Effect.suspend(() => {
           interruptCount += 1;
           return options.onInterrupt ? options.onInterrupt(controller) : Effect.void;

@@ -91,8 +91,6 @@ export const sv: Messages = {
     nightly: "Nightly",
     intelNote: "Har du en Mac med Intel? {link}.",
     intelLink: "Ladda ned x64-bygget",
-    linuxNote:
-      "Installera .deb-paketet eller kör AppImage-filen direkt för att få uppdateringar i appen. Uppackade kopior kan inte uppdatera sig själva.",
     mobile: "Mobil",
     iphoneIpad: "iPhone & iPad",
     terminal: "Terminal",
