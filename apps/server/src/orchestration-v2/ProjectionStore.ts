@@ -832,6 +832,9 @@ export interface ProjectionStoreV2Shape {
     ReadonlyMap<ThreadId, number>,
     ProjectionStoreV2Error
   >;
+  readonly findWelcomeThreadId: (
+    projectId: ProjectId,
+  ) => Effect.Effect<ThreadId | null, ProjectionStoreV2Error>;
   /** Every active thread, in shell order. */
   readonly listActiveShellIndex: () => Effect.Effect<
     ReadonlyArray<ActiveShellIndexEntry>,
@@ -12285,6 +12288,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         ELSE 0 END
     `;
 
+    // Match the active shell index, whose lineage omits workflowStep.
+    const activeListedShellSql = sql`
+      t.deleted_at IS NULL
+      AND t.archived_at IS NULL
+      AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
+      AND ${indexedField("$.lineage.sideChat")} IS NOT 1
+    `;
+
     const getAgentAwarenessSnapshot = Effect.fn("ProjectionStore.getAgentAwarenessSnapshot")(
       function* (
         threadId?: ThreadId,
@@ -12303,10 +12314,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               }>`
                 SELECT t.thread_id, 0 AS is_child
                 FROM orchestration_v2_projection_threads t
-                WHERE t.deleted_at IS NULL
-                  AND t.archived_at IS NULL
-                  AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
-                  AND ${indexedField("$.lineage.sideChat")} IS NOT 1
+                WHERE ${activeListedShellSql}
                   AND (
                     ${mayBeLiveSql}
                     OR EXISTS (
@@ -12509,6 +12517,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       },
       Effect.mapError(shellSnapshotReadError),
     );
+
+    const findWelcomeThreadId = Effect.fn("ProjectionStore.findWelcomeThreadId")(function* (
+      projectId: ProjectId,
+    ) {
+      const rows = yield* sql<{ readonly thread_id: string }>`
+        SELECT t.thread_id
+        FROM orchestration_v2_projection_threads t
+          INDEXED BY orchestration_v2_projection_threads_active_shell_idx
+        WHERE t.project_id = ${projectId} AND ${activeListedShellSql}
+          -- Seek past unrelated history, or skip the active index entirely for an empty project.
+          AND t.updated_at >= (
+            SELECT MIN(updated_at) FROM orchestration_v2_projection_threads
+            WHERE project_id = ${projectId}
+          )
+        ORDER BY t.updated_at ASC, t.thread_id ASC
+        LIMIT 1
+      `;
+      return rows[0] === undefined ? null : ThreadId.make(rows[0].thread_id);
+    }, Effect.mapError(shellSnapshotReadError));
     const listActiveShellIndex = Effect.fn("ProjectionStore.listActiveShellIndex")(function* () {
       const rows = yield* sql<{
         readonly thread_id: string;
@@ -12809,6 +12836,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listActiveSubagentThreadIds: readOnReader(listActiveSubagentThreadIds),
       countThreads: readOnReader(countThreads),
       countArchivedThreadMessages: readOnReader(countArchivedThreadMessages),
+      findWelcomeThreadId: readOnReader(findWelcomeThreadId),
       listActiveShellIndex: readOnReader(listActiveShellIndex),
       listActiveThreads: readOnReader(listActiveThreads),
       readShellSnapshot: readOnReader(readShellSnapshot),
