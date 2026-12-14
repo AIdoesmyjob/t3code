@@ -1,4 +1,3 @@
-import { formatModelSlugName } from "@t3tools/shared/model";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -2188,13 +2187,25 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : primaryAction.swipeSnoozeHint;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
+  const muteTitle =
+    status === "ready" &&
+    recede &&
+    !multiSelected &&
+    !syncing &&
+    !pendingSync &&
+    !isRegeneratingTitle;
+  const titleColor = selected
+    ? selectedThreadRowColors.foregroundClassName
+    : muteTitle
+      ? rowAppearance.mutedForegroundClassName
+      : rowAppearance.foregroundClassName;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",
-      selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
+      titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
     project: props.project,
@@ -2217,9 +2228,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? {
           instance: providerInstance,
           iconUrl: providerIconUrl,
-          nameLabel: props.outline?.differences.model
-            ? formatModelSlugName(thread.modelSelection.model)
-            : providerNameLabel,
+          nameLabel: providerNameLabel,
           earlier: props.outline ? [] : providerStack.slice(0, -1),
         }
       : null,
@@ -2456,17 +2465,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         ) : (
           <View>
             <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
-            {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-              grouped && !props.groupEnd ? (
-                <View className="ml-7">
-                  <View
-                    className="h-px bg-border-subtle"
-                    style={{ marginLeft: metrics.projectIconSize }}
-                  />
-                </View>
-              ) : (
-                <View className="ml-5 h-px bg-border-subtle" />
-              )
+            {THREAD_LIST_V2_ROW_DIVIDERS &&
+            props.showTrailingDivider !== false &&
+            (!grouped || props.groupEnd) ? (
+              <View className="ml-5 h-px bg-border-subtle" />
             ) : null}
           </View>
         )}
@@ -2539,11 +2541,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               className={cn(
                 "text-base",
                 inFolder && !recede && "font-t3-medium",
-                selected
-                  ? selectedThreadRowColors.foregroundClassName
-                  : inFolder
-                    ? rowAppearance.foregroundClassName
-                    : rowAppearance.mutedForegroundClassName,
+                inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
                 (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
               )}
               numberOfLines={1}
@@ -2793,7 +2791,6 @@ function ThreadWorktreeSymbol(props: {
 export function threadRowItemNode(
   token: SidebarRowToken,
   content: ThreadRowItemContent,
-  options?: { readonly alignToTitleLine?: boolean },
 ): ReactNode {
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
@@ -2807,9 +2804,8 @@ export function threadRowItemNode(
           {content.title}
         </Text>
       );
-    case "projectIcon": {
-      if (!project) return null;
-      const favicon = (
+    case "projectIcon":
+      return project ? (
         <ProjectFavicon
           environmentId={content.environmentId}
           faviconPath={project.faviconPath}
@@ -2819,15 +2815,7 @@ export function threadRowItemNode(
           workspaceRoot={project.workspaceRoot}
           fallbackProjects={content.projectIconFallbacks ?? []}
         />
-      );
-      return options?.alignToTitleLine === false ? (
-        favicon
-      ) : (
-        <View className="justify-center" style={{ height: metrics.titleLineHeight }}>
-          {favicon}
-        </View>
-      );
-    }
+      ) : null;
     case "projectName":
       return project ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
@@ -3009,12 +2997,10 @@ export function ThreadRowLines(props: {
     VISIBLE_ROW_LINES.find((line) => layout[line].some((token) => token.id === "title")) ?? "top";
   const titleLineIndex = VISIBLE_ROW_LINES.indexOf(titleLine);
   const nodes = new Map<SidebarRowToken, ReactNode>();
-  const itemNode = (token: SidebarRowToken, onTitleLine: boolean) => {
+  const itemNode = (token: SidebarRowToken) => {
     if (nodes.has(token)) return nodes.get(token);
     const node =
-      token.id === "time" && status !== null
-        ? status
-        : threadRowItemNode(token, content, { alignToTitleLine: onTitleLine });
+      token.id === "time" && status !== null ? status : threadRowItemNode(token, content);
     nodes.set(token, node);
     return node;
   };
@@ -3025,7 +3011,7 @@ export function ThreadRowLines(props: {
     lines: layout,
     titleLine,
     keepLines: errorLine ? [...layout.keepLines, errorLine] : layout.keepLines,
-    hasContent: (token) => itemNode(token, layout[titleLine].includes(token)) !== null,
+    hasContent: (token) => itemNode(token) !== null,
   });
   // A line with no items still folds, so the error gets an empty one.
   const lines =
@@ -3039,7 +3025,7 @@ export function ThreadRowLines(props: {
   const timeShown = VISIBLE_ROW_LINES.some((line) =>
     layout[line].some((token) => token.id === "time"),
   );
-  const trailing = slotTime ? itemNode(slotTime, titleLine === "top") : timeShown ? null : status;
+  const trailing = slotTime ? itemNode(slotTime) : timeShown ? null : status;
   const showsTopTrailing = trailing !== null || Boolean(props.topTrailing);
   // Lines under the title start where the title text does.
   const titleTextInset = layout[titleLine]
@@ -3052,18 +3038,22 @@ export function ThreadRowLines(props: {
     : 0;
   const renderItems = (tokens: ReadonlyArray<SidebarRowToken>, onTitleLine: boolean) =>
     tokens.map((token) => {
-      const node = itemNode(token, onTitleLine);
+      const node = itemNode(token);
       if (node === null) return null;
       const grows =
         token.id === "spacer" ||
         (token.id === "title" && !tokens.some((other) => other.id === "spacer"));
+      // Title lines use items-start so wrapped titles stay anchored; center sibling items on line 1.
+      const alignToTitleFirstLine = onTitleLine && token.id !== "title" && token.id !== "spacer";
       return (
         <View
           key={token.key}
           className={cn(
             token.id === "title" ? "min-w-12" : "min-w-0",
             grows ? "flex-1" : isTextItem(token) ? "shrink" : "shrink-0",
+            alignToTitleFirstLine && "justify-center",
           )}
+          style={alignToTitleFirstLine ? { minHeight: metrics.titleLineHeight } : undefined}
         >
           {node}
         </View>

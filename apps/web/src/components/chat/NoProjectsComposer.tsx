@@ -234,7 +234,7 @@ export function NoProjectsComposer({
           composerImagesRef={composerImagesRef}
           composerFilesRef={composerFilesRef}
           composerTerminalContextsRef={composerTerminalContextsRef}
-          onPageScrollKeyDown={noop}
+          onPageScrollKeyDown={nothingQueued}
           onPageScrollKeyUp={noop}
           onPageScrollRelease={noop}
           editingQueuedAttachments={null}

@@ -13613,6 +13613,7 @@
     ]
   ],
   "216ab7514aea1d61": "Empezar sin agente",
+  "3ea437f214bc0c1d": "Volver",
   "b089e0792d542bed": [
     "T3 Code recopila datos de uso del producto seudonimizados para mejorar la app. Para desactivarlo, consulta la",
     " ",
@@ -22902,6 +22903,7 @@
   "28b61d66af6934a2": "Lectura de caché",
   "8a51da6d48b38844": "Escritura de caché",
   "0d0ebe731397aaf5": "Salida",
+  "df402692553d8fd4": "Otra salida",
   "d1d1a52cef61e4ec": "Estándar",
   "713e62905a105d79": "Rápida",
   "b451c62a2d45932a": "Ultrarrápida",
@@ -24343,9 +24345,7 @@
   "f5abe37d221769d7": "Nuevo grupo…",
   "17a26127d9e6c769": "Crear grupo",
   "b1d47cb8da547ee1": "Los hilos se quedan en sus listas actuales.",
-  "450a2adc716f74ab": "Mantén juntos en la barra lateral los hilos relacionados de esta máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mientras está desactivado, sus hilos conservan sus grupos, pero nada los muestra.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "d13b02f1d40e3334": "Reabrir grupo",
   "dd34a9899eea60c4": "Finalizar grupo",
@@ -24796,7 +24796,6 @@
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
   "da60b023e109ece8": ["Imagen adjunta, ", ["name"], ", ", ["size"], ", ", ["status"]],
-  "5d17cc8341b19ee1": "Enlace del hilo",
   "f9849d33b5718e2e": "Desfijar",
   "1d0c0c1419decff5": "Fijar",
   "7e902de2e09b5afc": "Reactivar",
@@ -24917,5 +24916,10 @@
   "0385e3e3daecde0e": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos. Se guarda en este dispositivo.",
   "1665f300c7036112": "Restablecer el redimensionamiento de imágenes adjuntas al valor predeterminado",
   "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
-  "eaf3beb8101eccd9": "Ninguna opción seleccionada"
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
+  "dbffeb94bb6f66bb": "Copiar otros",
+  "163de303cac06994": "En la barra lateral, elige «Añadir a un grupo…» o «Mover a un grupo…» (en «Organizar» si aparece). Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "5e44213d3518a6cd": "beta grupo hilos relacionados barra lateral máquinas añadir a un grupo mover a un grupo organizar por tema proyectos bifurcaciones subagentes",
+  "16cd2351d95d9dbc": "Este ajuste ya no existe en la versión de T3 Code que ejecuta este entorno.",
+  "280f5129804c69ed": [["label"], " (opcional)"]
 }

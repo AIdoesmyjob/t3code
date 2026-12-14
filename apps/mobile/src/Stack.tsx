@@ -897,7 +897,6 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: {
         ...immersiveRoute({ fullWidth: true }),
         animation: "none",
-        statusBarStyle: "light",
       },
     }),
     ConnectOnboarding: createNativeStackScreen({
