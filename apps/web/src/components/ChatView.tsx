@@ -2147,6 +2147,10 @@ export default function ChatView(props: ChatViewProps) {
     ),
     refresh: useEnvironmentQueryRefresh(gitStatusAtom).refresh,
   };
+  // A checkout changes files without a workspace mutation, so Files also keys on Git's branch.
+  const filesRefName = gitStatusQuery.data?.refName ?? null;
+  const filesMutationId =
+    filesRefName === null ? workspaceMutationId : `${workspaceMutationId ?? ""}:${filesRefName}`;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const backgroundThread = use(BackgroundThreadContext);
   // The details panel's git control takes the commit and push shortcut while it shows, so the
