@@ -15469,5 +15469,6 @@
   "1d712cbfb1c36bc6": "Nazwa grupy",
   "9f93cd2411723c4a": "Przytrzymaj wątek. Wybierz „Więcej” → „Dodaj do grupy” lub „Więcej” → „Grupa”, jeśli wątek jest już w grupie. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
   "3842b7c563d94e76": "Przytrzymaj wątek. W „Więcej” (potem „Organizuj”, jeśli jest widoczne) wybierz „Dodaj do grupy” lub „Przenieś do grupy”. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
-  "45fa5f7cada5d246": "W przeglądarce lub aplikacji komputerowej na pasku bocznym wybierz „Dodaj do grupy…” lub „Przenieś do grupy…” (w „Uporządkuj”, jeśli jest widoczne). Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno."
+  "45fa5f7cada5d246": "W przeglądarce lub aplikacji komputerowej na pasku bocznym wybierz „Dodaj do grupy…” lub „Przenieś do grupy…” (w „Uporządkuj”, jeśli jest widoczne). Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
+  "280f5129804c69ed": [["label"], " (opcjonalnie)"]
 }
