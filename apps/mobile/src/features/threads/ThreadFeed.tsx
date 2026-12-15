@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -367,7 +368,6 @@ import {
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
-import { useAtomValue } from "@effect/atom-react";
 import { mobileReadAloud, useMobileReadAloudState } from "../read-aloud/mobileReadAloud";
 import { stripSpokenTagsForDisplay } from "@t3tools/shared/skofoSpeech";
 import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
@@ -1421,6 +1421,7 @@ interface MarkdownLinkHandlers {
   readonly resolveImageSource?: MarkdownImageSourceResolver;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
+  readonly windowsDrivePaths?: boolean;
 }
 
 interface MarkdownStyleSets {
@@ -3771,6 +3772,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             ),
           )?.projection.visibleTurnItems ?? [],
           reply,
+          workspaceRoot,
         ).filter((root) => root !== workspaceRoot);
         const agentPaths = agentRoots.map((root) => resolveWorkspaceFilePath(root, relativePath));
         if (agentPaths.length === 0) return relativePath;
@@ -3907,6 +3909,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       void openPullRequest(presentation.href);
     }
   };
+  const windowsDrivePaths = useAtomValue(
+    serverEnvironment.configValueAtom(props.environmentId),
+    (config) => config?.environment.capabilities.windowsDrivePaths,
+  );
   const resolveImageSource = useMarkdownImageSource({
     environmentId: props.environmentId,
     threadId: props.threadId,
@@ -3927,6 +3933,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     linkCustomization: enrichedThreadLinkCustomization,
     onImagePress: (href, withGallery) => onMarkdownLinkPress(href, true, undefined, withGallery),
     resolveImageSource,
+    windowsDrivePaths,
     fileContextMenu: (href) => {
       const skill = enrichedSkillReference(href, props.skills);
       if (skill) {

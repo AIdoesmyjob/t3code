@@ -2,7 +2,7 @@ import {
   isMonochromeSourceControlIcon,
   sourceControlClients,
 } from "@t3tools/client-runtime/source-control-clients";
-import { INLINE_CODE_FILE_LINK_REGEX } from "@t3tools/shared/markdownLinks";
+import { inlineCodeFileLinkRegexFor } from "@t3tools/shared/markdownLinks";
 import {
   MOBILE_TABLE_LAYOUT,
   type MarkdownTableAlignment,
@@ -138,6 +138,7 @@ export function markdownStyleJson(
   typography?: AppearanceTypography,
   options: MarkdownStyleOptions = "plain",
   variant?: MarkdownStyleVariant,
+  windowsDrivePaths?: boolean,
 ): string {
   let byResolver = styleJsons.get(theme);
   if (byResolver === undefined) {
@@ -149,11 +150,11 @@ export function markdownStyleJson(
     byTypography = new Map();
     byResolver.set(resolve, byTypography);
   }
-  const cacheKey = `${variant ?? ""}:${typography?.key ?? "default"}:${styleOptionsKey(options)}`;
+  const cacheKey = `${variant ?? ""}:${typography?.key ?? "default"}:${styleOptionsKey(options)}:${windowsDrivePaths !== false}`;
   let json = byTypography.get(cacheKey);
   if (json === undefined) {
     if (byTypography.size >= 32) byTypography.clear();
-    json = buildStyleJson(theme, resolve, typography, options, variant);
+    json = buildStyleJson(theme, resolve, typography, options, variant, windowsDrivePaths);
     byTypography.set(cacheKey, json);
   }
   return json;
@@ -165,6 +166,7 @@ function buildStyleJson(
   typography?: AppearanceTypography,
   options: MarkdownStyleOptions = "plain",
   variant?: MarkdownStyleVariant,
+  windowsDrivePaths?: boolean,
 ): string {
   const mode = typeof options === "string" ? options : options.mode;
   const framedTable = mode === "framed-table";
@@ -381,7 +383,7 @@ function buildStyleJson(
   const flat: Record<string, unknown> = {
     codeBlockSyntaxColors: theme.syntax,
     linkVariants: hostLinkVariants(linkColor),
-    inlineCodeLinkPattern: INLINE_CODE_FILE_LINK_REGEX.source,
+    inlineCodeLinkPattern: inlineCodeFileLinkRegexFor(windowsDrivePaths).source,
     labels: {
       openLink: resolve(msg("Open link")),
       copyLink: resolve(msg("Copy link")),

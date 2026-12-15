@@ -132,6 +132,10 @@ it.effect.each([
                 checkpointScopes: [],
               }),
             getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+            getLiveSessionCwds: () =>
+              Effect.succeed(
+                owner === "provider" ? new Map([[otherThread.id, [{ cwd: nested }]]]) : new Map(),
+              ),
             getThreadProviderContext: () =>
               Effect.succeed({
                 thread: otherThread as never,
@@ -215,6 +219,7 @@ it.effect("lets rollback recreate a worktree storage cleanup removed", () =>
         projections: {
           getShellSnapshot: () => Effect.succeed({ threads: [], archivedThreads: [] }),
           getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+          getLiveSessionCwds: () => Effect.succeed(new Map()),
         } as never,
         projects: {} as never,
       },
@@ -263,6 +268,7 @@ it.effect("counts a task folder's repository worktrees as part of what a restore
             getShellSnapshot: () => Effect.succeed({ threads: [other], archivedThreads: [] }),
             getCheckpointContext: () => Effect.succeed({ checkpointScopes: [] }),
             getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+            getLiveSessionCwds: () => Effect.succeed(new Map()),
             getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
           } as never,
           projects: {} as never,
@@ -306,6 +312,7 @@ it.effect("counts another thread's checkpoint scope folders as shared", () =>
           getShellSnapshot: () => Effect.succeed({ threads: [other], archivedThreads: [] }),
           getCheckpointContext: () => Effect.succeed({ runs: [], checkpointScopes: [] }),
           getCheckpointScopeCwds: () => Effect.succeed(scopeCwds),
+          getLiveSessionCwds: () => Effect.succeed(new Map()),
           getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
         } as never,
         projects: {} as never,
@@ -360,6 +367,7 @@ it.effect.each([
               }),
             getCheckpointContext: () => Effect.succeed({ checkpointScopes: [] }),
             getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+            getLiveSessionCwds: () => Effect.succeed(new Map()),
             getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
           } as never,
           projects: {} as never,
@@ -465,6 +473,7 @@ it.effect.each([
           runs: name === "held queue" ? [{ status: "queued" }] : [],
         }),
       getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+      getLiveSessionCwds: () => Effect.succeed(new Map()),
       getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
       getThreadRecords: (
         _threadId: unknown,
@@ -629,6 +638,7 @@ it.effect(
               getCheckpointContext: () =>
                 Effect.succeed({ runs: [], checkpoints: [], checkpointScopes: [] }),
               getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+              getLiveSessionCwds: () => Effect.succeed(new Map()),
               getThreadProviderContext: () =>
                 Effect.succeed({
                   thread: projection.thread as never,

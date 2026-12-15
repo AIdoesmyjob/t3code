@@ -1,8 +1,10 @@
+import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
   isHostPath,
   isNetworkPath,
   isWindowsAbsolutePath,
+  isWindowsDrivePath,
   stripSlashPrefixedWindowsDrive,
   workspaceRelativeFilePath,
 } from "./path.ts";
@@ -15,7 +17,7 @@ import {
   splitFilePathPosition,
 } from "./fileLinks.ts";
 
-export { decodeString as decodeMarkdownString } from "micromark-util-decode-string";
+export { decodeString as decodeMarkdownString };
 
 const RELATIVE_PATH_PREFIX_PATTERN = /^(~\/|\.{1,2}\/)/;
 // Escaped currency (`\$0.50`, `~\$235/mo`), not a rooted or home path.
@@ -148,10 +150,30 @@ const INLINE_FILE_POSITION_PATTERN = String.raw`(?::\d+(?::\d+|-\d+)?|#[Ll]\d+(?
  * the source also compiles as an ICU pattern, so iOS's parser can match it itself.
  * Folder and file names take the shared parser's routing punctuation (`(group)/[id]/+page.svelte`).
  */
-export const INLINE_CODE_FILE_LINK_REGEX = new RegExp(
-  String.raw`^(?!\S*:\/\/)(?:(?:\.{1,2}[\\/]|~(?:\/|\\(?!\$\d))|\/(?:Users|home|tmp|var|etc|opt|mnt|Volumes|private|root|usr|bin|sbin|lib|lib64|srv|dev|proc|sys|run|boot|media|workspace|workspaces)\/|[A-Za-z]:[\\/])[^\s\x60#?]+(?:#[Ll]\d+(?:[Cc]\d+|-[Ll]?\d+)?)?|(?:[\p{L}\p{M}\p{N}._$+@()\[\]-]+[\\/])+(?:[\p{L}\p{M}\p{N}._$+@()\[\]-]+\.[A-Za-z0-9_-]+|(?:${EXTENSIONLESS_FILE_NAME_PATTERN}))${INLINE_FILE_POSITION_PATTERN}?|[\p{L}\p{M}\p{N}._$+()\[\]-]+\.[A-Za-z0-9_-]+${INLINE_FILE_POSITION_PATTERN})$`,
-  "u",
-);
+const inlineCodeFileLinkRegex = (drives: string) =>
+  new RegExp(
+    String.raw`^(?!\S*:\/\/)(?:(?:\.{1,2}[\\/]|~(?:\/|\\(?!\$\d))|\/(?:Users|home|tmp|var|etc|opt|mnt|Volumes|private|root|usr|bin|sbin|lib|lib64|srv|dev|proc|sys|run|boot|media|workspace|workspaces)\/${drives})[^\s\x60#?]+(?:#[Ll]\d+(?:[Cc]\d+|-[Ll]?\d+)?)?|(?:[\p{L}\p{M}\p{N}._$+@()\[\]-]+[\\/])+(?:[\p{L}\p{M}\p{N}._$+@()\[\]-]+\.[A-Za-z0-9_-]+|(?:${EXTENSIONLESS_FILE_NAME_PATTERN}))${INLINE_FILE_POSITION_PATTERN}?|[\p{L}\p{M}\p{N}._$+()\[\]-]+\.[A-Za-z0-9_-]+${INLINE_FILE_POSITION_PATTERN})$`,
+    "u",
+  );
+
+export const INLINE_CODE_FILE_LINK_REGEX = inlineCodeFileLinkRegex(String.raw`|[A-Za-z]:[\\/]`);
+const INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX = inlineCodeFileLinkRegex("");
+
+/** The inline code file pattern for a host. Only a host that says it cannot open drive paths
+ * (`windowsDrivePaths: false`) drops `C:\x`, which there names a file on another machine. */
+export function inlineCodeFileLinkRegexFor(windowsDrivePaths: boolean | undefined): RegExp {
+  return windowsDrivePaths === false
+    ? INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX
+    : INLINE_CODE_FILE_LINK_REGEX;
+}
+
+/** Whether inline code renders as a file link under `fileLink`. That pattern stops at whitespace,
+ * so the shared classifier decides paths with spaces. */
+export function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
+  if (fileLink.test(code)) return true;
+  if (!/\s/.test(code) || inlineCodeFilePathCandidate(code) === null) return false;
+  return fileLink !== INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX || !isWindowsDrivePath(code);
+}
 
 const SINGLE_LABEL_HOSTNAMES = new Set(["localhost"]);
 
@@ -1010,7 +1032,8 @@ function linkScanSource(text: string) {
     if (boundary === "around") boundaries.push(start, start + line.length);
     else if (boundary === "start") boundaries.push(start);
     if (!code) return;
-    blanked += text.slice(copied, start) + line.replace(/[^\r]/g, " ");
+    const mask = line.includes("\r") ? line.replace(/[^\r]/g, " ") : " ".repeat(line.length);
+    blanked += text.slice(copied, start) + mask;
     copied = start + line.length;
   });
   return { markdown: blanked + text.slice(copied), boundaries };
@@ -1089,6 +1112,67 @@ export function maskMultilineCodeSpans(text: string): string {
     cursor = end;
   });
   return cursor === 0 ? text : masked + text.slice(cursor);
+}
+
+// Words and remark can pair a dollar in a filename with one in the destination or later text.
+// If a file link holds a math delimiter, escape it and the plain dollars of other intact links too.
+export function escapeFileLinkDollars(
+  text: string,
+  mathRanges: (linkStarts: Set<number>) => ReadonlyArray<{ start: number; end: number }>,
+) {
+  if (!text.includes("$") || !text.includes("](")) return null;
+  let source = "";
+  let cursor = 0;
+  // Backslash escapes in Windows destinations become path separators in Words.
+  const dollar = "&#36;";
+  const linkStarts = new Set<number>();
+  let needsEscape = false;
+  let ranges: ReadonlyArray<{ start: number; end: number }> | undefined;
+  let delimiters: Set<number> | undefined;
+  const offsets: number[] = [];
+  visitLinkTails(text, (href, from, to, start, image) => {
+    if (image) return;
+    const link = text.slice(start + 1, to);
+    const label = text.slice(start + 1, from - 1);
+    if (!link.includes("$") || label.includes("`")) return;
+    // Composer labels escape `_`, `*`, `&` and brackets in file names.
+    const shown = decodeString(label);
+    const matches = (path: string) =>
+      isMarkdownFileLinkLabel(label, path) || isMarkdownFileLinkLabel(shown, path);
+    const fileLink = matches(href) || matches(decodeString(href));
+    // A literal link inside math or raw HTML has no math delimiter of its own.
+    const formulas = (ranges ??= mathRanges(linkStarts));
+    const markers = (delimiters ??= new Set(
+      formulas.flatMap(({ start, end }) => [start, end - 1]),
+    ));
+    // Other links keep their formulas whole and give up only plain dollars.
+    const dollars = Array.from(
+      link.matchAll(/(?<!\\)(?:\\\\)*\$/g),
+      (match) => start + match.index + match[0].length,
+    ).filter(
+      (index) => fileLink || !formulas.some((range) => range.start <= index && index < range.end),
+    );
+    // Reparse can move an earlier closing dollar into a previously intact link.
+    if (dollars.some((index) => markers.has(index))) needsEscape = true;
+    else if (!linkStarts.has(start)) return;
+    for (const index of dollars) {
+      source += text.slice(cursor, index) + dollar;
+      offsets.push(source.length);
+      cursor = index + 1;
+    }
+  });
+  if (!needsEscape) return null;
+  const toOriginal = (offset: number) => {
+    let lo = 0;
+    let hi = offsets.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (offsets[mid]! <= offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return offset - lo * (dollar.length - 1);
+  };
+  return { source: source + text.slice(cursor), toOriginal };
 }
 
 export function extractMarkdownLinkHrefs(text: string): string[] {

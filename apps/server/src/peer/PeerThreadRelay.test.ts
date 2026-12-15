@@ -429,3 +429,115 @@ it.effect(
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
+
+it.effect("streams linked text ticks as text-delta when the client opts in", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const now = DateTime.makeUnsafe("2026-10-05T00:00:00.000Z");
+      const later = DateTime.makeUnsafe("2026-10-05T00:00:01.000Z");
+      const prefix = "Linked thread streams this sentence. ".repeat(40);
+      const chunk = " and then a short tail";
+      const replyEvent = (
+        sequence: number,
+        id: string,
+        text: string,
+        updatedAt: DateTime.Utc,
+      ): Effect.Effect<OrchestrationV2StoredEvent, Schema.SchemaError> =>
+        decodeTurnItem({
+          id: "item:peer-stream-1",
+          threadId: boxThread,
+          runId: null,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          type: "assistant_message",
+          status: "running",
+          title: null,
+          messageId: "msg:peer-stream-1",
+          text,
+          streaming: true,
+          startedAt: now,
+          completedAt: null,
+          updatedAt,
+        }).pipe(
+          Effect.map((payload): OrchestrationV2StoredEvent => ({
+            sequence,
+            commandId: null,
+            event: {
+              id: EventId.make(id),
+              type: "turn-item.updated",
+              threadId: boxThread,
+              occurredAt: updatedAt,
+              payload,
+            },
+          })),
+        );
+      const seenUrls = yield* Ref.make<ReadonlyArray<string>>([]);
+      const recordUrls = HttpRouter.middleware(
+        (httpEffect) =>
+          Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+            Ref.update(seenUrls, (urls) => [...urls, request.url]).pipe(Effect.andThen(httpEffect)),
+          ),
+        { global: true },
+      );
+      const live = yield* Queue.unbounded<OrchestrationV2StoredEvent, Cause.Done>();
+      const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+        getThreadShell: (threadId) => Effect.succeed(threadId === boxThread ? boxShell : null),
+        ensureLegacyTranscript: () => Effect.void,
+        getThreadSnapshotWindow: () =>
+          Effect.succeed({ snapshotSequence: 7, projection: boxProjection } as never),
+        streamStoredEventsFrom: () => Stream.fromQueue(live),
+        getThreadHistoryPage: (_threadId, cursor) =>
+          Effect.succeed({
+            snapshotSequence: 7,
+            items: [],
+            hasMoreHistory: false,
+            nextCursor: cursor,
+          }),
+        getTurnItem: () => Effect.succeed({ item: null }),
+      });
+      const b = yield* servePeer(
+        box,
+        Layer.empty,
+        Layer.mergeAll(LinkThreadHttp.layer, recordUrls),
+      ).pipe(
+        Effect.provide(
+          Layer.merge(threads, Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+        ),
+      );
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, b, "read-only");
+      const received = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
+      const sub = yield* a.relay
+        .subscribe({ ...input, acceptTextDeltas: true, acceptCompactItemBodies: true })
+        .pipe(
+          Stream.runForEach((item) => Queue.offer(received, item)),
+          Effect.forkScoped,
+        );
+      expect((yield* Queue.take(received)).kind).toBe("snapshot");
+      yield* Queue.offer(live, yield* replyEvent(8, "event:stream-1", prefix, now));
+      yield* Queue.offer(live, archived(9));
+      yield* Queue.take(received);
+      yield* Queue.take(received);
+      yield* Queue.offer(live, yield* replyEvent(10, "event:stream-2", `${prefix}${chunk}`, later));
+      yield* Queue.offer(live, archived(11));
+      const deltaTick = yield* Queue.take(received);
+      yield* Fiber.interrupt(sub);
+
+      const streamUrl = (yield* Ref.get(seenUrls)).find((url) =>
+        url.startsWith(PEER_LINK_THREAD_STREAM_ROUTE),
+      );
+      expect(streamUrl).toContain("textDeltas=1");
+      expect(streamUrl).toContain("compactItemBodies=1");
+      expect(deltaTick).toMatchObject({
+        kind: "text-delta",
+        target: "turn-item",
+        offset: prefix.length,
+        chunk,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);

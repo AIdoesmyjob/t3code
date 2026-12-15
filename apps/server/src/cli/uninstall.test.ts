@@ -140,6 +140,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         );
 
         assert.isFalse(yield* fs.exists(path.join(baseDir, "runtime")));
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "userdata")));
         assert.isFalse(yield* fs.readLink(launcher).pipe(Effect.isSuccess));
       }),
   );
