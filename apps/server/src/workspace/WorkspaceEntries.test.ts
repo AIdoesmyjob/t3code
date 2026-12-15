@@ -15,6 +15,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
+import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -684,31 +685,28 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           yield* writeTextFile(cwd, "src/notes.ts", "const needle = 1;\n");
           const rescans = { paths: 0, content: 0 };
           const destroyed = { paths: 0, content: 0 };
+          const createFinder = FileFinder.create.bind(FileFinder);
+          vi.spyOn(FileFinder, "create").mockImplementation((options) => {
+            const created = createFinder(options);
+            if (!created.ok) return created;
+            const variant = options.disableContentIndexing ? "paths" : "content";
+            const finder = created.value;
+            const scanFilesAsync = finder.scanFilesAsync.bind(finder);
+            finder.scanFilesAsync = () => {
+              rescans[variant] += 1;
+              return scanFilesAsync();
+            };
+            const destroy = finder.destroy.bind(finder);
+            finder.destroy = () => {
+              destroyed[variant] += 1;
+              destroy();
+            };
+            return created;
+          });
           const workspaceEntriesLayer = Layer.effect(
             WorkspaceEntries.WorkspaceEntries,
             WorkspaceEntries.make,
-          ).pipe(
-            Layer.provide(Layer.fresh(WorkspaceSearchIndex.WorkspaceSearchIndexMap.layer)),
-            Layer.provide(
-              Layer.succeed(WorkspaceSearchIndex.FileFinderCreate, (options) => {
-                const created = FileFinder.create(options);
-                if (!created.ok) return created;
-                const variant = options.disableContentIndexing ? "paths" : "content";
-                const finder = created.value;
-                const scanFilesAsync = finder.scanFilesAsync.bind(finder);
-                finder.scanFilesAsync = () => {
-                  rescans[variant] += 1;
-                  return scanFilesAsync();
-                };
-                const destroy = finder.destroy.bind(finder);
-                finder.destroy = () => {
-                  destroyed[variant] += 1;
-                  destroy();
-                };
-                return created;
-              }),
-            ),
-          );
+          ).pipe(Layer.provide(Layer.fresh(WorkspaceSearchIndex.WorkspaceSearchIndexMap.layer)));
 
           const observed = yield* Effect.gen(function* () {
             const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;

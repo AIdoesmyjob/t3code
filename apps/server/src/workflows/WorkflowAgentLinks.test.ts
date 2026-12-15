@@ -305,10 +305,13 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
       type: "error",
       status: "failed",
     };
-    const page = readPage({ recentRuns: [threadRun("turn-1", "failed")], items: [failure] });
+    const read = {
+      ...page([failure]),
+      recentRuns: [{ runId: "turn-1", status: "failed" }],
+    };
     const there = peer({
       t3_thread_wait: [{ ...waited, timedOut: false }],
-      t3_thread_read: [page, page, page],
+      t3_thread_read: [read, read, read],
     });
     const result = yield* Effect.provide(
       Effect.flatMap(WorkflowAgentLinks.make, (links) =>
