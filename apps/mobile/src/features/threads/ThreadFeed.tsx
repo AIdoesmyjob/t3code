@@ -368,7 +368,6 @@ import {
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
-import { useAtomValue } from "@effect/atom-react";
 import { mobileReadAloud, useMobileReadAloudState } from "../read-aloud/mobileReadAloud";
 import { stripSpokenTagsForDisplay } from "@t3tools/shared/skofoSpeech";
 import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
