@@ -231,6 +231,9 @@ overrides:
   # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only
   # builds a z.object of z.string().regex() and calls parse, which zod 4 keeps unchanged.
   "@vercel/config>zod": 4.6.7
+  # cross-spawn 7.0.x has a Windows command injection advisory (GHSA-ghv9-86vm-4v8m, fixed in 7.1.0),
+  # and @opencode-ai/sdk pins 7.0.6 directly.
+  "cross-spawn@^7": 7.1.2
 
 packageExtensions:
   # Our patch makes @effect/vitest import vite-plus/test. A catalog: spec here
