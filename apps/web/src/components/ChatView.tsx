@@ -4041,7 +4041,7 @@ export default function ChatView(props: ChatViewProps) {
   useEffect(() => {
     if (!activeThreadRef) return;
     return publishThreadChatBridge(activeThreadRef, {
-      workspaceMutationId,
+      workspaceMutationId: filesMutationId,
       workspaceRevision: workspaceRevision.revision,
       sendReady: chatSendReady,
       sendAnnotation: (annotation, image) => {
@@ -4058,7 +4058,7 @@ export default function ChatView(props: ChatViewProps) {
     canAttachPreviewFile,
     onAttachPreviewFile,
     chatSendReady,
-    workspaceMutationId,
+    filesMutationId,
     workspaceRevision.revision,
     sendPreviewAnnotationStable,
   ]);
