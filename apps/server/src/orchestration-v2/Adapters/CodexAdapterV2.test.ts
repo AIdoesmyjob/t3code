@@ -1799,6 +1799,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                     serverName,
                     mode: "form",
                     message,
+                    _meta: { persist: ["session", "always"] },
                     requestedSchema: { type: "object", properties: {} },
                   },
                 },
@@ -1846,6 +1847,12 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         );
         const item = card?.type === "turn_item.updated" ? card.turnItem : undefined;
         assert.deepInclude(item, { prompt: message });
+        const decisions =
+          item?.type === "approval_request"
+            ? (item.options ?? []).map((option) => option.decision)
+            : [];
+        assert.include(decisions, "acceptForSession");
+        assert.equal(decisions.includes("acceptAlways"), serverName === "deploys");
         if (expected.own) {
           assert.deepInclude(item, { pushHooks });
           assert.notProperty(item, "appName");
