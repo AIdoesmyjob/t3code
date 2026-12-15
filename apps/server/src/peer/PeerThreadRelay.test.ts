@@ -463,19 +463,17 @@ it.effect("streams linked text ticks as text-delta when the client opts in", () 
           completedAt: null,
           updatedAt,
         }).pipe(
-          Effect.map(
-            (payload): OrchestrationV2StoredEvent => ({
-              sequence,
-              commandId: null,
-              event: {
-                id: EventId.make(id),
-                type: "turn-item.updated",
-                threadId: boxThread,
-                occurredAt: updatedAt,
-                payload,
-              },
-            }),
-          ),
+          Effect.map((payload): OrchestrationV2StoredEvent => ({
+            sequence,
+            commandId: null,
+            event: {
+              id: EventId.make(id),
+              type: "turn-item.updated",
+              threadId: boxThread,
+              occurredAt: updatedAt,
+              payload,
+            },
+          })),
         );
       const seenUrls = yield* Ref.make<ReadonlyArray<string>>([]);
       const recordUrls = HttpRouter.middleware(
