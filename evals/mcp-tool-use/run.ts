@@ -62,6 +62,7 @@ import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment
 import { DeviceToolkit } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { FeedbackToolkit } from "../../apps/server/src/mcp/toolkits/feedback/tools.ts";
 import {
+  automaticFeedbackNote,
   FEEDBACK_AWAITING_APPROVAL_NOTE,
   FeedbackInput,
   FeedbackNotRequestedError,
@@ -2578,6 +2579,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       createdAt: `${base.environment.date ?? "2026-01-01"}T12:00:00.000Z`,
       source: "mcp",
       sent: true,
+      note: automaticFeedbackNote(true),
     });
   }
   // A pasted secret is saved without a card, so a mocked card outcome does not apply.
