@@ -309,20 +309,19 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     releaseToastHold();
   };
 
-  // Picked from "Run on": the defaults go as soon as the file list is in.
-  // The generic picker has no destination. If a chosen machine disappears,
-  // never start a transfer to whichever other target sorts first.
-  const auto = request.auto === true && request.targetEnvironmentId !== null;
+  // Only Run on supplies an explicit machine. Once we show the picker, stay
+  // in manual mode even if the machine reconnects or the user clears an error.
+  const [auto, setAuto] = useState(request.auto === true && request.targetEnvironmentId !== null);
   const autoStarted = useRef(false);
+  if (auto && error !== null) {
+    setAuto(false);
+  } else if (auto && !submitting && target?.environmentId !== request.targetEnvironmentId) {
+    setAuto(false);
+    setError(gt`The selected machine is unavailable. Choose a destination to continue.`);
+  }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one automatic start per request, once its inputs have loaded
   useEffect(() => {
-    if (!auto || autoStarted.current) return;
-    if (target?.environmentId !== request.targetEnvironmentId) {
-      autoStarted.current = true;
-      setError(gt`The selected machine is unavailable. Choose a destination to continue.`);
-      return;
-    }
-    if (unavailable) return;
+    if (!auto || autoStarted.current || unavailable) return;
     autoStarted.current = true;
     void submit();
   });
