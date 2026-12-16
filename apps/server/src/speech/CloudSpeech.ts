@@ -824,8 +824,8 @@ export const layer = Layer.effect(
               ? elevenLabsAudioBody(audio, language, options)
               : audioBody(provider, audio, language, options),
         );
-        const unavailable = (cause: unknown) =>
-          new CloudSpeechError({ provider, reason: "unavailable", cause });
+        // Provider errors may contain request credentials or dictated text.
+        const unavailable = () => new CloudSpeechError({ provider, reason: "unavailable" });
         // A catalog fetch or vault lookup may have outlived the credential it started with.
         const current = (yield* credentials)[provider];
         if (!source || !current || !sameCredential(source, current))
@@ -834,10 +834,10 @@ export const layer = Layer.effect(
             reason: current ? "key-changed" : "missing-key",
           });
         const response = yield* execute(request).pipe(Effect.mapError(unavailable));
-        // The error body is read after the deadline below, so it cannot cost the reason.
         if (response.status < 200 || response.status >= 300)
-          return {
-            rejected: response,
+          return yield* new CloudSpeechError({
+            provider,
+            cause: new Error(`HTTP ${response.status}`),
             reason:
               response.status === 429
                 ? "rate-limit"
@@ -846,7 +846,7 @@ export const layer = Layer.effect(
                   : response.status === 404 && provider === "openrouter"
                     ? "model-unavailable"
                     : "unavailable",
-          } as const;
+          });
         const { text } = yield* HttpClientResponse.schemaBodyJson(
           EnvironmentSpeechTranscriptionResult,
         )(response).pipe(Effect.mapError(unavailable));
@@ -863,23 +863,6 @@ export const layer = Layer.effect(
             duration: "2 minutes",
             orElse: () => Effect.fail(new CloudSpeechError({ provider, reason: "unavailable" })),
           }),
-          Effect.filterOrElse(
-            (result) => typeof result === "string",
-            ({ rejected, reason }) =>
-              rejected.text.pipe(
-                Effect.timeout("2 seconds"),
-                Effect.orElseSucceed(() => ""),
-                Effect.flatMap((body) =>
-                  Effect.fail(
-                    new CloudSpeechError({
-                      provider,
-                      reason,
-                      cause: new Error(`HTTP ${rejected.status}: ${body.slice(0, 2000)}`),
-                    }),
-                  ),
-                ),
-              ),
-          ),
         ),
     );
     return CloudSpeech.of({ configured, models, setKey, transcribe, synthesisModels, stream });

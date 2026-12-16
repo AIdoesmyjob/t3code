@@ -14169,5 +14169,14 @@
     "”."
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "a6bee4c3deed81f3": "This phone",
+  "f6737ab2f0520c04": "Stop reading aloud",
+  "0eceb5780908eb6c": "Read aloud",
+  "eab2bc84cda65a40": "Could not sign in. Check the pairing code and gateway sign-in.",
+  "53afb19dd5d4c24a": "Could not disconnect linked environments. Try again.",
+  "00960a7e84bfb182": "Disconnect linked environments",
+  "67188fcfac4d9eec": "Connect this phone to the machines linked here with a pairing code from this environment.",
+  "b67865fd16914cde": "Linked environments pairing code",
+  "dcb37f1f6878146d": "Connect linked environments"
 }

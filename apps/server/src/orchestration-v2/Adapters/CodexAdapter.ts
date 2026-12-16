@@ -49,7 +49,6 @@ import {
 } from "../../provider/codexUsageLimits.ts";
 import {
   type AgentFeedbackMode,
-  codexMcpToolApprovalKey,
   CodexSettings,
   isOrchestrationV2WorkActive,
   type OrchestrationV2GoalCommand,
@@ -83,7 +82,6 @@ import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
 import { oauthCallbackUrl } from "@t3tools/shared/oauthCallback";
 import type {
   ChatAttachment,
-  CodexMcpToolApproval,
   OrchestrationV2AppThread,
   OrchestrationV2ConversationMessage,
   OrchestrationV2ExecutionNode,
@@ -143,13 +141,11 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironment.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
-import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { codexAudioExtensions, isCodexAudio } from "../../provider/CodexAudio.ts";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
-  persistableCodexMcpTool,
   toMcpElicitationResponse,
 } from "../../provider/CodexMcpElicitation.ts";
 import {
@@ -168,7 +164,6 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   MCP_APP_EXTENSION_ID,
@@ -2325,7 +2320,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   adapterOptions: CodexAdapterOptions,
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
   // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
@@ -7214,33 +7208,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? payload.elicitationId
                 : `mcp-elicitation:${payload.serverName}`;
             const described = describeMcpElicitation(payload);
-            const tool = persistableCodexMcpTool(payload);
+            // Skofo keeps built-in T3 grants session-scoped, even for an existing project.
             const server = payload.serverName;
-            const projectApproval: CodexMcpToolApproval | undefined =
-              ownRequest === undefined &&
-              loadedConfig.get(payload.threadId)?.hasT3Mcp === true &&
-              (server === CODEX_T3_MCP_SERVER || server === CODEX_T3_DIRECT_MCP_SERVER) &&
-              tool !== undefined &&
-              resolveT3McpToolId(tool) === tool
-                ? {
-                    projectId: context.input.appThread.projectId,
-                    instanceId: adapterOptions.instanceId,
-                    server,
-                    tool,
-                  }
-                : undefined;
-            if (projectApproval !== undefined) {
-              const key = codexMcpToolApprovalKey(projectApproval);
-              const remembered = yield* serverSettings.getSettings.pipe(
-                Effect.map((settings) =>
-                  settings.codexMcpToolApprovals.some(
-                    (approval) => codexMcpToolApprovalKey(approval) === key,
-                  ),
-                ),
-                Effect.orElseSucceed(() => false),
-              );
-              if (remembered) return acceptance;
-            }
             const artifacts = yield* buildApprovalRequestArtifacts({
               context,
               nativeItemId: nativeRequestId,
@@ -7251,12 +7220,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ...(ownRequest === undefined
                 ? { appName: described.appName }
                 : { pushHooks: ownRequest.pushHooks }),
-              options: described.options.flatMap((option) =>
-                option.decision !== "acceptAlways" || !CODEX_T3_MCP_SERVERS.has(server)
-                  ? [option]
-                  : projectApproval === undefined
-                    ? []
-                    : [{ ...option, label: "Always allow in this project", scope: "project" }],
+              options: described.options.filter(
+                (option) => option.decision !== "acceptAlways" || !CODEX_T3_MCP_SERVERS.has(server),
               ),
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();
@@ -7295,24 +7260,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               ),
             );
-            if (resolved === "acceptAlways" && projectApproval !== undefined) {
-              yield* serverSettings
-                .updateSettings({ rememberCodexMcpToolApproval: projectApproval })
-                .pipe(
-                  Effect.catchTags({
-                    ServerSettingsError: () =>
-                      emitSystemNotice(
-                        context,
-                        `mcp-approval-save-failed:${artifacts.request.id}`,
-                        "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
-                        "warning",
-                      ),
-                  }),
-                );
-            }
-            // Built-in servers have no entry in Codex's config.toml. T3 checks its own grant
-            // on every call so revoking one also takes effect in threads that are still open.
             const response =
               resolved === "acceptAlways" && CODEX_T3_MCP_SERVERS.has(server)
                 ? acceptance
