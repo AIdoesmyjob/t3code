@@ -15,7 +15,7 @@ import {
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
-import { useNavigationState } from "@react-navigation/native";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -35,6 +35,9 @@ import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 import { openAccount } from "../layout/account-presentation";
+import { phoneControlNative } from "../../native/phoneControl";
+import { summarizeThisPhone, thisPhoneRowValue } from "../phone/thisPhonePresentation";
+import { usePhoneControlReading } from "../phone/usePhoneControlReading";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -180,8 +183,13 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
+  const thisPhoneRows = useThisPhoneRows();
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [
+      { rows: overflowRows },
+      { title: gt`Connections`, rows: [...props.connections, ...thisPhoneRows] },
+      ...indexSections,
+    ],
     query,
     m,
   );
@@ -313,4 +321,22 @@ function useOverflowRows(): SettingsListRow[] {
     label: m(WORKSPACE_TAB_LABELS[tab]),
     onPress: () => selectTab(tab),
   }));
+}
+
+/** skofo Android builds: the phone-control companion on this phone. */
+function useThisPhoneRows(): SettingsListRow[] {
+  const navigation = useNavigation();
+  const { reading, nowMillis, loaded } = usePhoneControlReading();
+  if (!phoneControlNative) return [];
+  return [
+    {
+      id: "SettingsThisPhone",
+      icon: "iphone",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+      label: "This phone",
+      value: loaded ? thisPhoneRowValue(summarizeThisPhone(reading, nowMillis)) : "Checking",
+      // Opened directly: a 26th page target overflows the typed navigate union upstream's rows use.
+      onPress: () => navigation.navigate("SettingsThisPhone"),
+    },
+  ];
 }

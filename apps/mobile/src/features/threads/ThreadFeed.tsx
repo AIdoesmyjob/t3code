@@ -386,6 +386,9 @@ import {
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
+import { mobileReadAloud, useMobileReadAloudState } from "../read-aloud/mobileReadAloud";
+import { stripSpokenTagsForDisplay } from "@t3tools/shared/skofoSpeech";
+import { voiceSpeechOutputConnectionAtom } from "../voice-input/voiceDestination";
 import {
   fileRoutePathSegments,
   isAbsolutePath,
@@ -564,6 +567,55 @@ function UserMessageCopyButton(props: {
     >
       {button}
     </Menu>
+  );
+}
+
+function AssistantSpeakButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly iconColor: ColorValue;
+  readonly buttonSize: number;
+  readonly iconSize: number;
+  readonly messageId: string;
+  readonly text: string;
+}) {
+  const prepared = useAtomValue(voiceSpeechOutputConnectionAtom(props.environmentId));
+  const speech = useMobileReadAloudState();
+  const gt = useGT();
+
+  if (!prepared || !props.text.trim()) return null;
+
+  const isThisSpeaking = speech.status !== "idle" && speech.speakingMessageId === props.messageId;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={isThisSpeaking ? gt`Stop reading aloud` : gt`Read aloud`}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        if (isThisSpeaking) {
+          mobileReadAloud.stop();
+          return;
+        }
+        void mobileReadAloud.speak({
+          prepared,
+          text: props.text,
+          messageId: props.messageId,
+          mode: "full",
+        });
+      }}
+      style={{
+        width: props.buttonSize,
+        height: props.buttonSize,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <SymbolView
+        name={isThisSpeaking ? "stop.fill" : "speaker.wave.2"}
+        size={props.iconSize}
+        tintColor={props.iconColor}
+      />
+    </Pressable>
   );
 }
 
@@ -1650,7 +1702,10 @@ function AssistantMarkdownBlocks(props: {
       if (segment.markdown.trim().length === 0) return null;
       const markdownProps = {
         markdown: renderCodexInlineDirectivesAsMarkdown(
-          withReferenceDefinitions(segment.markdown, definitions),
+          withReferenceDefinitions(
+            stripSpokenTagsForDisplay(segment.markdown, { isStreaming: true }),
+            definitions,
+          ),
         ),
         skills: props.skills,
         models: props.models,
@@ -2253,6 +2308,14 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconColor={iconSubtleColor}
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
+          />
+          <AssistantSpeakButton
+            environmentId={props.environmentId}
+            iconColor={iconSubtleColor}
+            buttonSize={props.replyActionSize.button}
+            iconSize={props.replyActionSize.icon}
+            messageId={message.id}
+            text={renderedText}
           />
           {message.projectedItem ? (
             <AssistantForkButton
