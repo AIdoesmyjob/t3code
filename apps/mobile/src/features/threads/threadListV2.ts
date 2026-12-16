@@ -254,8 +254,7 @@ export function resolveThreadListV2WokeAt(
   // Older servers cannot persist an acknowledgement.
   if (thread.lastVisitedAt === undefined || thread.settledOverride === "settled") return null;
   const wokeAt = threadWokeAt(thread, options);
-  if (wokeAt === null) return null;
-  const wokeAtMs = Date.parse(wokeAt);
+  const wokeAtMs = Date.parse(wokeAt ?? "");
   const lastVisitedAtMs = Date.parse(thread.lastVisitedAt ?? "");
   return !Number.isNaN(wokeAtMs) && (Number.isNaN(lastVisitedAtMs) || lastVisitedAtMs < wokeAtMs)
     ? wokeAt
