@@ -13320,6 +13320,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           fileChanges[0]?.diffStr,
           [
             'diff --git "a//w/c.ts" "b//w/d.ts"',
+            "similarity index 0%",
+            "rename from /w/c.ts",
+            "rename to /w/d.ts",
             '--- "a//w/c.ts"',
             '+++ "b//w/d.ts"',
             "@@",
@@ -13352,6 +13355,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const { harness } = yield* startApprovalTurn("file-change-single-patch-contents", [
           fileChange("started", nativeTurnId, "patch-a", changes),
           fileChange("completed", nativeTurnId, "patch-a", changes),
+          fileChange("started", nativeTurnId, "moved", [renameC]),
+          fileChange("completed", nativeTurnId, "moved", [renameC]),
           turnCompleted(nativeTurnId),
         ]);
         yield* harness.firstTerminal;
@@ -13372,6 +13377,16 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "++++ b//w/note.patch",
             "+@@ -0,0 +1 @@",
             "++payload",
+            "",
+          ].join("\n"),
+          [
+            'diff --git "a//w/c.ts" "b//w/d.ts"',
+            "similarity index 0%",
+            "rename from /w/c.ts",
+            "rename to /w/d.ts",
+            '--- "a//w/c.ts"',
+            '+++ "b//w/d.ts"',
+            "@@",
             "",
           ].join("\n"),
         ]);
