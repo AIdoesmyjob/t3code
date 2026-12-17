@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/desktop",
-  "version": "0.1.16-skofo.20261216.1-beta-ui",
+  "version": "0.1.16-skofo.20261217.1-beta-ui",
   "private": true,
   "type": "module",
   "main": "dist-electron/boot.cjs",

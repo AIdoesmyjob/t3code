@@ -237,6 +237,16 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
 });
 
 describe("asset URL requests", () => {
+  it("keeps signed assets under a linked environment's relay path", () => {
+    const base = "https://cockpit.example/linked/peer/";
+    expect(AssetUrlMinter.resolveAssetUrl(base, "/api/assets/photo?sig=a%2Bb")).toBe(
+      "https://cockpit.example/linked/peer/api/assets/photo?sig=a%2Bb",
+    );
+    expect(AssetUrlMinter.resolveAssetUrl(base, "https://cdn.example/photo")).toBe(
+      "https://cdn.example/photo",
+    );
+  });
+
   const remote = EnvironmentId.make("asset-remote");
 
   it.effect("keeps a thread of images from flooding one environment with requests", () =>
