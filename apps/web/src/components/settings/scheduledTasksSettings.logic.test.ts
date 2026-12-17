@@ -231,6 +231,11 @@ describe("webhook scheduled tasks", () => {
     ).toStrictEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null, dedupe: {} });
   });
 
+  it("sends explicit empty webhook settings when a concurrent schedule edit prevents inheritance", () => {
+    const draft = taskToDraft(webhookTask);
+    expect(scheduleFromDraft(draft, true)).toMatchObject({ filters: [], dedupe: {} });
+  });
+
   it("sends filters only when the form changed them", () => {
     const filters = [
       { path: "headers.x-github-event", op: "equals", value: "pull_request" },
