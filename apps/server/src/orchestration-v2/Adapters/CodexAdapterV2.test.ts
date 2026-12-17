@@ -13324,12 +13324,14 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             '+++ "b//w/d.ts"',
             "@@",
             'diff --git "a//w/e.ts" "b//w/e.ts"',
+            "deleted file mode 100644",
             '--- "a//w/e.ts"',
             "+++ /dev/null",
             "@@ -1,1 +0,0 @@",
             "-gone",
             "\\ No newline at end of file",
             'diff --git "a//w/a.ts" "b//w/a.ts"',
+            "new file mode 100644",
             "--- /dev/null",
             '+++ "b//w/a.ts"',
             "@@ -0,0 +1,1 @@",
@@ -13362,6 +13364,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.deepEqual(diffStrs, [
           [
             'diff --git "a//w/note.patch" "b//w/note.patch"',
+            "new file mode 100644",
             "--- /dev/null",
             '+++ "b//w/note.patch"',
             "@@ -0,0 +1,4 @@",
