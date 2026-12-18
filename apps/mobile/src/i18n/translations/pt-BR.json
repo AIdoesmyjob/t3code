@@ -14530,5 +14530,14 @@
   "1200e62a6d540c14": [["hop"], " · Não verificado"],
   "35191466396e93e0": ["+", ["percent"], "% agora"],
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
-  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
+  "a6bee4c3deed81f3": "This phone",
+  "f6737ab2f0520c04": "Stop reading aloud",
+  "0eceb5780908eb6c": "Read aloud",
+  "eab2bc84cda65a40": "Não foi possível entrar. Verifique o código de pareamento e o acesso ao gateway.",
+  "53afb19dd5d4c24a": "Não foi possível desconectar os ambientes vinculados. Tente novamente.",
+  "00960a7e84bfb182": "Desconectar ambientes vinculados",
+  "67188fcfac4d9eec": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
+  "b67865fd16914cde": "Código de pareamento dos ambientes vinculados",
+  "dcb37f1f6878146d": "Conectar ambientes vinculados"
 }

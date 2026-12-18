@@ -13,6 +13,8 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
+import { MobileLinkedEnvironments } from "./MobileLinkedEnvironments";
+import { linkedRelayNative } from "../../native/linkedRelay";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 
 export function ConnectionsRouteScreen() {
@@ -123,10 +125,17 @@ export function ConnectionsRouteScreen() {
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => (
             <Fragment key={environment.environmentId}>
-              <LinkedEnvironmentsSection
-                environmentId={environment.environmentId}
-                environmentLabel={environment.environmentLabel}
-              />
+              {linkedRelayNative ? (
+                <MobileLinkedEnvironments
+                  environmentId={environment.environmentId}
+                  label={environment.environmentLabel}
+                />
+              ) : (
+                <LinkedEnvironmentsSection
+                  environmentId={environment.environmentId}
+                  environmentLabel={environment.environmentLabel}
+                />
+              )}
               <LinkSeveralEnvironmentsAction
                 environmentId={environment.environmentId}
                 environmentLabel={environment.environmentLabel}

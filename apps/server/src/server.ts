@@ -134,6 +134,9 @@ import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
+import * as LinkedEnvironmentRelay from "./peer/LinkedEnvironmentRelay.ts";
+import * as PeerBrowserPairingRoute from "./peer/PeerBrowserPairingRoute.ts";
+import * as PeerProjectTransferRoute from "./peer/PeerProjectTransferRoute.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as PreviewTunnel from "./preview/PreviewTunnel.ts";
@@ -1012,6 +1015,9 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
+    LinkedEnvironmentRelay.layer,
+    PeerBrowserPairingRoute.layer,
+    PeerProjectTransferRoute.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
@@ -1106,6 +1112,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(ProviderMaintenanceRunner.layer),
   Layer.provide(layerCommandReadiness),
   Layer.provide(ServerHttp.layerBrowserApiCors),
+  Layer.provide(ServerHttp.layerUnloggedSignedRequests),
   Layer.provide(ServerHttp.layerHttpCompression),
 );
 

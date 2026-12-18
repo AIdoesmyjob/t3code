@@ -14546,5 +14546,14 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "a6bee4c3deed81f3": "This phone",
+  "f6737ab2f0520c04": "Stop reading aloud",
+  "0eceb5780908eb6c": "Read aloud",
+  "eab2bc84cda65a40": "No se pudo iniciar sesión. Revisa el código de vinculación y el acceso a la puerta de enlace.",
+  "53afb19dd5d4c24a": "No se pudieron desconectar los entornos vinculados. Inténtalo de nuevo.",
+  "00960a7e84bfb182": "Desconectar entornos vinculados",
+  "67188fcfac4d9eec": "Conecta este teléfono a los equipos vinculados aquí con un código de vinculación de este entorno.",
+  "b67865fd16914cde": "Código de vinculación de entornos",
+  "dcb37f1f6878146d": "Conectar entornos vinculados"
 }
