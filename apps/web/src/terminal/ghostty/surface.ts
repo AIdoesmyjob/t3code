@@ -395,10 +395,12 @@ function isTerminalPasteShortcut(
 ) {
   const keys = resolveEventKeys(event);
   if (keys.has("insert") && !isMacPlatform(platform)) {
-    return event.shiftKey && !event.ctrlKey && !event.metaKey;
+    return event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
   }
   if (!keys.has("v")) return false;
-  return isMacPlatform(platform) ? event.metaKey : event.ctrlKey && event.shiftKey;
+  return isMacPlatform(platform)
+    ? event.metaKey
+    : event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey;
 }
 
 // X11/Wayland expects middle-click paste; macOS and Windows use it for autoscroll.
