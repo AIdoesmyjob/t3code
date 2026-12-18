@@ -59,6 +59,19 @@ describe("appendTerminalOutput", () => {
     expect(feed(["first\nabcd\nXY\u001b[2d!"]).text).toBe("first\nab!d\nXY");
   });
 
+  it("keeps earlier output when cursor positioning reaches a blank row", () => {
+    const source = feed(["web: FAIL\u001b[2;1H"]);
+    const resumed = feed([terminalOutputResumeText(source), "api: PASS"]);
+    expect(appendTerminalOutput(source, "api: PASS").text).toBe("web: FAIL\napi: PASS");
+    expect(resumed.text).toBe("web: FAIL\napi: PASS");
+  });
+
+  it("bounds cursor positioning while keeping earlier rows", () => {
+    const source = feed(["first\u001b[999999;1H"]);
+    expect(source.screen.lines).toHaveLength(64);
+    expect(appendTerminalOutput(source, "last").text).toBe("first" + "\n".repeat(63) + "last");
+  });
+
   it("treats CRLF as one newline even when the pair is split across chunks", () => {
     const state = feed(["one\r", "\ntwo\r\n"]);
     expect(state.text).toBe("one\ntwo\n");
