@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { ScheduledTaskUpsertInput } from "@t3tools/contracts";
+import { ScheduledTaskUpsertInput, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -104,17 +104,24 @@ it.effect("keeps an interval edited during Run now", () =>
   Effect.gen(function* () {
     const entered = yield* Deferred.make<void>();
     const release = yield* Deferred.make<void>();
-    const layer = makeScheduledTaskServiceLayer({
-      decorateLaunch: (real) => ({
-        ...real,
-        launch: (request) =>
-          Deferred.succeed(entered, undefined).pipe(
-            Effect.andThen(Deferred.await(release)),
-            Effect.as(makeStubLaunchResult(ThreadId.make("thread:manual-interval"), request)),
-          ),
-        isNonGitProject: () => Effect.succeed(false),
-      }),
-    });
+    const layer = ScheduledTaskService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          dependencies,
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            launch: () =>
+              Deferred.succeed(entered, undefined).pipe(
+                Effect.andThen(Deferred.await(release)),
+                Effect.as({
+                  threadId: ThreadId.make("thread:manual-interval"),
+                  resumed: false,
+                } as never),
+              ),
+            isNonGitProject: () => Effect.succeed(false),
+          }),
+        ),
+      ),
+    );
 
     yield* TestClock.setTime(Date.parse("2026-07-01T12:00:00.000Z"));
     yield* Effect.gen(function* () {
@@ -148,7 +155,10 @@ it.effect("keeps an interval edited during Run now", () =>
       const unchanged = yield* service.runNow({ id: task.id });
       expect(unchanged.task.nextRunAt).toBe("2026-07-01T12:07:40.000Z");
     }).pipe(Effect.provide(layer));
-  }).pipe(Effect.provideService(ServerActivation, Effect.never)),
+  }).pipe(
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
 );
 
 it.effect.each([
