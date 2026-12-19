@@ -2147,6 +2147,11 @@ export default function ChatView(props: ChatViewProps) {
     ),
     refresh: useEnvironmentQueryRefresh(gitStatusAtom).refresh,
   };
+  // A checkout, reset or pull changes files without a workspace mutation, so Files also keys on
+  // Git's HEAD commit, or on its branch from a server that does not send the commit.
+  const filesHead = gitStatusQuery.data?.headSha ?? gitStatusQuery.data?.refName ?? null;
+  const filesMutationId =
+    filesHead === null ? workspaceMutationId : `${workspaceMutationId ?? ""}:${filesHead}`;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const backgroundThread = use(BackgroundThreadContext);
   // The details panel's git control takes the commit and push shortcut while it shows, so the
@@ -4037,7 +4042,7 @@ export default function ChatView(props: ChatViewProps) {
   useEffect(() => {
     if (!activeThreadRef) return;
     return publishThreadChatBridge(activeThreadRef, {
-      workspaceMutationId,
+      workspaceMutationId: filesMutationId,
       workspaceRevision: workspaceRevision.revision,
       sendReady: chatSendReady,
       sendAnnotation: (annotation, image) => {
@@ -4054,7 +4059,7 @@ export default function ChatView(props: ChatViewProps) {
     canAttachPreviewFile,
     onAttachPreviewFile,
     chatSendReady,
-    workspaceMutationId,
+    filesMutationId,
     workspaceRevision.revision,
     sendPreviewAnnotationStable,
   ]);

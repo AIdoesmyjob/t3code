@@ -635,9 +635,11 @@ export function ComposerEffortColumn(props: {
                   ? gt({ context: "heading for model options" })`Options`
                   : gt({ context: "heading for reasoning effort levels" })`Effort`))}
           </span>
-          <span className="ms-auto min-w-0 truncate text-muted-foreground text-meta">
-            {picker.modelLabel}
-          </span>
+          {visibility?.modelIsUnavailable ? null : (
+            <span className="ms-auto min-w-0 truncate text-muted-foreground text-meta">
+              {picker.modelLabel}
+            </span>
+          )}
         </div>
       </div>
       {/* pt-2.5 puts the first level on the same line as the first model. */}

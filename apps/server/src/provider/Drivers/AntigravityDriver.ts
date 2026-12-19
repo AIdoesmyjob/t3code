@@ -67,6 +67,7 @@ import {
 } from "../antigravityAuthSupport.ts";
 import {
   antigravityModelOptions,
+  antigravityExpandsSkillsConfigHome,
   antigravityServesT3Code,
   antigravitySessionMode,
   legacyAntigravityFamily,
@@ -532,15 +533,17 @@ export const AntigravityDriver: ProviderDriver<
     });
     let activeObservation: AntigravityActiveObservation | undefined;
     const resolveMaintenance = Effect.gen(function* () {
-      const state = yield* managedRuntimeState;
-      if (state === undefined) return manualAntigravityMaintenance;
+      const initial = yield* managedRuntimeState;
+      if (initial === undefined) return manualAntigravityMaintenance;
       // Resolving can spawn PATH probes; a disabled instance must not launch `agy`.
       if (!settings.enabled) {
-        return antigravityManagedMaintenanceCapabilities(state, updateManagedRuntime);
+        return antigravityManagedMaintenanceCapabilities(initial, updateManagedRuntime);
       }
       const resolved = yield* installation
         .resolve(settings.binaryPath, processEnvironment)
         .pipe(Effect.option);
+      // Resolving re-reads active.json and can refresh the managed installation state.
+      const state = (yield* managedRuntimeState) ?? initial;
       if (Option.isSome(resolved)) {
         if (resolved.value.source === "path") {
           return yield* resolveAntigravityPathMaintenance({
@@ -662,7 +665,7 @@ export const AntigravityDriver: ProviderDriver<
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
       );
       const logFile =
-        profileMcpLogFile === undefined || profileMcpNames.length === 0
+        profileMcpLogFile === undefined
           ? undefined
           : yield* fileSystem
               .makeDirectory(path.dirname(profileMcpLogFile), { recursive: true })
@@ -1284,7 +1287,16 @@ export const AntigravityDriver: ProviderDriver<
       snapshotForCwd: (cwd) =>
         !enabled
           ? provider.snapshot.getSnapshot
-          : discoverAntigravitySkills({ cwd, userHome, profileDirectory }).pipe(
+          : discoverAntigravitySkills({
+              cwd,
+              userHome,
+              profileDirectory,
+              // Only the version the last health check read from this executable counts: the
+              // cached status may describe a binary that has since been replaced.
+              expandsHome: antigravityExpandsSkillsConfigHome(
+                activeObservation?.executable.version,
+              ),
+            }).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
               Effect.flatMap((skills) => provider.snapshotForCwd(cwd, skills)),

@@ -100,6 +100,14 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     "From <A> to <A> keeps /tmp/a.ts",
     '<p dir="ltr">From &#x3C;A> to &#x3C;A> keeps <a href="/tmp/a.ts">/tmp/a.ts</a></p>',
   ],
+  [
+    'Open <a href="docs/safe.md" HREF="/etc/passwd">the guide</a>',
+    '<p dir="ltr">Open <a href="docs/safe.md">the guide</a></p>',
+  ],
+  [
+    "<dl><dt>Name</dt><dt>الاسم</dt><dt>العمر</dt><dd>ID</dd><dd>السن</dd><dd>المدينة</dd></dl>",
+    '<dl dir="rtl"><dt>Name</dt><dt>الاسم</dt><dt>العمر</dt><dd>ID</dd><dd>السن</dd><dd>المدينة</dd></dl>',
+  ],
 ];
 
 describe("wordsHast", () => {
@@ -288,7 +296,8 @@ describe("wordsHast", () => {
     visit(tree);
     expect(slices).toEqual(["[a](u)", "- [ ] task", "```sh\nls\n```", "-      [b](./b.ts)"]);
 
-    const withInsight = "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter $z$.";
+    const withInsight =
+      "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter [a/$b.ts](/r/a/$b.ts) and $z$.";
     const mathSlices: string[] = [];
     const visitMath = (node: Root | Element) => {
       for (const child of node.children) {

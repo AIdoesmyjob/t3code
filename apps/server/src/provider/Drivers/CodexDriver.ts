@@ -38,6 +38,7 @@ import {
   makePendingCodexProvider,
   makeCodexSkillsProbe,
   probeCodexUsageLimits,
+  shouldRefreshCodexProviderOnInterval,
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
 import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
@@ -71,6 +72,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "./CodexHomeLayout.ts";
 import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
 import { makeCodexCliAuth } from "../CodexCliAuth.ts";
@@ -204,15 +206,16 @@ export const CodexDriver: ProviderDriver<
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER_KIND);
-    const processEnv = yield* withVendorCliInstallPath(
+    const instanceEnv = yield* withVendorCliInstallPath(
       yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
     );
-    const environmentHome = processEnv.CODEX_HOME;
+    const environmentHome = instanceEnv.CODEX_HOME;
     const homeConfig =
       !config.homePath.trim() && environmentHome?.trim()
         ? { ...config, homePath: environmentHome }
         : config;
     const homeLayout = yield* resolveCodexHomeLayout(homeConfig);
+    const processEnv = withCodexSqliteHome(homeLayout, instanceEnv);
     let loginChanged = Deferred.makeUnsafe<void>();
     const continuationIdentity = codexContinuationIdentity(homeLayout);
     const stampInstance = withInstanceIdentity({
@@ -327,6 +330,7 @@ export const CodexDriver: ProviderDriver<
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
+      refreshOnInterval: shouldRefreshCodexProviderOnInterval,
       initialSnapshot: (settings) =>
         Effect.zipWith(
           makePendingCodexProvider(settings.provider),
@@ -525,6 +529,9 @@ export const CodexDriver: ProviderDriver<
       snapshotForCwd,
       consumeResetCredit,
       auth,
+      invalidateCaches: codexHelper.invalidateAll,
+      // On Windows the idle helper locks the executable the updater must replace.
+      beforeUpdate: codexHelper.invalidateAll,
       orchestrationAdapter,
       textGeneration,
       investigatesCheckout: true,

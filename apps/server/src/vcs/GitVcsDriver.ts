@@ -74,6 +74,8 @@ export interface ExecuteGitInput {
   readonly writesSharedConfig?: boolean;
   /** A push: the one command `RepositoryHooks` "approved-push" lets run the repository's hooks. */
   readonly pushes?: boolean;
+  /** Background work the server could skip: on Linux the OOM killer takes it before agents. */
+  readonly raisesOomScore?: boolean;
 }
 
 export interface ExecuteGitResult {
@@ -103,6 +105,7 @@ export interface GitStatusDetails {
   hasOriginRemote: boolean;
   isDefaultBranch: boolean;
   branch: string | null;
+  headSha?: string;
   upstreamRef: string | null;
   hasWorkingTreeChanges: boolean;
   workingTree: VcsStatusResult["workingTree"];
@@ -777,7 +780,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     const result = yield* gitCommand(vcsProcess, operation, cwd, args, {
       env: { LC_ALL: "C" },
       allowNonZeroExit: true,
-      timeoutMs: 5_000,
       maxOutputBytes,
     }).pipe(Effect.catchIf(isMissingExecutable, () => Effect.succeed(null)));
     if (result === null) return null;

@@ -46,6 +46,32 @@ describe("appendTerminalOutput", () => {
     expect(feed(frames).text).toBe("layer a: done\nlayer b: done\n");
   });
 
+  it("inserts cells without overwriting the rest of command output", () => {
+    expect(feed(["task: ready\r\u001b[6C\u001b[2@✓ "]).text).toBe("task: ✓ ready");
+    expect(feed(["abcd\r\u001b[2C\u001b[@X"]).text).toBe("abXcd");
+  });
+
+  it("erases only the requested columns without moving the cursor", () => {
+    expect(feed(["22 errors | done\rOK\u001b[7", "X!"]).text).toBe("OK!       | done");
+  });
+
+  it("moves to an absolute row without changing the column", () => {
+    expect(feed(["first\nabcd\nXY\u001b[2d!"]).text).toBe("first\nab!d\nXY");
+  });
+
+  it("keeps earlier output when cursor positioning reaches a blank row", () => {
+    const source = feed(["web: FAIL\u001b[2;1H"]);
+    const resumed = feed([terminalOutputResumeText(source), "api: PASS"]);
+    expect(appendTerminalOutput(source, "api: PASS").text).toBe("web: FAIL\napi: PASS");
+    expect(resumed.text).toBe("web: FAIL\napi: PASS");
+  });
+
+  it("bounds cursor positioning while keeping earlier rows", () => {
+    const source = feed(["first\u001b[999999;1H"]);
+    expect(source.screen.lines).toHaveLength(64);
+    expect(appendTerminalOutput(source, "last").text).toBe("first" + "\n".repeat(63) + "last");
+  });
+
   it("treats CRLF as one newline even when the pair is split across chunks", () => {
     const state = feed(["one\r", "\ntwo\r\n"]);
     expect(state.text).toBe("one\ntwo\n");
@@ -156,6 +182,10 @@ describe("appendTerminalOutput under adversarial output", () => {
     }
     expect(feed(["abcdef", "\rX"], 3).text).toBe(feed(["abcdef\rX"], 3).text);
     expect(feed(["a\r\u0301", "a"]).text).toBe("\u0301a");
+  });
+
+  it("keeps a combining mark that ends exactly where an overwrite starts", () => {
+    expect(feed(["ab\u0301cd\u001b[3GX"]).text).toBe("ab\u0301Xd");
   });
 });
 

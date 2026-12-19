@@ -50,6 +50,9 @@ function openCodeToolProjectionKind(
   toolName: string,
 ): "command_execution" | "file_change" | "file_search" | "web_search" | "dynamic_tool" {
   if (toolName.startsWith("mcp__") || resolveT3McpToolId(toolName) !== null) return "dynamic_tool";
+  // OpenCode 2 registers the user's MCP servers as `t3u-<digest>-<server>`, so their tool names
+  // say nothing about what the tool does.
+  if (toolName.startsWith("t3u-")) return "dynamic_tool";
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";
@@ -104,6 +107,28 @@ function applyPatchChanges(metadata: unknown) {
     const movePath = recordString(file, "movePath")?.trim();
     return [movePath ? { operation, path: movePath, oldPath: path } : { operation, path }];
   });
+}
+
+// OpenCode 2 reports each file's unified patch and line counts under metadata.files.
+function openCodeFilePatches(metadata: unknown) {
+  const files = (metadata as { readonly files?: unknown } | null | undefined)?.files;
+  const patches: Array<string> = [];
+  let additions: number | undefined;
+  let deletions: number | undefined;
+  const count = (total: number | undefined, file: unknown, key: string) => {
+    const value = recordNumber(file, key);
+    return value !== undefined && Number.isSafeInteger(value) && value >= 0
+      ? (total ?? 0) + value
+      : total;
+  };
+  for (const file of Array.isArray(files) ? files : []) {
+    const patch = recordString(file, "patch");
+    if (patch === undefined) continue;
+    patches.push(patch.endsWith("\n") ? patch : `${patch}\n`);
+    additions = count(additions, file, "additions");
+    deletions = count(deletions, file, "deletions");
+  }
+  return { diffStr: patches.length === 0 ? undefined : patches.join(""), additions, deletions };
 }
 
 function recordNumber(input: unknown, ...keys: ReadonlyArray<string>): number | undefined {
@@ -312,8 +337,10 @@ export function openCodeToolTurnItem(
     case "file_change": {
       const oldStr = recordText(input, "oldString", "oldText");
       const newStr = recordText(input, "newString", "content", "newText");
+      const filePatches = openCodeFilePatches(tool.completedMetadata);
       const diffStr =
         recordString(tool.completedMetadata, "diff", "patch") ??
+        filePatches.diffStr ??
         (base.status === "failed" && output?.trim() ? output : undefined);
       const files = tool.name === "apply_patch" ? applyPatchChanges(tool.completedMetadata) : [];
       // Clients read the diff of a lone add or delete change as raw file contents.
@@ -326,6 +353,8 @@ export function openCodeToolTurnItem(
         ...(oldStr === undefined ? {} : { oldStr }),
         ...(newStr === undefined ? {} : { newStr }),
         ...(diffStr === undefined ? {} : { diffStr }),
+        ...(filePatches.additions === undefined ? {} : { additions: filePatches.additions }),
+        ...(filePatches.deletions === undefined ? {} : { deletions: filePatches.deletions }),
         ...(changes.length === 0 ? {} : { changes }),
       };
     }

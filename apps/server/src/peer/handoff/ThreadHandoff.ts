@@ -486,17 +486,18 @@ const make = Effect.gen(function* () {
         Effect.flatMap((records) =>
           DateTime.now.pipe(
             Effect.map((now) => {
-              const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
+              const chunks: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
                 role: "assistant",
                 text,
                 createdAt: DateTime.formatIso(now),
               }));
-              let bytes = messages.reduce(
+              const messages: Array<OrchestratorMcpImportedMessage> = [];
+              let bytes = chunks.reduce(
                 (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
                 0,
               );
               for (const message of records.messages.toReversed()) {
-                if (messages.length === 2_000) break;
+                if (messages.length + chunks.length === 2_000) break;
                 if (
                   message.streaming ||
                   message.notification !== undefined ||
@@ -512,6 +513,12 @@ const make = Effect.gen(function* () {
                 bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
                 if (bytes > 4 * 1024 * 1024) break;
                 messages.push(imported);
+              }
+              if (chunks.length > 0) {
+                // Both import budgets favor recent messages. Keep the last exchange after the reports.
+                const user = messages.findIndex((message) => message.role === "user");
+                const assistant = messages.findIndex((message) => message.role === "assistant");
+                messages.splice(Math.max(user, assistant) + 1, 0, ...chunks);
               }
               return messages.reverse();
             }),
@@ -1289,10 +1296,12 @@ const make = Effect.gen(function* () {
         yield* ended.pipe(
           Stream.filter(
             (event) =>
-              event.type === "run.updated" &&
-              ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
-                event.payload.status,
-              ),
+              (event.type === "run.updated" &&
+                ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
+                  event.payload.status,
+                )) ||
+              // The sweep above skips archived threads, so their moves resume once unarchived.
+              event.type === "thread.unarchived",
           ),
           Stream.map((event) => event.threadId),
           Stream.merge(

@@ -140,7 +140,7 @@ export function handoffBudget(input: {
   );
 }
 
-const HANDOFF_COMMAND_OUTPUT_CHARS = 2_000;
+export const HANDOFF_COMMAND_OUTPUT_CHARS = 2_000;
 
 // Keep handed-off command evidence small so it cannot crowd out conversation; verdicts are at the tail.
 export function limitCommandOutput(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
@@ -310,9 +310,12 @@ export function selectHistory(input: {
   // tool activity, except the latest activity item (the newest outcome) and the latest file change.
   const isTurn = (message: OrchestrationV2HistoricalMessage) =>
     CONVERSATION_KINDS.has(message.kind);
-  tryAdd(messages.findLastIndex((message) => message.kind === "user_message"));
+  // A usage-limit resume is still history, but it carries no new user instruction.
+  const isInstruction = (message: OrchestrationV2HistoricalMessage) =>
+    message.kind === "user_message" && !message.usageLimitResume;
+  tryAdd(messages.findLastIndex(isInstruction));
   tryAdd(messages.findLastIndex((message) => message.kind === "assistant_message"));
-  tryAdd(messages.findIndex((message) => message.kind === "user_message"));
+  tryAdd(messages.findIndex(isInstruction));
   tryAdd(messages.findLastIndex((message) => !isTurn(message)));
   tryAdd(messages.findLastIndex((message) => message.kind === "file_change"));
   for (let index = messages.length - 1; index >= 0; index--) {

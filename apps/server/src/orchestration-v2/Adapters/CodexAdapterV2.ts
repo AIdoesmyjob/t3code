@@ -141,7 +141,12 @@ import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { codexAudioExtensions, isCodexAudio } from "../../provider/CodexAudio.ts";
+import {
+  codexAudioExtensions,
+  codexDecodedAudioBudget,
+  codexDecodedAudioBytes,
+  isCodexAudio,
+} from "../../provider/CodexAudio.ts";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -151,6 +156,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
 import {
   boundProviderEventForLogging,
@@ -222,7 +228,12 @@ function codexFileChangePatch(
     .map(({ path, kind, diff }) => {
       const oldPath = path;
       const newPath = (kind.type === "update" && kind.move_path) || path;
-      const git = `diff --git ${quotedPatchPath(`a/${oldPath}`)} ${quotedPatchPath(`b/${newPath}`)}\n`;
+      // Without Git's rename headers, Pierre shows a move as an edit of the new path.
+      const rename =
+        newPath === oldPath
+          ? ""
+          : `similarity index ${/^@@/m.test(diff) ? 0 : 100}%\nrename from ${quoteGitPatchPath(oldPath)}\nrename to ${quoteGitPatchPath(newPath)}\n`;
+      const git = `diff --git ${quotedPatchPath(`a/${oldPath}`)} ${quotedPatchPath(`b/${newPath}`)}\n${rename}`;
       if (kind.type === "update" && diff.startsWith("diff --git ")) return diff;
       if (kind.type === "update" && diff.startsWith("--- ")) return `${git}${diff}`;
       let hunks = diff;
@@ -237,7 +248,11 @@ function codexFileChangePatch(
       }
       const before = kind.type === "add" ? "/dev/null" : quotedPatchPath(`a/${oldPath}`);
       const after = kind.type === "delete" ? "/dev/null" : quotedPatchPath(`b/${newPath}`);
-      return `${git}--- ${before}\n+++ ${after}\n${hunks}`;
+      const mode =
+        kind.type === "update"
+          ? ""
+          : `${kind.type === "add" ? "new" : "deleted"} file mode 100644\n`;
+      return `${git}${mode}--- ${before}\n+++ ${after}\n${hunks}`;
     })
     .map((section) => (section.endsWith("\n") ? section : `${section}\n`))
     .join("");
@@ -1945,9 +1960,10 @@ function codexThreadRuntimeParams(input: {
               (input.mcpServerNames?.stdio ?? [])
                 // Codex can apply overlapping parent and child overrides in either order.
                 .filter((name) => !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`))
-                .map((name) => [
-                  `mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`,
-                  input.threadId,
+                .flatMap((name) => [
+                  [`mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`, input.threadId],
+                  // Codex gives each one a process group of its own; this tells its ports apart.
+                  [`mcp_servers.${name}.env.${PortScanner.AGENT_MCP_SERVER_ENV}`, "1"],
                 ]),
             ),
           }),
@@ -1990,7 +2006,12 @@ function codexUserMcpServers(
             args: [...server.transport.args],
             env: {
               ...mcpServerVariableRecord(server.transport.env),
-              ...(threadId === null ? {} : { [PortScanner.AGENT_THREAD_ENV]: threadId }),
+              ...(threadId === null
+                ? {}
+                : {
+                    [PortScanner.AGENT_THREAD_ENV]: threadId,
+                    [PortScanner.AGENT_MCP_SERVER_ENV]: "1",
+                  }),
             },
           }
         : {
@@ -2356,7 +2377,10 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     launchArgs: codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
-  const mergedEnvironment = yield* mergeProviderInstanceEnvironment(environment, hostEnvironment);
+  const mergedEnvironment = withCodexSqliteHome(
+    homeLayout,
+    yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
+  );
   return yield* makeCodexAdapterV2({
     instanceId,
     settings,
@@ -4580,10 +4604,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           function* (path: string, extension: string) {
             const file = yield* fileSystem.open(path);
             const size = Number((yield* file.stat).size);
-            return (yield* isCodexAudio(file, extension, size)) ? size : 0;
+            if (!(yield* isCodexAudio(file, extension, size))) return undefined;
+            return { size, decoded: yield* codexDecodedAudioBytes(file, extension, size) };
           },
           Effect.scoped,
-          Effect.orElseSucceed(() => 0),
+          Effect.orElseSucceed(() => undefined),
         );
 
         const toCodexInput = Effect.fn("CodexAdapterV2.toCodexInput")(function* (
@@ -4609,6 +4634,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           }
           let sendAudio: boolean | undefined;
           let audioBytes = 0;
+          let decodedAudioBytes = 0;
           for (const attachment of message.attachments) {
             if (isProviderNativeImageAttachment(attachment)) {
               inputItems.push(yield* resolveCodexAttachment(attachment));
@@ -4618,6 +4644,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const extension = attachmentFileExtension(attachment.name);
             if (!codexAudioExtensions.has(extension)) continue;
             sendAudio ??=
+              adapterOptions.resolveRuntime === undefined &&
               adapterOptions.models !== undefined &&
               (yield* adapterOptions.models).some(
                 (candidate) => candidate.slug === model && candidate.supportsAudioInput,
@@ -4628,13 +4655,14 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               attachment,
             });
             if (path === null) continue;
-            const size = yield* nativeAudioBytes(path, extension);
-            if (size === 0) continue;
-            audioBytes += size;
+            const audio = yield* nativeAudioBytes(path, extension);
+            if (audio === undefined) continue;
+            audioBytes += audio.size;
+            decodedAudioBytes += audio.decoded;
             inputItems.push({ type: "localAudio", path });
           }
           // Codex limits each local audio file to 50 MiB. Bound each request to that budget.
-          if (audioBytes > 50 * 1024 * 1024) {
+          if (audioBytes > 50 * 1024 * 1024 || decodedAudioBytes > codexDecodedAudioBudget) {
             return inputItems.filter((item) => item.type !== "localAudio");
           }
           if (inputItems.length === 0) {
@@ -5099,7 +5127,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               // A lone added or deleted file's contents can themselves look like a patch.
               diffStr:
                 item.changes.length > 1 ||
-                (firstChange.kind.type !== "update" && firstChange.diff.length > 0)
+                (firstChange.kind.type !== "update" && firstChange.diff.length > 0) ||
+                (firstChange.kind.type === "update" && Boolean(firstChange.kind.move_path))
                   ? codexFileChangePatch(item.changes)
                   : firstChange.diff,
               changes: item.changes.map((change) => {
@@ -7293,7 +7322,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               ...(ownRequest === undefined
                 ? { appName: described.appName }
                 : { pushHooks: ownRequest.pushHooks }),
-              options: described.options,
+              // Codex saves "always" only into config.toml, and T3's servers exist only as
+              // per-thread overrides, so that choice could never stick for them.
+              options: CODEX_T3_MCP_SERVERS.has(payload.serverName)
+                ? described.options.filter((option) => option.decision !== "acceptAlways")
+                : described.options,
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();
             yield* Ref.update(pendingRuntimeRequests, (current) => {

@@ -1,3 +1,4 @@
+import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
   isHostPath,
@@ -15,7 +16,7 @@ import {
   splitFilePathPosition,
 } from "./fileLinks.ts";
 
-export { decodeString as decodeMarkdownString } from "micromark-util-decode-string";
+export { decodeString as decodeMarkdownString };
 
 const RELATIVE_PATH_PREFIX_PATTERN = /^(~\/|\.{1,2}\/)/;
 // Escaped currency (`\$0.50`, `~\$235/mo`), not a rooted or home path.
@@ -1089,6 +1090,67 @@ export function maskMultilineCodeSpans(text: string): string {
     cursor = end;
   });
   return cursor === 0 ? text : masked + text.slice(cursor);
+}
+
+// Words and remark can pair a dollar in a filename with one in the destination or later text.
+// If a file link holds a math delimiter, escape it and the plain dollars of other intact links too.
+export function escapeFileLinkDollars(
+  text: string,
+  mathRanges: (linkStarts: Set<number>) => ReadonlyArray<{ start: number; end: number }>,
+) {
+  if (!text.includes("$") || !text.includes("](")) return null;
+  let source = "";
+  let cursor = 0;
+  // Backslash escapes in Windows destinations become path separators in Words.
+  const dollar = "&#36;";
+  const linkStarts = new Set<number>();
+  let needsEscape = false;
+  let ranges: ReadonlyArray<{ start: number; end: number }> | undefined;
+  let delimiters: Set<number> | undefined;
+  const offsets: number[] = [];
+  visitLinkTails(text, (href, from, to, start, image) => {
+    if (image) return;
+    const link = text.slice(start + 1, to);
+    const label = text.slice(start + 1, from - 1);
+    if (!link.includes("$") || label.includes("`")) return;
+    // Composer labels escape `_`, `*`, `&` and brackets in file names.
+    const shown = decodeString(label);
+    const matches = (path: string) =>
+      isMarkdownFileLinkLabel(label, path) || isMarkdownFileLinkLabel(shown, path);
+    const fileLink = matches(href) || matches(decodeString(href));
+    // A literal link inside math or raw HTML has no math delimiter of its own.
+    const formulas = (ranges ??= mathRanges(linkStarts));
+    const markers = (delimiters ??= new Set(
+      formulas.flatMap(({ start, end }) => [start, end - 1]),
+    ));
+    // Other links keep their formulas whole and give up only plain dollars.
+    const dollars = Array.from(
+      link.matchAll(/(?<!\\)(?:\\\\)*\$/g),
+      (match) => start + match.index + match[0].length,
+    ).filter(
+      (index) => fileLink || !formulas.some((range) => range.start <= index && index < range.end),
+    );
+    // Reparse can move an earlier closing dollar into a previously intact link.
+    if (dollars.some((index) => markers.has(index))) needsEscape = true;
+    else if (!linkStarts.has(start)) return;
+    for (const index of dollars) {
+      source += text.slice(cursor, index) + dollar;
+      offsets.push(source.length);
+      cursor = index + 1;
+    }
+  });
+  if (!needsEscape) return null;
+  const toOriginal = (offset: number) => {
+    let lo = 0;
+    let hi = offsets.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (offsets[mid]! <= offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return offset - lo * (dollar.length - 1);
+  };
+  return { source: source + text.slice(cursor), toOriginal };
 }
 
 export function extractMarkdownLinkHrefs(text: string): string[] {

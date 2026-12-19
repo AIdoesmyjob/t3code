@@ -1978,23 +1978,23 @@ describe("PiAdapterV2", () => {
     Effect.gen(function* () {
       const { fake, harness, thread } = yield* openPi();
       yield* beginTurn(thread, fake);
-      const patch = "--- a.ts\n+++ a.ts\n@@ -1 +1 @@\n-old\n+new\n";
+      const patch = "--- @a.ts\n+++ @a.ts\n@@ -1 +1 @@\n-old\n+new\n";
       const fc = (fileName: string, status: string) =>
         awaitItem(harness, "file_change", (i) => i.fileName === fileName && i.status === status);
       yield* fake.emitAll(
         pi.toolStart("call_edit", "edit", {
-          path: "a.ts",
+          path: "@a.ts",
           edits: [{ oldText: "old", newText: "new" }],
         }),
         pi.toolEnd(
           "call_edit",
           "edit",
-          textResult("Successfully replaced 1 block(s) in a.ts.", {
+          textResult("Successfully replaced 1 block(s) in @a.ts.", {
             details: { diff: "-1 old\n+1 new", patch, firstChangedLine: 1 },
           }),
         ),
-        pi.toolStart("call_write", "write", { path: "b.ts", content: "export {};\n" }),
-        pi.toolEnd("call_write", "write", textResult("Successfully wrote to b.ts")),
+        pi.toolStart("call_write", "write", { path: "@@b.ts", content: "export {};\n" }),
+        pi.toolEnd("call_write", "write", textResult("Successfully wrote to @@b.ts")),
         pi.toolStart("call_edit_failed", "edit", {
           path: "c.ts",
           edits: [{ oldText: "missing", newText: "new" }],
@@ -2003,8 +2003,11 @@ describe("PiAdapterV2", () => {
           isError: true,
         }),
       );
-      assert.equal((yield* fc("a.ts", "completed")).diffStr, patch);
-      assert.equal((yield* fc("b.ts", "completed")).newStr, "export {};\n");
+      assert.equal(
+        (yield* fc("a.ts", "completed")).diffStr,
+        "--- a.ts\n+++ a.ts\n@@ -1 +1 @@\n-old\n+new\n",
+      );
+      assert.equal((yield* fc("@b.ts", "completed")).newStr, "export {};\n");
       assert.equal((yield* fc("c.ts", "failed")).diffStr, "Could not find the text in c.ts.");
     }),
   );
@@ -2141,6 +2144,48 @@ describe("PiAdapterV2", () => {
       assert.deepInclude(completed.providerTurn.tokenUsage, {
         inputTokens: 50_668,
         cachedInputTokens: 40_101,
+      });
+    }),
+  );
+
+  piTest(
+    "records turnTokenUsage summed over every assistant message of the turn",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi();
+      yield* thread.startTurn("Hello pi");
+      yield* fake.takeRequest("prompt");
+      const assistantEnd = (usage: Record<string, number>) => ({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          provider: "anthropic",
+          model: "claude-haiku-4-5",
+          content: [],
+          usage,
+        },
+      });
+      // A tool call then the answer: two model requests in one turn.
+      yield* fake.emitAll(
+        pi.promptAck(),
+        pi.agentStart,
+        pi.assistantStart,
+        assistantEnd({ input: 10, cacheRead: 0, cacheWrite: 41_825, output: 130 }),
+        pi.assistantStart,
+        assistantEnd({ input: 8, cacheRead: 41_825, cacheWrite: 173, output: 46 }),
+        pi.agentEnd(),
+        pi.settled(),
+      );
+      const completed = yield* harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.status === "completed",
+      );
+      assert.deepInclude(completed.providerTurn.turnTokenUsage, {
+        usageScope: "main_agent",
+        usageStatus: "complete",
+        inputTokens: 83_841,
+        cachedInputTokens: 41_825,
+        cacheCreationTokens: 41_998,
+        outputTokens: 176,
       });
     }),
   );
@@ -2510,6 +2555,23 @@ describe("PiAdapterV2", () => {
         yield* fake.emit(pi.promptAck(data === undefined ? undefined : { data }));
         assert.equal((yield* turn.awaitTerminal()).status, "completed");
       }),
+  );
+
+  piTest(
+    "does not report an unread steer as delivered when Pi exits",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi();
+      const turn = yield* beginTurn(thread, fake);
+      fake.setStreaming(true);
+      const messageId = yield* turn.steer("Queued behind a tool");
+      yield* harness.awaitEventOf("steer.updated", (event) => event.status === "pending");
+      yield* fake.closeStdout;
+      assert.equal((yield* turn.awaitTerminal()).status, "failed");
+      assert.deepInclude(
+        yield* harness.awaitEventOf("steer.updated", (event) => event.status !== "pending"),
+        { messageId, status: "cancelled" },
+      );
+    }),
   );
 
   piTest(

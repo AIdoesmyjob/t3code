@@ -1799,6 +1799,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                     serverName,
                     mode: "form",
                     message,
+                    _meta: { persist: ["session", "always"] },
                     requestedSchema: { type: "object", properties: {} },
                   },
                 },
@@ -1846,6 +1847,12 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         );
         const item = card?.type === "turn_item.updated" ? card.turnItem : undefined;
         assert.deepInclude(item, { prompt: message });
+        const decisions =
+          item?.type === "approval_request"
+            ? (item.options ?? []).map((option) => option.decision)
+            : [];
+        assert.include(decisions, "acceptForSession");
+        assert.equal(decisions.includes("acceptAlways"), serverName === "deploys");
         if (expected.own) {
           assert.deepInclude(item, { pushHooks });
           assert.notProperty(item, "appName");
@@ -2818,15 +2825,20 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "features.concurrent_reasoning_summaries": true,
             "shell_environment_policy.set.T3CODE_THREAD_ID": `thread-${scenario}`,
             "mcp_servers.envprobe.env.T3CODE_THREAD_ID": `thread-${scenario}`,
+            "mcp_servers.envprobe.env.T3CODE_MCP_SERVER": "1",
             "mcp_servers.shared": {
               command: "node",
               args: ["shared.js"],
-              env: { SOURCE: "pilot", T3CODE_THREAD_ID: `thread-${scenario}` },
+              env: {
+                SOURCE: "pilot",
+                T3CODE_THREAD_ID: `thread-${scenario}`,
+                T3CODE_MCP_SERVER: "1",
+              },
             },
             "mcp_servers.managed": {
               command: "node",
               args: [],
-              env: { T3CODE_THREAD_ID: `thread-${scenario}` },
+              env: { T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" },
             },
             "mcp_servers.switched": { url: "https://example.com/mcp", http_headers: {} },
             "mcp_servers.remote.enabled": false,
@@ -4758,7 +4770,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const other = resolveAttachmentPath({ attachmentsDir, attachment: file })!;
         // Mono 16-bit PCM. Extend the file with silence without allocating 50 MiB.
         const header = Buffer.from(
-          "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+          "524946460000000057415645666d74201000000001000100c05d000080bb0000020010006461746100000000",
           "hex",
         );
         header.writeUInt32LE(wavSize - 8, 4);
@@ -4809,6 +4821,158 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           message: { ...turn.message, attachments: [wav, file] },
         });
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 five 16 kHz recordings fit in 50 MiB on disk but not Codex's decoded budget
+  it.effect("keeps a batch over Codex's decoded audio budget out of native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      const dataBytes = 288 * 16_000 * 2;
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes: dataBytes + 44,
+      }));
+      const header = Buffer.from(
+        "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+        "hex",
+      );
+      header.writeUInt32LE(dataBytes + 36, 4);
+      header.writeUInt32LE(dataBytes, 40);
+      for (const clip of clips) {
+        const path = resolveAttachmentPath({ attachmentsDir, attachment: clip })!;
+        yield* fs.writeFile(path, header);
+        yield* fs.truncate(path, dataBytes + 44);
+      }
+      const harness = yield* makeCodexReplayHarness(
+        makeCodexReplayTranscript({
+          scenario: "codex-wav-batch-0",
+          entries: codexReplayPreamble({
+            nativeThreadId: "wav-thread",
+            nativeTurnId: "wav-turn",
+            prompt: clips
+              .map(
+                (clip) =>
+                  `[Attached file "${clip.name}" is saved at: ${resolveAttachmentPath({ attachmentsDir, attachment: clip })!}]`,
+              )
+              .join("\n\n"),
+            attachments: [],
+          }),
+        }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+        undefined,
+        attachmentsDir,
+      );
+      const turn = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("wav-attempt"),
+        text: "",
+      });
+      yield* harness.runtime.startTurn({
+        ...turn,
+        message: { ...turn.message, attachments: clips },
+      });
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 chunks before the audio data must not count toward the decoded budget
+  it.effect("sends a batch just under Codex's decoded audio budget as native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      // Five clips decode to 67,108,800 bytes, 64 under the budget.
+      const dataBytes = 4_473_920 * 2;
+      const junkBytes = 512 * 1024;
+      const fmt = Buffer.from("666d74201000000001000100803e0000007d000002001000", "hex");
+      const junk = Buffer.alloc(8);
+      junk.write("JUNK", 0, "latin1");
+      junk.writeUInt32LE(junkBytes, 4);
+      const data = Buffer.from("6461746100000000", "hex");
+      data.writeUInt32LE(dataBytes, 4);
+      const riff = Buffer.from("524946460000000057415645", "hex");
+      const sizeBytes =
+        riff.length + fmt.length + junk.length + junkBytes + data.length + dataBytes;
+      riff.writeUInt32LE(sizeBytes - 8, 4);
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes,
+      }));
+      const paths = clips.map((clip) =>
+        resolveAttachmentPath({ attachmentsDir, attachment: clip })!,
+      );
+      for (const path of paths) {
+        yield* fs.writeFile(path, Buffer.concat([riff, fmt, junk, Buffer.alloc(junkBytes), data]));
+        yield* fs.truncate(path, sizeBytes);
+      }
+      const harness = yield* makeCodexReplayHarness(
+        makeCodexReplayTranscript({
+          scenario: "codex-wav-batch-1",
+          entries: codexReplayPreamble({
+            nativeThreadId: "wav-thread",
+            nativeTurnId: "wav-turn",
+            prompt: clips
+              .map(
+                (clip) =>
+                  `[Attached file "${clip.name}" is saved at: ${resolveAttachmentPath({ attachmentsDir, attachment: clip })!}]`,
+              )
+              .join("\n\n"),
+            attachments: paths.map((path) => ({ type: "localAudio" as const, path })),
+          }),
+        }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+        undefined,
+        attachmentsDir,
+      );
+      const turn = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("wav-attempt"),
+        text: "",
+      });
+      yield* harness.runtime.startTurn({
+        ...turn,
+        message: { ...turn.message, attachments: clips },
+      });
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   // regression: #45895 with no effort selected, Codex fell back to config.toml's effort (`none`)
@@ -13308,16 +13472,21 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           fileChanges[0]?.diffStr,
           [
             'diff --git "a//w/c.ts" "b//w/d.ts"',
+            "similarity index 0%",
+            "rename from /w/c.ts",
+            "rename to /w/d.ts",
             '--- "a//w/c.ts"',
             '+++ "b//w/d.ts"',
             "@@",
             'diff --git "a//w/e.ts" "b//w/e.ts"',
+            "deleted file mode 100644",
             '--- "a//w/e.ts"',
             "+++ /dev/null",
             "@@ -1,1 +0,0 @@",
             "-gone",
             "\\ No newline at end of file",
             'diff --git "a//w/a.ts" "b//w/a.ts"',
+            "new file mode 100644",
             "--- /dev/null",
             '+++ "b//w/a.ts"',
             "@@ -0,0 +1,1 @@",
@@ -13338,6 +13507,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const { harness } = yield* startApprovalTurn("file-change-single-patch-contents", [
           fileChange("started", nativeTurnId, "patch-a", changes),
           fileChange("completed", nativeTurnId, "patch-a", changes),
+          fileChange("started", nativeTurnId, "moved", [renameC]),
+          fileChange("completed", nativeTurnId, "moved", [renameC]),
           turnCompleted(nativeTurnId),
         ]);
         yield* harness.firstTerminal;
@@ -13350,6 +13521,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.deepEqual(diffStrs, [
           [
             'diff --git "a//w/note.patch" "b//w/note.patch"',
+            "new file mode 100644",
             "--- /dev/null",
             '+++ "b//w/note.patch"',
             "@@ -0,0 +1,4 @@",
@@ -13357,6 +13529,16 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "++++ b//w/note.patch",
             "+@@ -0,0 +1 @@",
             "++payload",
+            "",
+          ].join("\n"),
+          [
+            'diff --git "a//w/c.ts" "b//w/d.ts"',
+            "similarity index 0%",
+            "rename from /w/c.ts",
+            "rename to /w/d.ts",
+            '--- "a//w/c.ts"',
+            '+++ "b//w/d.ts"',
+            "@@",
             "",
           ].join("\n"),
         ]);
