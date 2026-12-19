@@ -4770,7 +4770,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const other = resolveAttachmentPath({ attachmentsDir, attachment: file })!;
         // Mono 16-bit PCM. Extend the file with silence without allocating 50 MiB.
         const header = Buffer.from(
-          "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+          "524946460000000057415645666d74201000000001000100c05d000080bb0000020010006461746100000000",
           "hex",
         );
         header.writeUInt32LE(wavSize - 8, 4);
@@ -4821,6 +4821,158 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           message: { ...turn.message, attachments: [wav, file] },
         });
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 five 16 kHz recordings fit in 50 MiB on disk but not Codex's decoded budget
+  it.effect("keeps a batch over Codex's decoded audio budget out of native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      const dataBytes = 288 * 16_000 * 2;
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes: dataBytes + 44,
+      }));
+      const header = Buffer.from(
+        "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+        "hex",
+      );
+      header.writeUInt32LE(dataBytes + 36, 4);
+      header.writeUInt32LE(dataBytes, 40);
+      for (const clip of clips) {
+        const path = resolveAttachmentPath({ attachmentsDir, attachment: clip })!;
+        yield* fs.writeFile(path, header);
+        yield* fs.truncate(path, dataBytes + 44);
+      }
+      const harness = yield* makeCodexReplayHarness(
+        makeCodexReplayTranscript({
+          scenario: "codex-wav-batch-0",
+          entries: codexReplayPreamble({
+            nativeThreadId: "wav-thread",
+            nativeTurnId: "wav-turn",
+            prompt: clips
+              .map(
+                (clip) =>
+                  `[Attached file "${clip.name}" is saved at: ${resolveAttachmentPath({ attachmentsDir, attachment: clip })!}]`,
+              )
+              .join("\n\n"),
+            attachments: [],
+          }),
+        }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+        undefined,
+        attachmentsDir,
+      );
+      const turn = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("wav-attempt"),
+        text: "",
+      });
+      yield* harness.runtime.startTurn({
+        ...turn,
+        message: { ...turn.message, attachments: clips },
+      });
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 chunks before the audio data must not count toward the decoded budget
+  it.effect("sends a batch just under Codex's decoded audio budget as native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      // Five clips decode to 67,108,800 bytes, 64 under the budget.
+      const dataBytes = 4_473_920 * 2;
+      const junkBytes = 512 * 1024;
+      const fmt = Buffer.from("666d74201000000001000100803e0000007d000002001000", "hex");
+      const junk = Buffer.alloc(8);
+      junk.write("JUNK", 0, "latin1");
+      junk.writeUInt32LE(junkBytes, 4);
+      const data = Buffer.from("6461746100000000", "hex");
+      data.writeUInt32LE(dataBytes, 4);
+      const riff = Buffer.from("524946460000000057415645", "hex");
+      const sizeBytes =
+        riff.length + fmt.length + junk.length + junkBytes + data.length + dataBytes;
+      riff.writeUInt32LE(sizeBytes - 8, 4);
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes,
+      }));
+      const paths = clips.map((clip) =>
+        resolveAttachmentPath({ attachmentsDir, attachment: clip })!,
+      );
+      for (const path of paths) {
+        yield* fs.writeFile(path, Buffer.concat([riff, fmt, junk, Buffer.alloc(junkBytes), data]));
+        yield* fs.truncate(path, sizeBytes);
+      }
+      const harness = yield* makeCodexReplayHarness(
+        makeCodexReplayTranscript({
+          scenario: "codex-wav-batch-1",
+          entries: codexReplayPreamble({
+            nativeThreadId: "wav-thread",
+            nativeTurnId: "wav-turn",
+            prompt: clips
+              .map(
+                (clip) =>
+                  `[Attached file "${clip.name}" is saved at: ${resolveAttachmentPath({ attachmentsDir, attachment: clip })!}]`,
+              )
+              .join("\n\n"),
+            attachments: paths.map((path) => ({ type: "localAudio" as const, path })),
+          }),
+        }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+        undefined,
+        attachmentsDir,
+      );
+      const turn = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("wav-attempt"),
+        text: "",
+      });
+      yield* harness.runtime.startTurn({
+        ...turn,
+        message: { ...turn.message, attachments: clips },
+      });
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   // regression: #45895 with no effort selected, Codex fell back to config.toml's effort (`none`)
