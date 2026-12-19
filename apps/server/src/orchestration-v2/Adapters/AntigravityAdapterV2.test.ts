@@ -376,7 +376,7 @@ interface OpenAgyOptions {
   readonly ensureThread?: boolean;
   readonly runtime?:
     | FakeAcpRuntimeOptions
-    | ((index: number, input: AntigravityAdapterRuntimeInput) => FakeAcpRuntimeOptions);
+    | ((index: number, input: AntigravityAdapterV2RuntimeInput) => FakeAcpRuntimeOptions);
 }
 
 const openAgyHarness = Effect.fn("openAgyHarness")(function* (options: OpenAgyOptions = {}) {
