@@ -151,6 +151,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
 import {
   boundProviderEventForLogging,
@@ -2371,7 +2372,10 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     launchArgs: codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
-  const mergedEnvironment = yield* mergeProviderInstanceEnvironment(environment, hostEnvironment);
+  const mergedEnvironment = withCodexSqliteHome(
+    homeLayout,
+    yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
+  );
   return yield* makeCodexAdapterV2({
     instanceId,
     settings,
