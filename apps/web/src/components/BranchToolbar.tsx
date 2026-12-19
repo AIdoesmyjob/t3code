@@ -14,7 +14,7 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import { FolderGit2Icon, FolderGitIcon, FolderIcon, ScaleIcon } from "lucide-react";
 import {
   Fragment,
   type Ref,
@@ -46,7 +46,6 @@ import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject } from "../state/entities";
 import { environmentThreadShells } from "../state/threads";
 import {
-  ADD_TO_MACHINE_LABEL_CLASS,
   type EnvMode,
   type EnvironmentOption,
   type PreviousWorktreeSeed,
@@ -63,6 +62,7 @@ import {
   type BranchToolbarBranchSelectorHandle,
 } from "./BranchToolbarBranchSelector";
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
+import { Badge } from "./ui/badge";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
@@ -84,9 +84,6 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
   MenuTrigger,
 } from "./ui/menu";
 import { Separator } from "./ui/separator";
@@ -489,33 +486,25 @@ const RunContextSelector = memo(function RunContextSelector({
                   );
                 })}
               </MenuRadioGroup>
-              {addTargets.length > 0 ? (
-                <MenuSub>
-                  <MenuSubTrigger>
-                    <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                      <PlusIcon className="size-3" />
-                      <span className="min-w-0 truncate">
-                        <T>Add to another machine</T>
-                      </span>
+              {addTargets.map((target) => (
+                <MenuItem
+                  key={target.environmentId}
+                  disabled={envLocked}
+                  onClick={() => onAddToMachine(target.environmentId)}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <EnvironmentMachineIcon
+                      kind={target.machine}
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(target.label)}>
+                      {target.label}
                     </span>
-                  </MenuSubTrigger>
-                  <MenuSubPopup {...(!isPanel ? composerFloatingLayerProps : {})}>
-                    {addTargets.map((target) => (
-                      <MenuItem
-                        key={target.environmentId}
-                        onClick={() => onAddToMachine(target.environmentId)}
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={target.machine} className="size-3" />
-                          <span className="min-w-0 truncate" dir={textDirection(target.label)}>
-                            {target.label}
-                          </span>
-                        </span>
-                      </MenuItem>
-                    ))}
-                  </MenuSubPopup>
-                </MenuSub>
-              ) : null}
+                    {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only */}
+                    <Badge variant="outline">Sets up</Badge>
+                  </span>
+                </MenuItem>
+              ))}
             </MenuGroup>
             {showWorkspaceMenu ? <MenuSeparator /> : null}
           </>
@@ -815,7 +804,11 @@ export const BranchToolbar = memo(function BranchToolbar({
   const cloneTargets = useAddProjectTargets(activeProject, availableEnvironments);
   const addTargets = machineLocked ? [] : cloneTargets;
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
-    openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
+    openAddProjectToMachine({
+      projectRef: activeProjectRef,
+      targetEnvironmentId,
+      auto: targetEnvironmentId !== null,
+    });
   // A project on one machine still gets the picker when it can be added to another.
   const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
   const showEnvironmentPicker =

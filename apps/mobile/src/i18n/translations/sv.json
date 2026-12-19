@@ -14395,5 +14395,14 @@
   "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
+  "a6bee4c3deed81f3": "This phone",
+  "f6737ab2f0520c04": "Stop reading aloud",
+  "0eceb5780908eb6c": "Read aloud",
+  "eab2bc84cda65a40": "Det gick inte att logga in. Kontrollera parkopplingskoden och inloggningen till gatewayen.",
+  "53afb19dd5d4c24a": "Det gick inte att koppla från länkade miljöer. Försök igen.",
+  "00960a7e84bfb182": "Koppla från länkade miljöer",
+  "67188fcfac4d9eec": "Anslut den här telefonen till datorerna som är länkade här med en parkopplingskod från den här miljön.",
+  "b67865fd16914cde": "Parkopplingskod för länkade miljöer",
+  "dcb37f1f6878146d": "Anslut länkade miljöer"
 }

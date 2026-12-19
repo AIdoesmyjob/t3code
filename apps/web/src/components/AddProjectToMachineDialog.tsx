@@ -22,7 +22,7 @@ import {
   withoutRemoteUrlCredentials,
 } from "@t3tools/shared/cloneUrl";
 import { ArrowRightIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMessages, T, useGT, Var, plural, part } from "gt-react";
 import { create } from "zustand";
 
@@ -35,12 +35,13 @@ import {
   COPYABLE_FILE_MAX_BYTES,
   addProjectToMachine,
   isDefaultCopiedFile,
+  copyLocalProjectToMachine,
 } from "../lib/addProjectToMachine";
 import { formatBytes } from "../lib/formatBytes";
 import { seedDraftModelSelection } from "../lib/seedDraftModelSelection";
 import { newProjectId } from "../lib/utils";
 import { readProject, subscribeProject, useProject } from "../state/entities";
-import { useEnvironments } from "../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { holdProjectCloneToasts, silenceProjectCloneToasts } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
@@ -68,6 +69,8 @@ interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
   readonly targetEnvironmentId: EnvironmentId | null;
   readonly onReady?: (target: ScopedProjectRef) => void;
+  /** Starts at once with the defaults and opens the dialog only if that fails. */
+  readonly auto?: boolean;
 }
 
 const useRequest = create<{ request: AddProjectToMachineRequest | null; session: number }>(() => ({
@@ -109,6 +112,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const handleNewThread = useNewThreadHandler();
   const { draftId: routeDraftId } = useParams({ strict: false });
   const { environments } = useEnvironments();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const logicalEnvironments = useLogicalProjectEnvironments(project, false);
   const availableTargets = useAddProjectTargets(project, logicalEnvironments);
   const targets = request.onReady
@@ -133,19 +137,23 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const remoteUrl =
     (protocol === "ssh" ? sshUrl : protocol === "https" ? httpsUrl : null) ?? sourceUrl;
 
+  // A project without a git remote travels as a copy of its folder.
+  const isLocal = sourceUrl.length === 0;
   const targetEnvironment = environments.find((env) => env.environmentId === target?.environmentId);
   const defaultPath = getCloneDestinationPath(
     getAddProjectInitialQuery(targetEnvironment?.serverConfig?.settings.addProjectBaseDirectory),
-    getCloneDirectoryPath(
-      sourceUrl,
-      targetEnvironment?.serverConfig?.settings.ghqCloneLayout === true,
-    ),
+    isLocal
+      ? (project?.workspaceRoot.split(/[/\\]/).findLast((part) => part.length > 0) ?? "project")
+      : getCloneDirectoryPath(
+          sourceUrl,
+          targetEnvironment?.serverConfig?.settings.ghqCloneLayout === true,
+        ),
   );
   const [pathOverride, setPathOverride] = useState<string | null>(null);
   const destinationPath = pathOverride ?? defaultPath;
 
   const capabilities = source?.serverConfig?.environment.capabilities;
-  const canListFiles = capabilities?.ignoredFileListing === true;
+  const canListFiles = !isLocal && capabilities?.ignoredFileListing === true;
   const canSearchFiles = canListFiles && capabilities?.ignoredFileSearch === true;
   const allIgnoredFiles = useEnvironmentQuery(
     project && canListFiles
@@ -237,6 +245,34 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     }
     setSubmitting(true);
     setError(null);
+    if (isLocal) {
+      // Checked outside the try: React Compiler can't lower a throw inside try/catch.
+      if (primaryEnvironmentId === null) {
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+        setError("This page is not signed in to T3 Code.");
+        setSubmitting(false);
+        return;
+      }
+      try {
+        const projectId = await copyLocalProjectToMachine({
+          hostEnvironmentId: primaryEnvironmentId,
+          source: { environmentId: project.environmentId, cwd: project.workspaceRoot },
+          target: { environmentId: target.environmentId, label: target.label },
+          projectId: newProjectId(),
+          title: project.title,
+          destinationPath: destinationPath.trim(),
+        });
+        if (useRequest.getState().request === request) {
+          close();
+          openClonedProject(scopeProjectRef(target.environmentId, projectId));
+        }
+      } catch (cause) {
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+        setError(cause instanceof Error ? cause.message : "Could not copy the project.");
+        setSubmitting(false);
+      }
+      return;
+    }
     const requestedId = newProjectId();
     // The clone list can arrive before the start reply.
     const releaseToastHold = holdProjectCloneToasts(
@@ -275,6 +311,24 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     releaseToastHold();
   };
 
+  // Only Run on supplies an explicit machine. Once we show the picker, stay
+  // in manual mode even if the machine reconnects or the user clears an error.
+  const [auto, setAuto] = useState(request.auto === true && request.targetEnvironmentId !== null);
+  const autoStarted = useRef(false);
+  if (auto && error !== null) {
+    setAuto(false);
+  } else if (auto && !submitting && target?.environmentId !== request.targetEnvironmentId) {
+    setAuto(false);
+    setError(gt`The selected machine is unavailable. Choose a destination to continue.`);
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one automatic start per request, once its inputs have loaded
+  useEffect(() => {
+    if (!auto || autoStarted.current || unavailable) return;
+    autoStarted.current = true;
+    void submit();
+  });
+  if (auto && error === null) return null;
+
   return (
     <Dialog
       open
@@ -295,10 +349,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               <T>Add to another machine</T>
             </DialogTitle>
             <DialogDescription>
-              <T>
-                Clone <Var>{project?.repositoryIdentity?.displayName ?? project?.title}</Var> and
-                bring the local files git does not track.
-              </T>
+              {isLocal ? (
+                gt`Copy the ${{ project: project?.title ?? "project" }} folder, which has no git remote, to the other machine.`
+              ) : (
+                <T>
+                  Clone <Var>{project?.repositoryIdentity?.displayName ?? project?.title}</Var> and
+                  bring the local files git does not track.
+                </T>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -318,8 +376,8 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 </span>
               </div>
               <div className="flex w-28 flex-col items-center gap-0.5 text-muted-foreground text-xs">
-                {/* oxlint-disable-next-line t3code/no-untranslated-copy -- git command name */}
-                <span>git clone</span>
+                {/* oxlint-disable-next-line t3code/no-untranslated-copy -- command names */}
+                <span>{isLocal ? "copy folder" : "git clone"}</span>
                 <span className="flex w-full items-center">
                   <span className="h-px flex-1 bg-border" />
                   <ArrowRightIcon className="-ms-1 size-3.5" aria-hidden />
@@ -383,27 +441,31 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label>
-                <T>Clone over</T>
-              </Label>
-              {sshUrl && httpsUrl ? (
-                <ToggleGroup
-                  aria-label={gt`Clone protocol`}
-                  value={protocol ? [protocol] : []}
-                  onValueChange={(next) => {
-                    const value = next[0];
-                    if (value !== "ssh" && value !== "https") return;
-                    setProtocol(value);
-                    setError(null);
-                  }}
-                >
-                  <Toggle value="ssh">SSH</Toggle>
-                  <Toggle value="https">HTTPS</Toggle>
-                </ToggleGroup>
-              ) : null}
-              <span className="truncate font-mono text-muted-foreground text-xs">{remoteUrl}</span>
-            </div>
+            {isLocal ? null : (
+              <div className="flex flex-col gap-1.5">
+                <Label>
+                  <T>Clone over</T>
+                </Label>
+                {sshUrl && httpsUrl ? (
+                  <ToggleGroup
+                    aria-label={gt`Clone protocol`}
+                    value={protocol ? [protocol] : []}
+                    onValueChange={(next) => {
+                      const value = next[0];
+                      if (value !== "ssh" && value !== "https") return;
+                      setProtocol(value);
+                      setError(null);
+                    }}
+                  >
+                    <Toggle value="ssh">SSH</Toggle>
+                    <Toggle value="https">HTTPS</Toggle>
+                  </ToggleGroup>
+                ) : null}
+                <span className="truncate font-mono text-muted-foreground text-xs">
+                  {remoteUrl}
+                </span>
+              </div>
+            )}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-path`}>
@@ -529,9 +591,13 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             <Button type="submit" disabled={unavailable || submitting}>
               {submitting
                 ? gt`Starting…`
-                : target
-                  ? gt`Clone to ${{ machine: target.label }}`
-                  : gt`Clone to machine`}
+                : isLocal
+                  ? target
+                    ? gt`Copy to ${{ machine: target.label }}`
+                    : gt`Copy to machine`
+                  : target
+                    ? gt`Clone to ${{ machine: target.label }}`
+                    : gt`Clone to machine`}
             </Button>
           </DialogFooter>
         </form>
