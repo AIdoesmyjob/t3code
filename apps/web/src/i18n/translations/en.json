@@ -6252,6 +6252,12 @@
   "36d30c17a8318d98": "This connection needs the relay configuration permission to configure T3 Connect.",
   "4dab407e4b5bb516": "Choose a folder on the other machine.",
   "36ece9a6a959f73c": "Could not start the clone.",
+  "669f43606deead4b": "The selected machine is unavailable. Choose a destination to continue.",
+  "a8ab9eb45f577177": [
+    "Copy the ",
+    ["project"],
+    " folder, which has no git remote, to the other machine."
+  ],
   "26ae99e654c28a70": "This machine",
   "33571d2ca388952b": "no files",
   "d5764e8fa31ebfde": [
@@ -6297,6 +6303,8 @@
     ]
   ],
   "3d7a303d3e2151e2": "Starting…",
+  "c42e7d621140f6d9": ["Copy to ", ["machine"]],
+  "5e4586cdf3e8298f": "Copy to machine",
   "e49538809b0d2537": ["Clone to ", ["machine"]],
   "302c4be415537a44": "Clone to machine",
   "db8a12ebaa37d796": "Over 1 MB",
@@ -11983,6 +11991,7 @@
   "2b998f08a74ca924": "Stream failed.",
   "a9c9ac8d192e9ac8": "Connecting video…",
   "5a0a2b331e23188f": "Flat",
+  "690dc405194380ec": "View only. Agents control this phone with phone_command.",
   "27333e09aaf7ce13": "Waiting for device video…",
   "ff9d14c71cfe9ba0": "Agent device",
   "ad766ee78d4207ae": [["tool"], ": version ", ["version"], ". Show details"],
@@ -22598,6 +22607,8 @@
   "eeb1387135b7fac1": "Timed out waiting for authenticated session after bootstrap.",
   "aee0d3fc14ca731a": "Enter a pairing token to continue.",
   "819c3ca502415a0b": "The local environment is disabled.",
+  "e8e374030158bf9f": "Stop reading aloud",
+  "c498a231735881d7": "Read aloud",
   "79183ccad52902e4": "Terminal input",
   "44d5235a44eca3e1": "Terminal scrollback",
   "b10c32722fb81062": ["Slide ", ["number"]],
