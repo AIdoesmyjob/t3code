@@ -2442,7 +2442,6 @@ it.effect(
     }),
 );
 
-
 it.effect(
   "ProviderSessionManagerV2 marks a shared session stopped after its last thread idle-unloads",
   () =>

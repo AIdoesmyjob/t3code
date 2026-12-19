@@ -1102,7 +1102,7 @@ export const layerWithOptions = (
 
       const writeIdleDetachEvent = Effect.fn("ProviderSessionManager.writeIdleDetachEvent")(
         function* (input: {
-          readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
+          readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
           readonly threadId: ThreadId;
         }) {
           yield* eventSink.write({ events: [yield* makeIdleDetachEvent(input)] });
