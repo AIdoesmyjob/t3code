@@ -20,9 +20,8 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
-import { msg, T, Var } from "gt-react";
+import { mSource, msg, T, Var } from "gt-react";
 import {
   CircleDashedIcon,
   CircleStopIcon,
@@ -34,10 +33,11 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { Fragment } from "react";
-import { m, type MessageResolver } from "~/i18n/messages";
-import { tickTextContent } from "~/lib/tickTextContent";
+import type { MessageResolver } from "~/i18n/messages";
+import { tickLiveDuration } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
-import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
+import { BackgroundWorkDetailsPanel, BackgroundWorkDetailsTrigger } from "./BackgroundWorkDetails";
+import { UserExclamationIcon } from "../UserExclamationIcon";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -52,7 +52,6 @@ export function extensionStatusBannerItem(
     id: "pi-extension-status",
     variant: "default",
     icon: <span>▸</span>,
-    // oxlint-disable-next-line t3code/no-dot-separated-text -- Main's Pi extension status line; the redesign restyles it later.
     title: <output>{`Pi · ${statuses.map((status) => status.text).join(" · ")}`}</output>,
   };
 }
@@ -69,7 +68,7 @@ export function childInputNowItem(
       intent?: SideThreadOpenIntent,
     ) => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
   const { childThreadInputs, onOpenThread } = input;
   const first = childThreadInputs[0];
@@ -107,9 +106,7 @@ export function childInputNowItem(
       </Fragment>
     )),
     actions: (
-      <Button
-        size="xs"
-        variant="ghost-muted"
+      <InlineButton
         onClick={(event) =>
           onOpenThread(
             first.id,
@@ -119,7 +116,7 @@ export function childInputNowItem(
         }
       >
         {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
-      </Button>
+      </InlineButton>
     ),
   };
 }
@@ -134,7 +131,7 @@ export function goalNowItem(
     readonly isWorking: boolean;
     readonly onSendCommand: (text: string, failureMessage: string) => Promise<void>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadNowItem {
   const { isWorking, onSendCommand } = input;
   const presentation = presentProviderGoal(input.goal, isWorking, resolve);
@@ -148,11 +145,9 @@ export function goalNowItem(
     icon: <TargetIcon />,
     title: (
       <Popover>
-        <PopoverTrigger openOnHover render={<InlineButton className="min-w-0 max-w-full" />}>
-          <span className="min-w-0 truncate">
-            {presentation.title}
-            {presentation.usage === null ? null : <> {presentation.usage}</>}
-          </span>
+        <PopoverTrigger openOnHover render={<InlineButton />}>
+          {presentation.title}
+          {presentation.usage === null ? null : ` · ${presentation.usage}`}
         </PopoverTrigger>
         <PopoverPopup
           side="top"
@@ -160,7 +155,7 @@ export function goalNowItem(
           padding="compact"
           aria-label={resolve(msg("Goal objective"))}
         >
-          <p className="whitespace-pre-wrap wrap-anywhere text-body">{presentation.objective}</p>
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm">{presentation.objective}</p>
         </PopoverPopup>
       </Popover>
     ),
@@ -168,23 +163,23 @@ export function goalNowItem(
     actions: controls.canClear ? (
       <>
         {controls.canResume ? (
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            onClick={() =>
-              void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
-            }
-          >
-            <T context="verb, resumes the goal">Resume</T>
-          </Button>
+          <>
+            <InlineButton
+              onClick={() =>
+                void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
+              }
+            >
+              <T context="verb, resumes the goal">Resume</T>
+            </InlineButton>
+            <span aria-hidden>·</span>
+          </>
         ) : null}
-        <Button
-          size="xs"
-          variant="ghost-muted"
+        <InlineButton
+          tone="muted"
           onClick={() => void onSendCommand("/goal clear", resolve(msg("Failed to clear goal.")))}
         >
           <T context="verb, clears the goal">Clear</T>
-        </Button>
+        </InlineButton>
       </>
     ) : undefined,
   };
@@ -192,6 +187,7 @@ export function goalNowItem(
 
 /** A Stop the provider has not finished; Force stop once it stops answering. */
 export function runStopNowItem(input: {
+  readonly resolve: MessageResolver;
   readonly threadId: ThreadId;
   readonly stop: RunStopPresentation;
   readonly canForceStop: boolean;
@@ -217,45 +213,61 @@ export function runStopNowItem(input: {
     ) : undefined,
     actions: (
       <>
-        <span
-          ref={tickTextContent(
-            (nowMs) => formatDuration(Math.max(1_000, nowMs - requestedAtMs), m),
-            true,
-          )}
-          className="tabular-nums"
-        />
+        <span ref={tickLiveDuration(requestedAtMs, input.resolve)} className="tabular-nums" />
         {unresponsive && input.canForceStop ? (
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            disabled={input.forceStopping}
-            onClick={input.onForceStop}
-          >
+          <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
             {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
-          </Button>
+          </InlineButton>
         ) : null}
       </>
     ),
   };
 }
 
-/** Background commands and subagents, for the end of the timeline. */
-export function backgroundWorkNowItem(
-  input: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
-    readonly turnItems: ThreadStructure["turnItems"];
-    readonly stopDisabled: boolean;
-    readonly stopping: boolean;
-    readonly onStop: () => Promise<void>;
-    readonly onOpenThread: (
-      threadId: ThreadId,
-      environmentId?: EnvironmentId,
-      intent?: SideThreadOpenIntent,
-    ) => void;
-  },
-  resolve: MessageResolver = m,
+/**
+ * Background commands and subagents, for the end of the timeline. Work only the user can finish
+ * gets its own line, so it never hides among dev servers and watchers.
+ */
+export function backgroundWorkNowItems(
+  input: BackgroundWorkNowInput,
+  resolve: MessageResolver = mSource,
+): { readonly userAction: ThreadNowItem | null; readonly background: ThreadNowItem | null } {
+  const forUser = input.tasks.filter((task) => task.needsUserAction === true);
+  const background = input.tasks.filter((task) => task.needsUserAction !== true);
+  return {
+    // One Stop interrupts the whole run, so it goes on one line only.
+    userAction: backgroundWorkNowItem(
+      { ...input, tasks: forUser, showStop: background.length === 0 },
+      true,
+      resolve,
+    ),
+    background: backgroundWorkNowItem(
+      { ...input, tasks: background, showStop: true },
+      false,
+      resolve,
+    ),
+  };
+}
+
+interface BackgroundWorkNowInput {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly turnItems: ThreadStructure["turnItems"];
+  readonly stopDisabled: boolean;
+  readonly stopping: boolean;
+  readonly onStop: () => Promise<void>;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
+}
+
+function backgroundWorkNowItem(
+  input: BackgroundWorkNowInput & { readonly showStop: boolean },
+  forUser: boolean,
+  resolve: MessageResolver,
 ): ThreadNowItem | null {
   const { onOpenThread } = input;
   const presentation = presentPendingBackgroundWork(input.tasks, resolve);
@@ -294,20 +306,39 @@ export function backgroundWorkNowItem(
   const isCommand = (row: (typeof rows)[number]) => row.task.kind !== "subagent";
   const startedAtMs = only?.startedAtMs ?? null;
   return {
-    id: `background-work:${input.threadId}`,
-    icon: rows.every(isCommand) ? <TerminalIcon /> : <CircleDashedIcon />,
-    title:
-      only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
-        <>
-          {presentation.waiting
-            ? resolve(msg({ context: "status of background work" })`Waiting`)
-            : resolve(msg({ context: "status of background work" })`Running`)}{" "}
-          {only.label}
-        </>
-      ) : (
-        presentation.title
-      ),
-    description: only ? (
+    id: `${forUser ? "user-action" : "background-work"}:${input.threadId}`,
+    icon: forUser ? (
+      <UserExclamationIcon className="text-info-foreground" />
+    ) : rows.every(isCommand) ? (
+      <TerminalIcon />
+    ) : (
+      <CircleDashedIcon />
+    ),
+    title: forUser ? (
+      <T>Waiting on you</T>
+    ) : only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
+      <>
+        {presentation.waiting ? (
+          <T>
+            Waiting · <Var>{only.label}</Var>
+          </T>
+        ) : (
+          <T>
+            Running · <Var>{only.label}</Var>
+          </T>
+        )}
+      </>
+    ) : (
+      presentation.title
+    ),
+    description: forUser ? (
+      compactBackgroundWorkLabels(rows, resolve).map((row, index) => (
+        <Fragment key={row.taskId}>
+          {index > 0 ? ", " : null}
+          {row.label}
+        </Fragment>
+      ))
+    ) : only ? (
       only.activity
     ) : newest ? (
       <>
@@ -324,31 +355,35 @@ export function backgroundWorkNowItem(
     actions: (
       <>
         {startedAtMs === null ? null : (
-          <span
-            ref={tickTextContent(
-              (nowMs) => formatDuration(Math.max(1_000, nowMs - startedAtMs), m),
-              true,
-            )}
-            className="tabular-nums"
-          />
+          <span ref={tickLiveDuration(startedAtMs, resolve)} className="tabular-nums" />
         )}
-        <BackgroundWorkDetails
+        <BackgroundWorkDetailsTrigger
           environmentId={input.environmentId}
           threadId={input.threadId}
           tasks={input.tasks}
           turnItems={input.turnItems}
-          onOpenThread={onOpenThread}
-          lineLabel={only?.task.label}
+          lineLabel={forUser ? undefined : only?.task.label}
         />
-        <Button
-          size="xs"
-          variant="ghost-muted"
-          disabled={input.stopDisabled}
-          onClick={() => void input.onStop()}
-        >
-          {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
-        </Button>
+        {input.showStop ? (
+          <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
+            {input.stopping ? (
+              <T>Stopping...</T>
+            ) : (
+              <T context="verb, stops background work">Stop</T>
+            )}
+          </InlineButton>
+        ) : null}
       </>
+    ),
+    details: (
+      <BackgroundWorkDetailsPanel
+        environmentId={input.environmentId}
+        threadId={input.threadId}
+        tasks={input.tasks}
+        turnItems={input.turnItems}
+        onOpenThread={onOpenThread}
+        lineLabel={forUser ? undefined : only?.task.label}
+      />
     ),
   };
 }
@@ -363,37 +398,40 @@ export function branchMismatchBannerItem(
     readonly onRestore: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const { mismatch } = input;
-  return {
-    id: `branch-mismatch:${input.mismatchKey}`,
-    variant: "warning",
-    icon: <GitBranchIcon />,
-    title: resolve(msg("Branch changed")),
-    description: (
-      <SharedTooltipTrigger
-        render={<span className="min-w-0 truncate" />}
-        label={
+  const branchTooltip = (
+    <SharedTooltipTrigger
+      render={
+        <code className="min-w-0 truncate font-medium text-foreground">
+          {mismatch.threadBranch}
+        </code>
+      }
+      label={
+        <>
           <T>
             This thread last ran on <Var>{mismatch.threadBranch}</Var>. Sending will continue on{" "}
             <Var>{mismatch.currentBranch}</Var>.
           </T>
-        }
-        side="top"
-      >
+        </>
+      }
+    />
+  );
+  return {
+    id: `branch-mismatch:${input.mismatchKey}`,
+    variant: "info",
+    icon: <GitBranchIcon />,
+    title: (
+      <span className="flex min-w-0 items-baseline gap-1.5">
         <T>
-          was <Var>{mismatch.threadBranch}</Var>
+          <span className="shrink-0 font-normal text-muted-foreground">Branch changed from</span>
+          <Var>{branchTooltip}</Var>
         </T>
-      </SharedTooltipTrigger>
+      </span>
     ),
     actions: (
-      <Button
-        size="xs"
-        variant="ghost-muted"
-        disabled={input.restoreDisabled}
-        onClick={input.onRestore}
-      >
+      <Button size="xs" variant="ghost" disabled={input.restoreDisabled} onClick={input.onRestore}>
         {input.restoring ? <T>Restoring...</T> : <T>Restore branch</T>}
       </Button>
     ),

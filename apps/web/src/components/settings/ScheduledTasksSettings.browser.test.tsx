@@ -32,6 +32,7 @@ const task: ScheduledTask = {
   schedule: { type: "interval", everyMs: 60_000 },
   projectId,
   threadId: ThreadId.make("older-thread"),
+  sendMode: "queue",
   workspaceStrategy: { type: "root" },
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
   runtimeMode: "full-access",
@@ -145,13 +146,13 @@ vi.mock(import("../../state/server"), async (original) => {
 
   return {
     ...actual,
+    providersIgnoringCheckedAtAtom: (() => state.providers) as never,
     serverEnvironment: {
       ...actual.serverEnvironment,
       deleteScheduledTask: {
         ...actual.serverEnvironment.deleteScheduledTask,
         run: state.remove,
       },
-      providersValueAtom: (() => state.providers) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
       upsertScheduledTask: {
@@ -278,47 +279,6 @@ describe("ScheduledTasksSettings", () => {
     );
   });
 
-  it("opens templates on a permitted secondary environment", async () => {
-    setup();
-    state.secondary = true;
-    state.tasksLoaded = false;
-    const registry = AtomRegistry.make();
-    using _registry = { [Symbol.dispose]: () => registry.dispose() };
-    registry.set(permissions.get(environmentId)!, false);
-    registry.set(taskList(environmentId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
-    registry.set(taskList(secondaryId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
-    await using screen = await render(
-      <RegistryContext.Provider value={registry}>
-        <ScheduledTasksSettings />
-      </RegistryContext.Provider>,
-    );
-    await screen.getByRole("button", { name: "Use template" }).first().click();
-    await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
-  });
-
-  it.each([false, true])(
-    "hides templates when creation is denied with secondary=%s",
-    async (secondary) => {
-      setup();
-      state.secondary = secondary;
-      state.tasksLoaded = false;
-      const registry = AtomRegistry.make();
-      using _registry = { [Symbol.dispose]: () => registry.dispose() };
-      registry.set(permissions.get(environmentId)!, false);
-      registry.set(permissions.get(secondaryId)!, false);
-      registry.set(taskList(environmentId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
-      registry.set(taskList(secondaryId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
-      await using screen = await render(
-        <RegistryContext.Provider value={registry}>
-          <ScheduledTasksSettings />
-        </RegistryContext.Provider>,
-      );
-      await expect
-        .element(screen.getByRole("button", { name: "Use template" }))
-        .not.toBeInTheDocument();
-    },
-  );
-
   it.each([false])(
     "keeps model options when the same model is reselected (existing task: %s)",
     async (editing) => {
@@ -328,14 +288,14 @@ describe("ScheduledTasksSettings", () => {
       );
       if (!editing) {
         await screen.getByRole("button", { name: "New task" }).click();
-        await page.getByRole("button", { name: "Project checkout" }).click();
+        await page.getByRole("combobox", { name: "Workspace" }).click();
+        await page.getByRole("option", { name: "Use the project checkout" }).click();
       }
       await fillTitleAndPrompt();
       await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
       await page.getByRole("option", { name: /GPT-5.4/ }).click();
       await expect.element(page.getByRole("button", { name: "High", exact: true })).toBeVisible();
-      // The submit button also shows its shortcut.
-      await page.getByRole("button", { name: editing ? /^Save task/ : /^Create task/ }).click();
+      await page.getByRole("button", { name: editing ? "Save task" : "Create task" }).click();
       await vi.waitFor(() =>
         expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
           environmentId,
@@ -352,7 +312,7 @@ describe("ScheduledTasksSettings", () => {
     await page.getByRole("button", { name: "High", exact: true }).click();
     await page.getByRole("menuitemradio", { name: /^Low/ }).click();
     await expect.element(page.getByRole("button", { name: "Low", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /^Save task/ }).click();
+    await page.getByRole("button", { name: "Save task" }).click();
     await vi.waitFor(() =>
       expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
         environmentId,
@@ -370,7 +330,7 @@ describe("ScheduledTasksSettings", () => {
     await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
     await page.getByRole("option", { name: /Plain model/ }).click();
     expect(page.getByRole("button", { name: "High", exact: true }).query()).toBeNull();
-    await page.getByRole("button", { name: /^Save task/ }).click();
+    await page.getByRole("button", { name: "Save task" }).click();
     await vi.waitFor(() =>
       expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
         environmentId,

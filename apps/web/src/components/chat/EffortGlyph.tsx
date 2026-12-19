@@ -1,4 +1,6 @@
 import type { ProviderOptionDescriptor } from "@t3tools/contracts";
+import { DEFAULT_VARIANT_CHOICE_ID } from "@t3tools/shared/model";
+import { ZapIcon } from "lucide-react";
 
 import type { ComposerControlSize } from "./ComposerControl";
 
@@ -11,7 +13,14 @@ type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 
 // Older servers offer Ultracode as a level. It changes the workflow, so it keeps its name.
 // Max and Ultra sit above the bar scale. Default leaves the level to the agent.
-const NAMED_LEVELS = new Set(["ultracode", "max", "default", "ultra", "persistent"]);
+const NAMED_LEVELS = new Set([
+  "ultracode",
+  "max",
+  "default",
+  DEFAULT_VARIANT_CHOICE_ID,
+  "ultra",
+  "persistent",
+]);
 const OFF_LEVELS = new Set(["off", "none"]);
 // More bars than this no longer fit the glyph's height in whole pixels.
 const MAX_BARS = 7;
@@ -86,5 +95,23 @@ export function EffortGlyph(props: { count: number; filled: number; size?: Compo
         );
       })}
     </svg>
+  );
+}
+
+/** One bolt for Fast. Ultrafast adds an outlined echo behind it, cut away by the surface color. */
+export function FastBolt(props: { ultra: boolean }) {
+  if (!props.ultra) {
+    return (
+      <ZapIcon aria-hidden="true" data-composer-control-icon className="size-3 fill-current" />
+    );
+  }
+  return (
+    <span aria-hidden="true" className="relative h-3 w-3.75 shrink-0">
+      <ZapIcon className="absolute top-0 left-0.75 size-3" />
+      <ZapIcon
+        strokeWidth={4}
+        className="absolute top-0 left-0 size-3 fill-current stroke-(--chat-composer-glass-surface) [paint-order:stroke]"
+      />
+    </span>
   );
 }

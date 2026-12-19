@@ -1,9 +1,9 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
@@ -19,6 +19,24 @@ vi.mock(import("../localApi"), async (original) => ({
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
 
+const SIDE_CHAT_TITLE = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
+vi.mock(import("../state/threads"), async (original) => {
+  const { Atom: EffectAtom } = await import("effect/reactivity");
+  const sideChatShellAtom = EffectAtom.make(() => ({
+    title: SIDE_CHAT_TITLE,
+    lineage: { sideChat: true },
+    runtime: null,
+  }));
+  const emptyShellAtom = EffectAtom.make(null);
+  return {
+    ...(await original()),
+    environmentThreadShells: {
+      quietThreadShellAtom: (ref: { readonly threadId: string }) =>
+        ref.threadId === "side-chat-1" ? sideChatShellAtom : emptyShellAtom,
+    } as never,
+  };
+});
+
 const BROWSER_SURFACE: RightPanelSurface = {
   id: "browser:tab-1",
   kind: "preview",
@@ -26,12 +44,24 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(activeSurface: RightPanelSurface) {
+function panel(
+  activeSurface: RightPanelSurface,
+  surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
+  overrides: Partial<RightPanelTabsProps> = {},
+) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
     keybindings: [],
-    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
+    getShortcutContext: () => ({
+      terminalFocus: false,
+      terminalOpen: false,
+      previewFocus: false,
+      previewOpen: true,
+      isWeb: true,
+      isDesktop: false,
+    }),
+    surfaces,
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -71,7 +101,7 @@ function panel(activeSurface: RightPanelSurface) {
       </div>
     ),
   };
-  return <RightPanelTabs {...props} />;
+  return <RightPanelTabs {...props} {...overrides} />;
 }
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
@@ -143,14 +173,24 @@ describe("add surface launcher", () => {
       </RightPanelTabs>,
     );
 
-    // Layer 6 has no Add menu behind Mod+T: the empty panel is the launcher, and its keys keep
-    // working however often Mod+T is pressed.
-    expect(await pressModT()).toBe(false);
-    expect(await pressModT()).toBe(false);
+    expect(await pressModT()).toBe(true);
+    const menu = page.getByRole("menu");
+    await expect.element(menu).toBeVisible();
+    await vi.waitFor(() => {
+      expect(menu.element().contains(document.activeElement)).toBe(true);
+    });
+
+    expect(await pressModT()).toBe(true);
+    await expect.element(menu).toBeVisible();
+    await vi.waitFor(() => {
+      expect(menu.element().contains(document.activeElement)).toBe(true);
+    });
+
     await userEvent.keyboard("f");
     await vi.waitFor(() => {
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     });
+    await expect.element(menu).not.toBeInTheDocument();
   });
 });
 
@@ -210,4 +250,52 @@ describe("preview file tab context menu", () => {
     const keptItems = showContextMenu.mock.calls[1]?.[0] as Array<{ id: string; label: string }>;
     expect(keptItems.some((item) => item.id === "keep-open")).toBe(false);
   });
+});
+
+describe("side chat tab", () => {
+  it("lays a right-to-left title out right to left in its tooltip", async () => {
+    const sideChat: RightPanelSurface = {
+      id: "thread:side-chat-1",
+      kind: "thread",
+      threadId: ThreadId.make("side-chat-1"),
+    };
+    await using screen = await render(panel(sideChat, [sideChat, DIFF_SURFACE]));
+    await screen.getByText(SIDE_CHAT_TITLE, { exact: true }).hover();
+    await vi.waitFor(() => {
+      expect(page.getByText(SIDE_CHAT_TITLE, { exact: true }).all()).toHaveLength(2);
+    });
+    const tooltipTitle = page.getByText(SIDE_CHAT_TITLE, { exact: true }).last();
+    await expect.element(tooltipTitle).toBeVisible();
+    expect(tooltipTitle.element().closest("button")).toBeNull();
+    expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+  });
+});
+
+// regression: #19079
+it("closes the tab even when the pointer moves past the drag threshold", async () => {
+  const onCloseSurface = vi.fn();
+  const onMoveSurfaces = vi.fn();
+  await using screen = await render(
+    panel(BROWSER_SURFACE, undefined, { onCloseSurface, onMoveSurfaces }),
+  );
+  const close = screen.getByRole("button", { name: "Close Diff" }).element();
+  const pointer = (type: string, clientX: number) =>
+    close.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true,
+        pointerType: "mouse",
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX,
+      }),
+    );
+  await act(() => {
+    pointer("pointerdown", 100);
+    pointer("pointermove", 20);
+    pointer("pointerup", 20);
+    close.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+  expect(onMoveSurfaces).not.toHaveBeenCalled();
+  expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
 });

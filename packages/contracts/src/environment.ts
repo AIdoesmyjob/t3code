@@ -116,6 +116,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Every protocol-2 server sends this; older mobile builds still read it. */
   inlineMessageContext: Schema.optionalKey(Schema.Boolean),
   requiredWorktreeBootstrap: Schema.optionalKey(Schema.Boolean),
+  worktreeLaunchWithoutBaseRef: Schema.optionalKey(Schema.Boolean),
   threadSettlement: Schema.optionalKey(Schema.Boolean),
   threadAutoSettlement: Schema.optionalKey(Schema.Boolean),
   storageCleanup: Schema.optionalKey(Schema.Boolean),
@@ -124,6 +125,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   otlpEndpointCheck: Schema.optionalKey(Schema.Boolean),
   /** Settings patches take `{ update }` text generator entries; older servers reject them. */
   textGeneratorUpdates: Schema.optionalKey(Schema.Boolean),
+  agentMcpServerUpdates: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */
   secretSourceCheck: Schema.optionalKey(Schema.Boolean),
   projectWorktreeCleanup: Schema.optionalKey(Schema.Boolean),
@@ -185,6 +187,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   ignoredFileListing: Schema.optionalKey(Schema.Boolean),
   /** projects.listIgnoredFiles honors `query`. Older servers ignore it. */
   ignoredFileSearch: Schema.optionalKey(Schema.Boolean),
+  /** Opens Windows drive paths (`C:/x`): on Windows, and on Linux under WSL. Older servers omit it. */
+  windowsDrivePaths: Schema.optionalKey(Schema.Boolean),
   environmentIcon: Schema.optionalKey(Schema.Boolean),
   /** Settings accept `environmentName`, and the descriptor's label follows it live. */
   environmentName: Schema.optionalKey(Schema.Boolean),
@@ -193,16 +197,15 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */
   commandOutputStreaming: Schema.optionalKey(Schema.Boolean),
-  /** Server streams conversation counts while importing agent history
-      (`agentSessions.importWithProgress`). Absent on older servers, where
-      clients must use the unary `agentSessions.import`. */
-  agentSessionImportProgress: Schema.optionalKey(Schema.Boolean),
   /** Hosts headless Chromium tabs streamed over /api/preview-stream for clients without a local runtime. */
   serverBrowser: Schema.optionalKey(Schema.Boolean),
   /** Server links to other environments (`PeerLink`) and its agents can work
       in them. Absent on servers from before linking, which clients must not
       offer linking for. */
   peerLinks: Schema.optionalKey(Schema.Boolean),
+  /** Thread shells carry `handoffBlocked`. Older servers hide held runs from the shell and never
+      send it, so its absence there does not mean a move would be accepted. */
+  threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
   /** Server's `/mcp` narrows an OAuth client's modes from `T3-Mode-Limit`, so
@@ -245,6 +248,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   freshContext: Schema.optionalKey(Schema.Boolean),
   /** Server saves and runs scheduled task `threadMode`; older servers ignore it. */
   scheduledTaskThreadModes: Schema.optionalKey(Schema.Boolean),
+  /** Server stores a scheduled task's `sendMode`; older servers drop it and always queue. */
+  scheduledTaskSendMode: Schema.optionalKey(Schema.Boolean),
   /** Server saves and runs scheduled task `gateScript`; older servers ignore it. */
   scheduledTaskGateScripts: Schema.optionalKey(Schema.Boolean),
   /** Server can transcribe 16 kHz mono PCM audio on the environment machine. */

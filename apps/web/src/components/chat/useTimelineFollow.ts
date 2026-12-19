@@ -12,7 +12,6 @@ import {
 import { type LegendListRef } from "@legendapp/list/react";
 import {
   CHAT_TIMELINE_ANCHOR_OFFSET,
-  readTimelineTopInset,
   timelineContentOverflowsViewport,
   readTimelinePosition,
   observeTimelineRun,
@@ -212,6 +211,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     legendListRef,
     loadOldestHistory,
     composerTimelineInset,
+    routeThreadKey,
     activeThreadKey,
     isServerThread,
     serverProjection,
@@ -224,13 +224,13 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   } = input;
   const [visitState, setVisit] = useState<TimelineFollowVisit>(() => ({
     threadKey: activeThreadKey,
-    followEnd: !activeThreadKey || readTimelinePosition(activeThreadKey)?.atEnd !== false,
+    followEnd: readTimelinePosition(routeThreadKey)?.atEnd !== false,
   }));
   let visit = visitState;
   if (visit.threadKey !== activeThreadKey) {
     visit = {
       threadKey: activeThreadKey,
-      followEnd: !activeThreadKey || readTimelinePosition(activeThreadKey)?.atEnd !== false,
+      followEnd: readTimelinePosition(routeThreadKey)?.atEnd !== false,
     };
     setVisit(visit);
   }
@@ -312,10 +312,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     runId: activeActivityRun?.runId ?? null,
     queued: activeActivityRun?.status === "queued",
     messageId:
-      dispatchedUserItem?.item.type === "user_message" &&
-      dispatchedUserItem.item.retryOfRunId === undefined
-        ? dispatchedUserItem.item.messageId
-        : null,
+      dispatchedUserItem?.item.type === "user_message" ? dispatchedUserItem.item.messageId : null,
   });
   if (!sameRunObservation(runObservation.observation, observedRun)) {
     setObservedRun(runObservation.observation);
@@ -328,11 +325,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const timelineRealContentOverflowsViewport = () =>
     timelineContentOverflowsViewport(legendListRef.current?.getState(), {
       composerInset: composerTimelineInset,
-      anchorOffset:
-        CHAT_TIMELINE_ANCHOR_OFFSET +
-        readTimelineTopInset(legendListRef.current?.getScrollableNode()),
+      anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET,
     });
-
   const pageScrollControllerRef = useRef<ReturnType<typeof createPageScrollController> | null>(
     null,
   );
@@ -478,7 +472,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     };
   };
 
-  const onTimelineAnchorReady = (messageId: MessageId, anchorKey: string) => {
+  const onTimelineAnchorReady = (messageId: MessageId, anchorIndex: number) => {
     setLaidOutAnchor(messageId);
     const scroll = visitScroll();
     if (scroll.positionedAnchor === messageId) {
@@ -486,15 +480,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     }
     stopAnchorPositioning(scroll);
     scroll.positionedAnchor = messageId;
-    // The positioning scroll moves up when the anchor sits above the view.
-    const releaseHold = viewportRef.current?.holdProgrammaticScroll() ?? (() => {});
-    scroll.releaseAnchorScrollHold = releaseHold;
     const isPositioning = () =>
       scroll.positionedAnchor === messageId && listShowsMessage(legendListRef.current, messageId);
-    // Releasing is idempotent, so an attempt that is no longer current (the
-    // thread switched, the user navigated) always lets go of its own hold.
     const abandon = () => {
-      releaseHold();
       if (scroll.positionedAnchor === messageId) stopAnchorPositioning(scroll);
     };
     const positionAnchor = (remainingAttempts: number) => {
@@ -512,19 +500,21 @@ export function useTimelineFollow(input: TimelineFollowInput) {
           }
           return;
         }
-        // LegendList waits for queued layout and the animation before resolving.
-        // By key: rows landing above mid-animation would leave an index on another row.
+        // A wheel can still cancel positioning while we wait for layout. Only the
+        // scroll itself can move the timeline up without user input.
+        const releaseHold = viewportRef.current?.holdProgrammaticScroll() ?? (() => {});
+        scroll.releaseAnchorScrollHold = releaseHold;
         void list
-          .scrollToKey({
-            key: anchorKey,
+          .scrollToIndex({
+            index: anchorIndex,
             animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
             viewPosition: 0,
-            viewOffset: CHAT_LIST_ANCHOR_OFFSET + readTimelineTopInset(list.getScrollableNode()),
+            viewOffset: CHAT_LIST_ANCHOR_OFFSET,
           })
           .then(() => {
+            releaseHold();
             if (legendListRef.current === list && isPositioning()) {
               scroll.settledAnchor = messageId;
-              releaseHold();
               scroll.releaseAnchorScrollHold = null;
             } else {
               abandon();

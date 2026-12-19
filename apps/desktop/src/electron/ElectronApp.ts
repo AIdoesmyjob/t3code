@@ -48,7 +48,9 @@ export class ElectronApp extends Context.Service<
     readonly systemLocale: Effect.Effect<string>;
     readonly preferredSystemLanguages: Effect.Effect<ReadonlyArray<string>>;
     readonly whenReady: Effect.Effect<void, ElectronAppWhenReadyError>;
-    readonly requestSingleInstanceLock: Effect.Effect<boolean>;
+    readonly requestSingleInstanceLock: (
+      additionalData: Record<string, unknown>,
+    ) => Effect.Effect<boolean>;
     readonly quit: Effect.Effect<void>;
     readonly exit: (code: number) => Effect.Effect<void>;
     readonly relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void>;
@@ -68,9 +70,7 @@ export class ElectronApp extends Context.Service<
       args?: readonly string[],
     ) => Effect.Effect<boolean>;
     readonly setDesktopName: (desktopName: string) => Effect.Effect<void>;
-    // Null restores the bundle's own icon.
-    readonly setDockIcon: (iconPath: string | null) => Effect.Effect<void>;
-    readonly setWindowIcons: (iconPath: string) => Effect.Effect<void>;
+    readonly setDockIcon: (iconPath: string) => Effect.Effect<void>;
     readonly appendCommandLineSwitch: (switchName: string, value?: string) => Effect.Effect<void>;
     readonly onBeforeQuitForUpdate: (
       listener: () => void,
@@ -166,7 +166,11 @@ export const make = ElectronApp.of({
       catch: (cause) => new ElectronAppWhenReadyError({ isPackaged, cause }),
     });
   }),
-  requestSingleInstanceLock: Effect.sync(() => Electron.app.requestSingleInstanceLock()),
+  requestSingleInstanceLock: Effect.fn("ElectronApp.requestSingleInstanceLock")(
+    function (additionalData) {
+      return Effect.sync(() => Electron.app.requestSingleInstanceLock(additionalData));
+    },
+  ),
   quit: Effect.sync(() => {
     Electron.app.quit();
   }),
@@ -221,18 +225,7 @@ export const make = ElectronApp.of({
   }),
   setDockIcon: Effect.fn("ElectronApp.setDockIcon")(function (iconPath) {
     return Effect.sync(() => {
-      // Electron's types omit null, which its Dock binding accepts as a reset.
-      const dock = Electron.app.dock as
-        | (Electron.Dock & { setIcon(image: string | null): void })
-        | undefined;
-      dock?.setIcon(iconPath);
-    });
-  }),
-  setWindowIcons: Effect.fn("ElectronApp.setWindowIcons")(function (iconPath) {
-    return Effect.sync(() => {
-      for (const window of Electron.BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) window.setIcon(iconPath);
-      }
+      Electron.app.dock?.setIcon(iconPath);
     });
   }),
   appendCommandLineSwitch: Effect.fn("ElectronApp.appendCommandLineSwitch")(

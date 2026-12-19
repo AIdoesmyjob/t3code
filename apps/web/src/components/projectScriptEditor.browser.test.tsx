@@ -41,38 +41,6 @@ function setup() {
   onDelete.mockReset();
 }
 
-function request(name: string, error?: string): ProjectScriptEditorRequest {
-  return {
-    scriptId: name,
-    initial: { ...EMPTY_PROJECT_SCRIPT_INPUT, name, command: `run-${name}` },
-    ...(error === undefined ? {} : { error }),
-  };
-}
-
-describe("project action editor save lifecycle", () => {
-  it("records the submit shortcut without submitting the action", async () => {
-    setup();
-    await using screen = await render(null);
-    await open(screen, request("build"));
-    const keybinding = document.querySelector<HTMLInputElement>("#script-keybinding")!;
-    await act(async () => {
-      keybinding.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          code: "Enter",
-          ctrlKey: true,
-          metaKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
-    expect(keybinding.value).toContain("enter");
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-});
-
 describe("project action editor keybinding capture", () => {
   it("captures modified shortcuts, clears on bare Backspace/Delete, ignores IME composition, and lets bare Escape close", async () => {
     setup();
@@ -140,6 +108,32 @@ describe("project action editor keybinding capture", () => {
   });
 });
 
+describe("project action editor icon picker", () => {
+  it("marks only the selected icon as pressed", async () => {
+    setup();
+    await using screen = await render(null);
+    await open(screen, { scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT });
+    const trigger = page.getByRole("button", { name: "Choose icon" });
+
+    await trigger.click();
+    await expect
+      .element(page.getByRole("button", { name: "Play", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(page.getByRole("button", { name: "Build", exact: true }))
+      .toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: "Build", exact: true }).click();
+
+    await trigger.click();
+    await expect
+      .element(page.getByRole("button", { name: "Build", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(page.getByRole("button", { name: "Play", exact: true }))
+      .toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 describe("project action editor delete", () => {
   it("names the saved action in the delete confirmation after the name was edited", async () => {
     setup();
@@ -193,7 +187,7 @@ describe("project action editor removed elsewhere", () => {
     await show([build("bun run build:prod")]);
     (page.getByRole("button", { name: "Save changes" }).element() as HTMLElement).click();
 
-    await expect.element(page.getByText("Script not found.")).toBeVisible();
+    await expect.element(page.getByRole("alert").getByText("Script not found.")).toBeVisible();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

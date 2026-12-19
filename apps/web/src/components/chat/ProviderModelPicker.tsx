@@ -5,7 +5,6 @@ import {
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { formatModelSlugName } from "@t3tools/shared/model";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
@@ -18,10 +17,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDownIcon } from "lucide-react";
-import { Kbd } from "../ui/kbd";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
@@ -29,7 +27,11 @@ import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
-import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
+import {
+  resolveProviderInstanceInitials,
+  shouldShowInstanceBadge,
+  type ProviderInstanceEntry,
+} from "../../providerInstances";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { takeOpenTarget, useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -40,11 +42,13 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
   if (!popup) return;
-  const { documentElement, body } = document;
+  const ownerDocument = popup.ownerDocument;
+  const ownerWindow = ownerDocument.defaultView ?? window;
+  const { documentElement, body } = ownerDocument;
   const previousDocumentOverscrollBehavior = documentElement.style.overscrollBehavior;
   const previousBodyOverflow = body.style.overflow;
   const previousBodyPaddingRight = body.style.paddingRight;
-  const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+  const scrollbarWidth = ownerWindow.innerWidth - documentElement.clientWidth;
 
   documentElement.style.overscrollBehavior = "contain";
   body.style.overflow = "hidden";
@@ -54,7 +58,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
 
   const shouldAllowOverlayScroll = (target: EventTarget | null) => {
     return (
-      target instanceof Element &&
+      isElementOfAnyWindow(target) &&
       target.closest(
         "[data-model-picker-content], [data-model-picker-effort], [data-model-picker-option-menu]",
       )
@@ -73,15 +77,18 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
     event.preventDefault();
   };
 
-  document.addEventListener("wheel", preventBackgroundWheel, { capture: true, passive: false });
-  document.addEventListener("touchmove", preventBackgroundTouchMove, {
+  ownerDocument.addEventListener("wheel", preventBackgroundWheel, {
+    capture: true,
+    passive: false,
+  });
+  ownerDocument.addEventListener("touchmove", preventBackgroundTouchMove, {
     capture: true,
     passive: false,
   });
 
   return () => {
-    document.removeEventListener("wheel", preventBackgroundWheel, { capture: true });
-    document.removeEventListener("touchmove", preventBackgroundTouchMove, { capture: true });
+    ownerDocument.removeEventListener("wheel", preventBackgroundWheel, { capture: true });
+    ownerDocument.removeEventListener("touchmove", preventBackgroundTouchMove, { capture: true });
     documentElement.style.overscrollBehavior = previousDocumentOverscrollBehavior;
     body.style.overflow = previousBodyOverflow;
     body.style.paddingRight = previousBodyPaddingRight;
@@ -113,11 +120,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   open?: boolean;
   popupAlign?: "start" | "end";
   triggerClassName?: string;
-  triggerVariant?: "toolbar" | "settings";
   triggerLabel?: string;
   triggerAriaLabel?: string;
-  /** Extra controls under the model list, such as the model's traits in settings. */
-  popupFooter?: ReactNode;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   /** Shows a + under the provider rail; the picker closes before this runs. */
@@ -184,9 +188,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? gt`Choose model`
-      : props.model
-        ? formatModelSlugName(props.model)
-        : gt`Choose model`;
+      : props.model || gt`Choose model`;
   const withUnavailable = (model: string, isUnavailable: boolean | undefined) =>
     isUnavailable ? gt`${{ model }} (Unavailable)` : model;
   const triggerLabel = selectedModel
@@ -194,6 +196,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     : triggerTitle;
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
+  const instanceBadgeText =
+    activeEntry !== null && showInstanceBadge
+      ? resolveProviderInstanceInitials(activeEntry, props.instanceEntries)
+      : undefined;
 
   const setIsMenuOpen = (open: boolean) => {
     props.onOpenChange?.(open);
@@ -292,13 +298,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const allModelNames = selectedEntries
     ? selectedEntries.map((selection) => selection.fullLabel).join(", ") || gt`Choose models`
     : undefined;
-  const triggerTooltipContent = (
-    <span className="flex flex-col gap-1">
-      <span>{props.triggerLabel ?? allModelNames ?? triggerLabel}</span>
-      {props.triggerDetail ? <span>{props.triggerDetail}</span> : null}
-      {shortcutLabel ? <Kbd>{shortcutLabel}</Kbd> : null}
-    </span>
-  );
+  const triggerTooltipContent = [
+    props.triggerLabel ?? allModelNames ?? triggerLabel,
+    props.triggerDetail,
+    shortcutLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const triggerText = props.triggerLabel ?? multipleLabel ?? triggerTitle;
   const triggerTextProps = {
@@ -386,7 +392,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               .filter(Boolean)
               .join(", ")}
             size={size}
-            variant={props.triggerVariant ?? "toolbar"}
             data-chat-provider-model-picker="true"
             data-composer-shortcut={props.triggerShortcuts}
             onClick={(event) => {
@@ -430,13 +435,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                       accentColor={selection.entry.accentColor}
                       acpRegistryAgentId={selection.entry.acpRegistryAgentId}
                       acpRegistryIconUrl={selection.entry.acpRegistryIconUrl}
-                      className="size-4 rounded-full bg-(--chat-composer-surface,var(--background)) ring-2 ring-(--chat-composer-surface,var(--background))"
+                      className="size-4 rounded-full bg-(--chat-composer-glass-surface,var(--background)) ring-2 ring-(--chat-composer-glass-surface,var(--background))"
                       iconClassName="size-4"
                     />
                   ) : null,
                 )}
               {selectedEntries.length > 3 ? (
-                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-surface,var(--background))">
+                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
                   +{selectedEntries.length - 3}
                 </span>
               ) : null}
@@ -451,16 +456,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 acpRegistryAgentId={activeEntry.acpRegistryAgentId}
                 acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
                 showBadge={showInstanceBadge}
-                className="size-4"
-                iconClassName={cn(
-                  props.triggerVariant === "settings" ? "size-3.5" : "size-[11px]",
-                  props.activeProviderIconClassName,
-                )}
+                badgeText={instanceBadgeText}
+                className="h-4"
+                size="compact"
+                // The control's -mx-0.5 on SVGs would let the tab cover more of the logo.
+                iconClassName={cn("size-4 mx-0!", props.activeProviderIconClassName)}
                 indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-                badgeClassName={cn(
-                  "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-                  size === "xs" && "shadow-none",
-                )}
               />
             </span>
           ) : null}
@@ -481,16 +482,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             </Badge>
           ) : null}
         </span>
-        {props.triggerVariant === "settings" ? (
-          <ChevronDownIcon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-            data-composer-control-chevron
-          />
-        ) : null}
       </PopoverTrigger>
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
+        aria-label={gt`Choose model`}
         ref={(popup) => {
           popupRef.current = popup;
           const unlock = lockBackgroundScroll(popup);
@@ -540,7 +535,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {props.selectedModels === undefined && !docked ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}
-        {props.popupFooter}
       </PopoverPopup>
     </Popover>
   );

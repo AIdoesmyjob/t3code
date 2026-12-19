@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
@@ -11,7 +11,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT, Var } from "gt-react";
+import { useMessages, msg, T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -114,7 +114,7 @@ export function DatabaseStorageNotice({
             control={
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="xs"
                   onClick={() => copyToClipboard(status.compactCommand, undefined)}
                 >
@@ -141,6 +141,7 @@ function ReclaimRow({
   readonly status: DatabaseStorageStatus;
   readonly dismiss: ReactNode;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const reclaim = useAtomCommand(serverEnvironment.reclaimDatabaseSpace);
   const [confirming, setConfirming] = useState(false);
@@ -184,7 +185,7 @@ function ReclaimRow({
       control={
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
-            variant="secondary"
+            variant="outline"
             size="xs"
             disabled={restarting}
             onClick={() => setConfirming(true)}
@@ -209,7 +210,7 @@ function ReclaimRow({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="secondary" />}>
+                <AlertDialogClose render={<Button variant="outline" />}>
                   <T>Cancel</T>
                 </AlertDialogClose>
                 <Button onClick={() => void start()}>

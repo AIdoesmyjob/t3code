@@ -3,11 +3,14 @@ import type {
   PullRequestListFilters,
   PullRequestListResult,
 } from "@t3tools/contracts";
-
-import type { PullRequestTabStatusSeed } from "~/components/SurfaceTabIcon";
-import { pullRequestSurfaceId } from "~/rightPanelStore";
 import {
   comparePullRequestsByRecency,
+  type EnvironmentPullRequestEntry,
+} from "@t3tools/client-runtime/pull-request-list-merge";
+
+import type { PullRequestTabStatusSeed } from "~/components/RightPanelTabs";
+import { pullRequestSurfaceId } from "~/rightPanelStore";
+import {
   filterPullRequestsByInvolvement,
   groupPullRequestsByInvolvement,
   matchesPullRequestFilters,
@@ -16,7 +19,6 @@ import {
   pullRequestEntryKey,
   pullRequestEntryViewer,
   rankPullRequestMatches,
-  type EnvironmentPullRequestEntry,
   type PullRequestPartitionsSnapshot,
 } from "./pullRequestList.logic";
 

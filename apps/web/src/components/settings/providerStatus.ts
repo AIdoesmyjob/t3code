@@ -3,36 +3,35 @@ import type {
   ServerProviderVersionAdvisory,
   ServerProviderCompatibilityAdvisory,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
-
-import type { StatusDotTone } from "../ui/status-dot";
+import type { MessageResolver } from "../../i18n/messages";
+import { welcomeAgentState } from "../../onboarding/welcomePage.logic";
 
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
-    dot: "neutral",
+    dot: "bg-muted-foreground/50",
   },
   error: {
-    dot: "danger",
+    dot: "bg-destructive",
   },
   neutral: {
-    dot: "neutral",
+    dot: "bg-muted-foreground",
   },
   ready: {
-    dot: "success",
+    dot: "bg-success",
   },
   warning: {
-    dot: "warning",
+    dot: "bg-warning",
   },
-} as const satisfies Record<string, { dot: StatusDotTone }>;
+} as const;
 
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
 
 /** The server names a custom endpoint in English; other auth labels are product or plan names. */
 export function providerAuthLabel(
   auth: Pick<ServerProvider["auth"], "label" | "type">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   if (auth.type === "customEndpoint") return resolve(msg("Custom API endpoint"));
   return auth.label ?? auth.type;
@@ -60,7 +59,7 @@ export function getProviderStatusKey(provider: ServerProvider | undefined): Prov
 
 export function getProviderSummary(
   provider: ServerProvider | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (!provider) {
     return {
@@ -78,6 +77,12 @@ export function getProviderSummary(
         resolve(msg("This provider is installed but disabled for new sessions in T3 Code.")),
     };
   }
+  if (welcomeAgentState(provider, null) === "checking") {
+    return {
+      headline: resolve(msg("Checking provider status")),
+      detail: provider.message ?? null,
+    };
+  }
   if (!provider.installed) {
     return {
       headline: resolve(msg({ context: "provider status, CLI is missing" })`Not found`),
@@ -87,14 +92,15 @@ export function getProviderSummary(
   if (provider.auth.status === "unauthenticated") {
     const authLabel = providerAuthLabel(provider.auth, resolve);
     return {
-      headline: resolve(msg("Not authenticated")),
-      authLabel,
+      headline: authLabel
+        ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
+        : resolve(msg("Not authenticated")),
       detail: provider.message ?? null,
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
     return {
-      headline: resolve(msg("Sign-in not checked")),
+      headline: resolve(msg("Installed · Sign-in not checked")),
       detail: provider.message ?? null,
     };
   }
@@ -115,8 +121,9 @@ export function getProviderSummary(
   if (provider.auth.status === "authenticated") {
     const authLabel = providerAuthLabel(provider.auth, resolve);
     return {
-      headline: resolve(msg("Authenticated")),
-      authLabel,
+      headline: authLabel
+        ? resolve(msg`Authenticated · ${{ method: authLabel }}`)
+        : resolve(msg("Authenticated")),
       detail: provider.message ?? null,
     };
   }
@@ -146,7 +153,7 @@ export function getProviderVersionAdvisoryPresentation(
   advisory: ServerProviderVersionAdvisory | undefined,
   compatibility?: ServerProviderCompatibilityAdvisory | undefined,
   showCompatibility = true,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly title: string;
   readonly detail: string;

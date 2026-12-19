@@ -186,8 +186,6 @@ export function FileSelectionToolbar({
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,
       immediateMultiClick: true,
-      // The editable code surface tracks keyboard selections outside the document selection.
-      usesDocumentSelection: !watchKeyboard,
       onSelection: update,
       onDismiss: clear,
     });
@@ -251,7 +249,7 @@ export function FileSelectionToolbar({
       role="toolbar"
       aria-label={gt`Selection actions`}
       data-file-selection-toolbar=""
-      className="fixed z-50 flex flex-wrap gap-0.5 rounded-card surface-popover p-1 text-popover-foreground"
+      className="fixed z-50 flex flex-wrap gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
       onPointerDown={(event) => {
         event.preventDefault();
         event.stopPropagation();

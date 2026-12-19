@@ -21,8 +21,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { msg, T, useGT } from "gt-react";
-import { m } from "../../i18n/messages";
+import { type M, msg, T, useGT, useMessages } from "gt-react";
 
 import { ensureLocalApi } from "../../localApi";
 import { serverEnvironment } from "../../state/server";
@@ -48,7 +47,7 @@ function needsImport(session: AcpRegistrySession) {
   return session.importedThreadId === null || session.nativeHistoryPending === true;
 }
 
-function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
+function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>, m: M) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
   const error = squashAtomCommandFailure(result);
   toastManager.add({
@@ -63,6 +62,7 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
 
 function parseProviderHeaders(
   text: string,
+  m: M,
 ):
   | { readonly ok: true; readonly headers: Record<string, string> | undefined }
   | { readonly ok: false; readonly error: string } {
@@ -122,6 +122,7 @@ function InstanceSessionManagement(
     readonly onProjectChange: (projectId: ProjectId) => void;
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
@@ -234,7 +235,7 @@ function InstanceSessionManagement(
       setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
       return;
     }
-    reportFailure(gt`Could not list ACP sessions`, result);
+    reportFailure(gt`Could not list ACP sessions`, result, m);
   };
 
   const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
@@ -287,7 +288,7 @@ function InstanceSessionManagement(
         nativeHistoryPending: true,
       });
     }
-    reportFailure(gt`Could not import ACP session`, result);
+    reportFailure(gt`Could not import ACP session`, result, m);
   };
 
   const deleteNativeSession = async (session: AcpRegistrySession) => {
@@ -318,7 +319,7 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure(gt`Could not delete ACP session`, result);
+    reportFailure(gt`Could not delete ACP session`, result, m);
   };
 
   const loadProviders = async (resetProviderId?: string) => {
@@ -349,7 +350,7 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure(gt`Could not list ACP providers`, result);
+    reportFailure(gt`Could not list ACP providers`, result, m);
   };
 
   const saveProvider = async (provider: AcpRegistryConfigurableProvider) => {
@@ -363,7 +364,7 @@ function InstanceSessionManagement(
       return;
     const draft = providerDrafts[provider.providerId];
     if (draft === undefined || draft.apiType.length === 0 || draft.baseUrl.length === 0) return;
-    const parsedHeaders = parseProviderHeaders(draft.headers);
+    const parsedHeaders = parseProviderHeaders(draft.headers, m);
     if (!parsedHeaders.ok) {
       toastManager.add({
         type: "error",
@@ -391,7 +392,7 @@ function InstanceSessionManagement(
       await loadProviders(provider.providerId);
       return;
     }
-    reportFailure(gt`Could not configure ACP provider`, result);
+    reportFailure(gt`Could not configure ACP provider`, result, m);
   };
 
   const disableConfiguredProvider = async (provider: AcpRegistryConfigurableProvider) => {
@@ -419,7 +420,7 @@ function InstanceSessionManagement(
       await loadProviders(provider.providerId);
       return;
     }
-    reportFailure(gt`Could not disable ACP provider`, result);
+    reportFailure(gt`Could not disable ACP provider`, result, m);
   };
 
   const logoutProvider = async () => {
@@ -435,7 +436,7 @@ function InstanceSessionManagement(
       setNextCursor(null);
       return;
     }
-    reportFailure(gt`Could not log out of ACP agent`, result);
+    reportFailure(gt`Could not log out of ACP agent`, result, m);
   };
 
   return (
@@ -454,7 +455,7 @@ function InstanceSessionManagement(
               <Button
                 type="button"
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 disabled={props.readOnly || loggingOut}
                 onClick={() => void logoutProvider()}
               >
@@ -472,10 +473,9 @@ function InstanceSessionManagement(
                   }}
                 >
                   <SelectTrigger
-                    variant="well"
                     aria-label={gt`Project for ACP sessions`}
                     className="w-40"
-                    size="compact"
+                    size="sm"
                   >
                     <SelectValue
                       dir={selectedProject ? textDirection(selectedProject.title) : undefined}
@@ -494,7 +494,7 @@ function InstanceSessionManagement(
                 <Button
                   type="button"
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   disabled={!canRead || loading || projectId === null}
                   onClick={() => void loadSessions()}
                 >
@@ -508,7 +508,7 @@ function InstanceSessionManagement(
         {canList && (sessions.length > 0 || nextCursor !== null) ? (
           <>
             {sessions.length > 0 ? (
-              <div className="divide-y divide-border border-y border-border">
+              <div className="divide-y divide-border/60 border-y border-border/60">
                 {sessions.map((session) => (
                   <div
                     key={session.sessionId}
@@ -581,10 +581,10 @@ function InstanceSessionManagement(
       </SettingsRow>
 
       {canConfigureProviders ? (
-        <div className="grid gap-3 border-t border-border px-3 py-3 sm:px-4">
+        <div className="grid gap-3 border-t border-border/60 px-3 py-3 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-strong-foreground">
+              <p className="text-xs font-medium text-foreground">
                 <T>Agent providers</T>
               </p>
               <p className="text-xs text-muted-foreground">
@@ -594,7 +594,7 @@ function InstanceSessionManagement(
             <Button
               type="button"
               size="xs"
-              variant="secondary"
+              variant="outline"
               disabled={
                 !canRead || loadingProviders || savingProviderId !== null || projectId === null
               }
@@ -639,7 +639,7 @@ function InstanceSessionManagement(
           ) : null}
 
           {providers.length > 0 ? (
-            <div className="divide-y divide-border border-y border-border">
+            <div className="divide-y divide-border/60 border-y border-border/60">
               {providers.map((provider) => {
                 const draft = providerDrafts[provider.providerId] ?? {
                   apiType: provider.current?.apiType ?? provider.supported[0] ?? "",
@@ -655,23 +655,21 @@ function InstanceSessionManagement(
                   <div key={provider.providerId} className="grid gap-2 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-label text-strong-foreground">
+                        <p className="truncate text-xs font-medium text-foreground">
                           {provider.providerId}
                         </p>
-                        <div className="flex flex-col gap-0.5 text-meta text-muted-foreground">
-                          <span>
-                            {provider.current === null
-                              ? gt({ context: "ACP provider status" })`Disabled`
-                              : gt`Configured`}
-                          </span>
-                          {provider.required ? <span>{gt`Required`}</span> : null}
-                        </div>
+                        <p className="text-3xs text-muted-foreground">
+                          {provider.current === null
+                            ? gt({ context: "ACP provider status" })`Disabled`
+                            : gt`Configured`}
+                          {provider.required ? ` · ${gt`Required`}` : ""}
+                        </p>
                       </div>
                       <div className="flex items-center gap-1">
                         <Button
                           type="button"
                           size="xs"
-                          variant="secondary"
+                          variant="outline"
                           disabled={
                             props.readOnly ||
                             savingProviderId !== null ||

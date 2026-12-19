@@ -26,7 +26,12 @@ import {
   ReviewerCandidates,
   ViewerPermissions,
 } from "./pullRequestReads.graphql.ts";
-import { ReviewThreadComments, ReviewThreads } from "./pullRequestReviews.graphql.ts";
+import {
+  ConversationThreadComments,
+  PullRequestConversation,
+  ReviewThreadComments,
+  ReviewThreads,
+} from "./pullRequestReviews.graphql.ts";
 
 const through =
   <S extends Schema.Codec<unknown, unknown>, A>(schema: S, map: (result: S["Type"]) => A | null) =>
@@ -125,7 +130,6 @@ const reviewCommit = ({ commit: { authors, ...commit } }: Json) => ({
   commit: {
     messageHeadline: "",
     committedDate: "",
-    statusCheckRollup: null,
     ...commit,
     authors: {
       nodes: nodesIn(authors).map((author) => ({
@@ -156,7 +160,6 @@ const withReviewDefaults = (raw: string): string => {
       viewerCanUpdate: true,
       viewerDidAuthor: false,
       reviewDismissals: { pageInfo: LAST_PAGE, nodes: [] },
-      reviewRequestEvents: { nodes: [] },
       ...rest,
       author: actor(author),
       reactionGroups: reactionGroups(groups),
@@ -185,7 +188,6 @@ const withReviewDefaults = (raw: string): string => {
           isOutdated: false,
           line: null,
           diffSide: "RIGHT",
-          firstComment: { nodes: [] },
           ...thread,
           comments: threadCommentsOf(thread["comments"]),
         })),
@@ -398,6 +400,7 @@ describe("pull request detail decoding", () => {
                 {
                   commit: {
                     statusCheckRollup: {
+                      state: "SUCCESS",
                       contexts: {
                         nodes: rollup,
                         pageInfo: { hasNextPage: false, endCursor: null },
@@ -660,104 +663,6 @@ describe("pull request detail decoding", () => {
 });
 
 describe("review thread decoding", () => {
-  it("keeps snippets, commit checks and team review events through generated selections", () => {
-    const result = expectSuccess(
-      decodeReviewThreadsJson(
-        JSON.stringify({
-          data: {
-            repository: {
-              pullRequest: {
-                reviewThreads: {
-                  nodes: [
-                    {
-                      id: "thread-1",
-                      path: "src/a.ts",
-                      line: 3,
-                      firstComment: {
-                        nodes: [{ diffHunk: "@@ -1,2 +1,3 @@\n one\n two\n+three" }],
-                      },
-                      comments: {
-                        nodes: [
-                          {
-                            id: "comment-1",
-                            body: "check this",
-                            createdAt: "2026-10-16T00:00:00Z",
-                          },
-                        ],
-                      },
-                    },
-                  ],
-                },
-                commits: {
-                  nodes: [
-                    {
-                      commit: {
-                        oid: "abc123",
-                        committedDate: "2026-10-16T00:00:00Z",
-                        statusCheckRollup: {
-                          state: "SUCCESS",
-                          contexts: {
-                            totalCount: 3,
-                            checkRunCountsByState: [{ state: "SUCCESS", count: 2 }],
-                            statusContextCountsByState: [{ state: "SUCCESS", count: 1 }],
-                          },
-                        },
-                      },
-                    },
-                  ],
-                },
-                reviewRequestEvents: {
-                  nodes: [
-                    {
-                      __typename: "ReviewRequestedEvent",
-                      createdAt: "2026-10-16T02:00:00Z",
-                      actor: {
-                        __typename: "User",
-                        login: "maria",
-                        avatarUrl: "https://avatars/maria",
-                      },
-                      requestedReviewer: {
-                        __typename: "Team",
-                        combinedSlug: "acme/reviewers",
-                        teamName: "Reviewers",
-                        teamAvatarUrl: null,
-                      },
-                    },
-                    {
-                      __typename: "ReviewRequestedEvent",
-                      createdAt: "2026-10-16T01:00:00Z",
-                      actor: null,
-                      requestedReviewer: {
-                        __typename: "User",
-                        login: "octocat",
-                        name: null,
-                        avatarUrl: "https://avatars/octocat",
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-        }),
-      ),
-    );
-    expect(result.threads[0]?.thread.snippet).toEqual([
-      { kind: "context", line: 1, text: "one" },
-      { kind: "context", line: 2, text: "two" },
-      { kind: "added", line: 3, text: "three" },
-    ]);
-    expect(result.commits[0]?.checks).toEqual({ state: "passing", passed: 3, total: 3 });
-    expect(result.reviewRequests?.map((event) => [event.reviewer.login, event.createdAt])).toEqual([
-      ["octocat", "2026-10-16T01:00:00Z"],
-      ["acme/reviewers", "2026-10-16T02:00:00Z"],
-    ]);
-    expect(result.reviewRequests?.[1]).toMatchObject({
-      actor: { login: "maria", avatarUrl: "https://avatars/maria" },
-      reviewer: { login: "acme/reviewers", name: "Reviewers", avatarUrl: null },
-    });
-  });
-
   const threadsJson = (
     nodes: ReadonlyArray<Record<string, unknown>>,
     totalCount = nodes.length,
@@ -887,7 +792,6 @@ describe("viewer permission decoding", () => {
         ),
       ),
     ).toEqual({
-      mergeCapabilities: { merge: true, squash: false, rebase: true },
       autoMergeAllowed: true,
       canWrite: false,
       canTriage: false,
@@ -985,7 +889,10 @@ describe("review thread decoding", () => {
 });
 
 describe("ReviewThreads", () => {
-  it("caps the initial query after the 104-point rate-limit regression", () => {
+  it("bounds the nested comment cost of the initial review query", () => {
+    for (const query of [PullRequestConversation, ConversationThreadComments]) {
+      expect(query.document).not.toMatch(/reactors|reactionGroups|commits\(|reviewRequests/u);
+    }
     const match = ReviewThreads.document.match(
       /reviewThreads\(first:(\d+)[\s\S]*?\.\.\.ThreadComment[\s\S]*$/u,
     );
@@ -1004,8 +911,6 @@ describe("reviewer candidate decoding", () => {
     readonly requested?: ReadonlyArray<Record<string, unknown> | null>;
     readonly author?: string;
     readonly hasNextPage?: boolean;
-    readonly suggested?: ReadonlyArray<Record<string, unknown>>;
-    readonly requestEvents?: ReadonlyArray<Record<string, unknown>>;
   }) =>
     JSON.stringify({
       data: {
@@ -1018,8 +923,6 @@ describe("reviewer candidate decoding", () => {
           },
           pullRequest: {
             author: input.author === undefined ? null : { __typename: "User", login: input.author },
-            suggestedReviewers: input.suggested ?? [],
-            requestEvents: { nodes: input.requestEvents ?? [] },
             reviewRequests: {
               nodes: (input.requested ?? []).map((requestedReviewer) => ({
                 requestedReviewer:
@@ -1092,7 +995,7 @@ describe("review submission payload", () => {
     });
   });
 
-  it("sends a range from its first line, and a one-line range as one line", () => {
+  it("combines comments only at the same GitHub position after normalizing one-line ranges", () => {
     const payload = buildReviewSubmission({
       verdict: "comment",
       body: "",
@@ -1109,6 +1012,21 @@ describe("review submission payload", () => {
           position: { kind: "added", newLine: 2 },
           body: "this line",
         },
+        {
+          path: "src/a.ts",
+          position: { kind: "added", newLine: 9 },
+          body: "just the end",
+        },
+        {
+          path: "src/b.ts",
+          position: { kind: "added", newLine: 2 },
+          body: "another note",
+        },
+        {
+          path: "src/b.ts",
+          position: { kind: "deleted", oldLine: 2 },
+          body: "old line",
+        },
       ],
     });
     expect(payload.comments).toEqual([
@@ -1120,7 +1038,9 @@ describe("review submission payload", () => {
         side: "RIGHT",
         body: "this block",
       },
-      { path: "src/b.ts", line: 2, side: "RIGHT", body: "this line" },
+      { path: "src/b.ts", line: 2, side: "RIGHT", body: "this line\n\nanother note" },
+      { path: "src/a.ts", line: 9, side: "RIGHT", body: "just the end" },
+      { path: "src/b.ts", line: 2, side: "LEFT", body: "old line" },
     ]);
   });
 });

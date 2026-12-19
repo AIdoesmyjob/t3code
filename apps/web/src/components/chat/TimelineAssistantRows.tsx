@@ -1,9 +1,3 @@
-import {
-  MESSAGE_HEADING_LEVEL,
-  MessageAuthorHeading,
-  useCarriedTextFade,
-} from "./TimelineRowParts";
-import { type TimelineRow, TimelineRowActivityCtx, TimelineRowCtx } from "./timelineRowContext";
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
 import {
   clearReadAloudHover,
@@ -15,12 +9,15 @@ import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsi
 import { AssistantSpeakButton } from "../../skofo/read-aloud/AssistantSpeakButton";
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
-import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
+import {
+  agentDelegateWorktrees,
+  agentWorkingDirectories,
+} from "@t3tools/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, ReplyIcon } from "lucide-react";
+import { GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
@@ -33,8 +30,10 @@ import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
-import { readThreadTurnItems } from "../../state/entities";
+import { readEnvironmentThreadsWithFamily, readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
+import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
+import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
@@ -51,7 +50,6 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
       ? gt`(empty response)`
       : text;
-  const textRef = useCarriedTextFade(row.message.id, Boolean(row.message.streaming));
 
   return (
     <>
@@ -59,10 +57,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
         <div
           data-thread-find-text="true"
-          ref={(node) => {
-            textRef.current = node;
-            return readAloudHighlightRoot(readAloudId)(node);
-          }}
+          ref={readAloudHighlightRoot(readAloudId)}
           onMouseMove={(event) => hoverReadAloudWord(readAloudId, event.nativeEvent)}
           onMouseLeave={() => clearReadAloudHover(readAloudId)}
           onClick={(event) => {
@@ -83,11 +78,26 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               renderInsights
               previewMarkdownFences
               cwd={ctx.markdownCwd}
-              agentDirectories={() =>
-                ctx.threadRef && row.projectedItem
-                  ? agentWorkingDirectories(readThreadTurnItems(ctx.threadRef), row.projectedItem)
-                  : []
-              }
+              agentDirectories={() => {
+                const { threadRef, markdownCwd } = ctx;
+                const reply = row.projectedItem;
+                if (!threadRef || !reply || !markdownCwd) return [];
+                const items = readThreadTurnItems(threadRef);
+                const visited = agentWorkingDirectories(items, reply, markdownCwd);
+                return [
+                  () => visited,
+                  async () =>
+                    agentDelegateWorktrees(
+                      items,
+                      reply,
+                      [markdownCwd, ...visited],
+                      await readEnvironmentThreadsWithFamily(
+                        threadRef.environmentId,
+                        reply.sourceThreadId,
+                      ),
+                    ),
+                ];
+              }}
               threadRef={ctx.threadRef ?? undefined}
               isStreaming={Boolean(row.message.streaming)}
               streamingId={row.message.id}
@@ -97,6 +107,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               onUseArtifactTemplate={ctx.onUseArtifactTemplate}
               onRunShellCommand={ctx.onRunShellCommand}
               onImageExpand={ctx.onImageExpand}
+              mediaSizes={row.message.mediaSizes}
             />
           </AssistantCitationSource>
         </div>
@@ -104,7 +115,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         !row.assistantMetaBelow &&
         row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">
-            <AssistantStatusNote status="interrupted" />
+            <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
         {row.showAssistantMeta ? (
@@ -118,6 +129,26 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         ) : null}
       </div>
     </>
+  );
+}
+
+/** A phone Home Screen widget an agent saved; only the mobile app can place it. */
+export function HomeWidgetTimelineRow() {
+  return (
+    <div className="mx-1 flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+      <LayoutGridIcon className="size-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="font-medium">
+          <T>Home Screen widget</T>
+        </p>
+        <p className="text-muted-foreground text-xs">
+          <T>
+            Home Screen widgets aren't supported on this platform. The next version of the T3 Code
+            phone app can add this widget.
+          </T>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -247,8 +278,7 @@ function AssistantMessageMeta({
   return (
     <div
       className={cn(
-        // A leading icon button pulls out by its padding, so its glyph starts on the text edge.
-        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200 [&>button:first-child]:-ms-1.5",
+        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
         alwaysVisible
           ? "opacity-100"
           : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
@@ -256,7 +286,7 @@ function AssistantMessageMeta({
       )}
     >
       {projectedItem && projectedItem.item.status !== "completed" ? (
-        <AssistantStatusNote status={projectedItem.item.status} />
+        <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
       <AssistantCopyButton
         message={message}
@@ -275,7 +305,7 @@ function AssistantMessageMeta({
       )}
       {!message.streaming && (
         <SharedTooltipTrigger
-          render={<p className="text-dim-foreground font-medium text-xs tabular-nums" />}
+          render={<p className="text-muted-foreground text-xs tabular-nums" />}
           label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
         >
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
@@ -334,28 +364,10 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   );
 }
 
-function AssistantStatusNote({
-  status,
-}: {
-  status: NonNullable<Extract<TimelineRow, { kind: "message" }>["projectedItem"]>["item"]["status"];
-}) {
-  const gt = useGT();
-  if (status !== "cancelled" && status !== "interrupted" && status !== "failed") return null;
-  const label =
-    status === "failed"
-      ? gt({ context: "status of an assistant reply that failed" })`Failed`
-      : status === "interrupted"
-        ? gt({ context: "status of an assistant reply that was interrupted" })`Interrupted`
-        : gt({ context: "status of an assistant reply that was cancelled" })`Cancelled`;
+function AssistantStatusBadge({ status }: { status: string }) {
   return (
-    <span
-      data-assistant-message-status={status}
-      className={cn(
-        "text-meta",
-        status === "failed" ? "text-error-foreground" : "text-dim-foreground",
-      )}
-    >
-      {label}
+    <span className="rounded-full border border-border/70 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
+      {status}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
@@ -33,21 +33,21 @@ import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { Badge } from "../ui/badge";
-import { Button, InlineButton } from "../ui/button";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { Badge } from "../ui/badge";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { RadioGroup } from "../ui/radio-group";
-import { Text } from "../ui/text";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { providerClients } from "./providerDriverMeta";
+import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
+import { SettingsGroup } from "./SettingsGroup";
+import { SettingsRow } from "./settingsLayout";
+import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
 import { WizardPanel, WizardPopup, WizardHeader, WizardFooter } from "../ui/wizard";
-import { resolveOfficialAcpRegistryIconUrl } from "./AcpRegistryIcon";
-import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearchStep";
 import {
   ADD_PROVIDER_WIZARD_STEPS,
-  ANTIGRAVITY_WIZARD_STEPS,
   ACP_REGISTRY_WIZARD_STEPS,
   LOCAL_ACP_WIZARD_STEPS,
   resolveAcpRegistryWizardNavigation,
@@ -57,24 +57,16 @@ import {
   type WizardNavigation,
 } from "./AddProviderInstanceDialog.logic";
 import { AddProviderInstanceWizardSteps } from "./AddProviderInstanceWizardSteps";
+import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearchStep";
+import { ProviderWizardAuthenticationStep } from "./ProviderWizardAuthenticationStep";
+import { resolveOfficialAcpRegistryIconUrl } from "./AcpRegistryIcon";
 import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
-import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
-import { providerClients } from "./providerDriverMeta";
 import { ProviderEnvironmentSection } from "./ProviderInstanceCard";
-import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
-import {
-  ProviderWizardAntigravitySetupStep,
-  readAntigravityAuthMethod,
-} from "./ProviderSetupSection";
-import { ProviderWizardAuthenticationStep } from "./ProviderWizardAuthenticationStep";
 import { useSecretSources } from "./SecretSourceInput";
-import { SettingsGroup } from "./SettingsGroup";
-import { SettingsRow } from "./settingsLayout";
 
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
-const ANTIGRAVITY_DRIVER_KIND = ProviderDriverKind.make("antigravity");
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
 const DRIVER_OPTIONS = providerClients.definitions.filter(
@@ -83,7 +75,6 @@ const DRIVER_OPTIONS = providerClients.definitions.filter(
 const FEATURED_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured !== false);
 const MORE_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured === false);
 const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
-
 function validateInstanceId(
   id: string,
   existing: ReadonlySet<string>,
@@ -115,35 +106,40 @@ function ProviderOptionGrid({
   readonly "aria-labelledby"?: string;
 }) {
   return (
-    <RadioGroup {...labelProps} disabled={disabled} value={value} onValueChange={onValueChange}>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {options.map((option) => (
-          <RadioPrimitive.Root
-            key={option.driverKind}
-            value={option.driverKind}
-            className="group relative flex min-h-11 cursor-pointer items-center gap-2.5 rounded-card border border-transparent px-3 py-2 text-left text-muted-foreground outline-none transition-colors not-data-checked:surface-card-settings-rim not-data-checked:hover:surface-ghost-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:border-ring data-checked:surface-selected data-checked:text-strong-foreground"
+    <RadioGroup
+      {...labelProps}
+      disabled={disabled}
+      value={value}
+      onValueChange={onValueChange}
+      className="grid grid-cols-1 sm:grid-cols-2"
+    >
+      {options.map((option) => (
+        <RadioPrimitive.Root
+          key={option.driverKind}
+          value={option.driverKind}
+          className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
+        >
+          <ProviderInstanceIcon
+            driverKind={option.driverKind}
+            displayName={option.label}
+            iconClassName="size-4"
+          />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+            {option.label}
+          </span>
+          <RadioPrimitive.Indicator
+            className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+            aria-hidden
           >
-            <span className="flex size-5 shrink-0 items-center justify-center">
-              <ProviderInstanceIcon
-                driverKind={option.driverKind}
-                displayName={option.label}
-                iconClassName="size-4"
-              />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-label">{option.label}</span>
-            {option.badgeLabel ? (
-              <Badge variant="warning" size="sm">
-                {option.badgeLabel}
-              </Badge>
-            ) : null}
-            <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
-              <RadioPrimitive.Indicator className="text-primary">
-                <CheckIcon className="size-3.5 shrink-0" />
-              </RadioPrimitive.Indicator>
-            </span>
-          </RadioPrimitive.Root>
-        ))}
-      </div>
+            <CheckIcon className="size-3.5 shrink-0" />
+          </RadioPrimitive.Indicator>
+          {option.badgeLabel ? (
+            <Badge variant="warning" size="sm">
+              {option.badgeLabel}
+            </Badge>
+          ) : null}
+        </RadioPrimitive.Root>
+      ))}
     </RadioGroup>
   );
 }
@@ -215,7 +211,6 @@ export function AddProviderInstanceDialog({
   ]);
 
   const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
-  const isAntigravity = driver === ANTIGRAVITY_DRIVER_KIND;
   const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
   const showRegistrySearch =
     !createdInstanceId &&
@@ -266,9 +261,7 @@ export function AddProviderInstanceDialog({
         previewLabel,
         null,
       ] as const)
-    : isAntigravity
-      ? ([driverOption.label, previewLabel, null, null] as const)
-      : ([driverOption.label, previewLabel, null] as const);
+    : ([driverOption.label, previewLabel, null] as const);
   const setConfigDraft = (config: Record<string, unknown> | undefined) => {
     setConfigByDriver((existing) => {
       const next = { ...existing };
@@ -301,10 +294,6 @@ export function AddProviderInstanceDialog({
       void handleSave();
       return;
     }
-    if (isAntigravity && navigation.kind === "navigate" && navigation.step === 3) {
-      void handleSave();
-      return;
-    }
     setWizardStep(navigation.step);
   };
 
@@ -320,14 +309,9 @@ export function AddProviderInstanceDialog({
               instanceIdError,
               selectionError: acpSelectionError,
             })
-        : resolveWizardNavigation(
-            wizardStep,
-            requestedStep,
-            isAntigravity ? ANTIGRAVITY_WIZARD_STEPS.length : ADD_PROVIDER_WIZARD_STEPS.length,
-            {
-              instanceIdError,
-            },
-          ),
+        : resolveWizardNavigation(wizardStep, requestedStep, ADD_PROVIDER_WIZARD_STEPS.length, {
+            instanceIdError,
+          }),
     );
   };
 
@@ -436,7 +420,7 @@ export function AddProviderInstanceDialog({
         title: gt`Could not add provider instance`,
         description:
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`The settings update failed.`,
       });
       return;
@@ -446,12 +430,6 @@ export function AddProviderInstanceDialog({
       setCreatedInstanceId(brandedId);
       setIsSaving(false);
       setWizardStep(2);
-      return;
-    }
-    if (isAntigravity) {
-      setCreatedInstanceId(brandedId);
-      setIsSaving(false);
-      setWizardStep(3);
       return;
     }
     toastManager.add({
@@ -506,42 +484,26 @@ export function AddProviderInstanceDialog({
               currentStep={wizardStep}
               summaries={wizardStepSummaries}
               instanceIdError={instanceIdError}
-              steps={isAntigravity ? ANTIGRAVITY_WIZARD_STEPS : ADD_PROVIDER_WIZARD_STEPS}
-              disabled={isSaving || isPreparingRegistryAgent || createdInstanceId !== null}
+              disabled={isSaving || isPreparingRegistryAgent}
               onNavigation={applyWizardNavigation}
             />
           )}
         </WizardHeader>
 
         {createdInstanceId ? (
-          isAntigravity ? (
-            <ProviderWizardAntigravitySetupStep
-              environmentId={environmentId}
-              environmentLabel={environmentLabel}
-              instanceId={createdInstanceId}
-              binaryPath={
-                typeof configDraft.binaryPath === "string"
-                  ? configDraft.binaryPath.trim()
-                  : undefined
-              }
-              authMethod={readAntigravityAuthMethod(configDraft)}
-              onFinish={() => onOpenChange(false)}
-            />
-          ) : (
-            <ProviderWizardAuthenticationStep
-              environmentId={environmentId}
-              environmentLabel={environmentLabel}
-              instanceId={createdInstanceId}
-              onFinish={() => onOpenChange(false)}
-            />
-          )
+          <ProviderWizardAuthenticationStep
+            environmentId={environmentId}
+            environmentLabel={environmentLabel}
+            instanceId={createdInstanceId}
+            onFinish={() => onOpenChange(false)}
+          />
         ) : (
           <>
-            <WizardPanel>
-              <div className={cn("grid gap-2.5", wizardStep !== 0 && "hidden")}>
-                <Text variant="meta" tone="dim" id="add-instance-driver-label" render={<div />}>
+            <WizardPanel className={cn(isAcpRegistry && wizardStep === identityStep && "min-h-72")}>
+              <div className={cn("grid gap-2", wizardStep !== 0 && "hidden")}>
+                <div id="add-instance-driver-label" className="text-sm font-medium text-foreground">
                   {gt({ context: "wizard step" })`Provider`}
-                </Text>
+                </div>
                 <ProviderOptionGrid
                   options={featuredDriverOptions}
                   value={driver}
@@ -566,8 +528,8 @@ export function AddProviderInstanceDialog({
 
               {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
-                  <div className="flex pt-1">
-                    <CollapsibleTrigger render={<Button variant="secondary" size="xs" />}>
+                  <div className="flex pt-2">
+                    <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
                       {showMoreProviders ? gt`Show less` : gt`Show more`}
                       <ChevronDownIcon
                         aria-hidden
@@ -577,38 +539,31 @@ export function AddProviderInstanceDialog({
                   </div>
                   {/* WizardPanel already animates its height, so the fold opens without its own. */}
                   <CollapsiblePanel animate={false}>
-                    <div className="space-y-4 pt-3">
-                      {moreDriverOptions.length > 0 ? (
-                        <div className="grid gap-2">
-                          <Text variant="meta" tone="dim" render={<div />}>
-                            <T>More providers</T>
-                          </Text>
-                          <ProviderOptionGrid
-                            options={moreDriverOptions}
-                            value={driver}
-                            disabled={isPreparingRegistryAgent}
-                            onValueChange={selectDriver}
-                            aria-label={gt`More providers`}
-                          />
-                        </div>
-                      ) : null}
+                    <div className="space-y-4 pt-4">
+                      <ProviderOptionGrid
+                        options={moreDriverOptions}
+                        value={driver}
+                        disabled={isPreparingRegistryAgent}
+                        onValueChange={selectDriver}
+                        aria-label={gt`More providers`}
+                      />
                       {!acpRegistryAllowed ? null : (
-                        <div className="flex items-center gap-3 text-meta text-muted-foreground">
-                          <div aria-hidden className="flex-1 border-t border-divider" />
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          <div aria-hidden className="flex-1 border-t border-border/70" />
                           <span>
                             <T>Or choose from ACP Registry</T>
                           </span>
-                          <div aria-hidden className="flex-1 border-t border-divider" />
+                          <div aria-hidden className="flex-1 border-t border-border/70" />
                         </div>
                       )}
                       {!acpRegistryAllowed ? null : isAcpRegistry && isManualAcpConfiguration ? (
-                        <div className="grid gap-3">
+                        <div className="grid gap-4">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <Text variant="label" tone="strong" render={<h3 />}>
+                              <h3 className="text-sm font-medium text-foreground">
                                 {isLocalAcp ? gt`Local ACP command` : gt`Enter manually`}
-                              </Text>
-                              <p className="mt-0.5 text-meta text-muted-foreground">
+                              </h3>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
                                 {isLocalAcp
                                   ? gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`
                                   : gt`Enter an official registry ID and any local executable or auth override.`}
@@ -620,12 +575,12 @@ export function AddProviderInstanceDialog({
                                 setHasAttemptedSubmit(false);
                               }}
                               size="xs"
-                              variant="secondary"
+                              variant="ghost"
                             >
                               <T>Search registry</T>
                             </Button>
                           </div>
-                          <SettingsGroup>
+                          <SettingsGroup variant="plain">
                             <ProviderSettingsForm
                               definition={driverOption}
                               value={configDraft}
@@ -644,7 +599,7 @@ export function AddProviderInstanceDialog({
                             ) : null}
                           </SettingsGroup>
                           {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
-                            <p role="alert" className="text-meta text-destructive-foreground">
+                            <p role="alert" className="text-2xs text-destructive">
                               {acpSelectionError}
                             </p>
                           ) : null}
@@ -660,7 +615,7 @@ export function AddProviderInstanceDialog({
                             onLocalConfiguration={handleLocalAcpConfiguration}
                           />
                           {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
-                            <p role="alert" className="mt-2 text-meta text-destructive-foreground">
+                            <p role="alert" className="mt-2 text-2xs text-destructive">
                               {acpSelectionError}
                             </p>
                           ) : null}
@@ -672,67 +627,46 @@ export function AddProviderInstanceDialog({
               ) : null}
 
               {isAcpRegistry && wizardStep === 1 && selectedAcp ? (
-                <div className="mb-3 flex items-center justify-between gap-3 rounded-card surface-card px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-5 shrink-0 items-center justify-center">
-                      <ProviderInstanceIcon
-                        driverKind={ACP_REGISTRY_DRIVER_KIND}
-                        displayName={selectedAcp.name}
-                        acpRegistryAgentId={selectedAcp.id}
-                        acpRegistryIconUrl={selectedAcp.icon ?? undefined}
-                        iconClassName="size-4 text-muted-foreground"
-                      />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-label text-strong-foreground">
-                        {selectedAcp.name}
-                      </p>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={<span tabIndex={0} className="text-meta text-muted-foreground" />}
-                        >
-                          v{selectedAcp.version}
-                        </TooltipTrigger>
-                        <TooltipPopup>{selectedAcp.distribution}</TooltipPopup>
-                      </Tooltip>
-                    </div>
+                <div className="mb-4 flex items-start justify-between gap-3 border-b border-border/70 pb-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {selectedAcp.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      v{selectedAcp.version} · {selectedAcp.distribution}
+                    </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3 text-meta">
+                  <div className="flex shrink-0 gap-2 text-2xs">
                     {selectedAcp.website ? (
-                      <InlineButton
-                        tone="muted"
-                        render={
-                          <a
-                            aria-label={gt`Open documentation for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                            href={selectedAcp.website}
-                            rel="noreferrer"
-                            target="_blank"
-                          />
-                        }
+                      <a
+                        aria-label={gt`Open documentation for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
+                        className="text-muted-foreground hover:text-foreground"
+                        href={selectedAcp.website}
+                        rel="noreferrer"
+                        target="_blank"
                       >
                         <T>Docs</T>
-                      </InlineButton>
+                      </a>
                     ) : null}
                     {selectedAcp.repository ? (
-                      <InlineButton
-                        tone="muted"
-                        render={
-                          <a
-                            aria-label={gt`Open source for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                            href={selectedAcp.repository}
-                            rel="noreferrer"
-                            target="_blank"
-                          />
-                        }
+                      <a
+                        aria-label={gt`Open source for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
+                        className="text-muted-foreground hover:text-foreground"
+                        href={selectedAcp.repository}
+                        rel="noreferrer"
+                        target="_blank"
                       >
                         {gt({ context: "link to source code" })`Source`}
-                      </InlineButton>
+                      </a>
                     ) : null}
                   </div>
                 </div>
               ) : null}
 
-              <SettingsGroup className={cn(wizardStep !== identityStep && "hidden")}>
+              <SettingsGroup
+                variant="plain"
+                className={cn(wizardStep !== identityStep && "hidden")}
+              >
                 <SettingsRow
                   title={
                     <label htmlFor="add-provider-label">
@@ -747,9 +681,10 @@ export function AddProviderInstanceDialog({
                   control={
                     <Input
                       id="add-provider-label"
+                      dir="auto"
                       aria-describedby="add-provider-label-description"
-                      size="settings"
-                      className="w-full @min-[26rem]/settings-row:w-56"
+                      size="sm"
+                      className="w-full @min-[32rem]/settings-row:w-56"
                       placeholder={gt`e.g. Work`}
                       value={label}
                       onChange={(event) => setIdentityDraft({ label: event.target.value })}
@@ -773,7 +708,7 @@ export function AddProviderInstanceDialog({
                       <span
                         id="add-provider-instance-id-error"
                         role="alert"
-                        className="text-destructive-foreground"
+                        className="text-destructive"
                       >
                         {instanceIdError}
                       </span>
@@ -787,8 +722,8 @@ export function AddProviderInstanceDialog({
                           ? "add-provider-instance-id-description add-provider-instance-id-error"
                           : "add-provider-instance-id-description"
                       }
-                      size="settings"
-                      className="w-full @min-[26rem]/settings-row:w-56"
+                      size="sm"
+                      className="w-full @min-[32rem]/settings-row:w-56"
                       placeholder={`${driver}_work`}
                       value={instanceId}
                       onChange={(event) => {
@@ -814,7 +749,7 @@ export function AddProviderInstanceDialog({
               </SettingsGroup>
 
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup className={cn(wizardStep !== 2 && "hidden")}>
+                <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
                   <ProviderSettingsForm
                     definition={driverOption}
                     value={configDraft}
@@ -828,8 +763,8 @@ export function AddProviderInstanceDialog({
                   />
                 </SettingsGroup>
               ) : !isAcpRegistry && wizardStep === 2 ? (
-                <div className="rounded-card surface-card p-4">
-                  <p className="text-body text-muted-foreground">
+                <div className="grid gap-2">
+                  <p className="text-sm text-muted-foreground">
                     <T>This driver has no required configuration. You can add the instance now.</T>
                   </p>
                 </div>
@@ -838,7 +773,7 @@ export function AddProviderInstanceDialog({
 
             <WizardFooter>
               <Button
-                variant={wizardStep === 0 ? "ghost-muted" : "secondary"}
+                variant={wizardStep === 0 ? "ghost-muted" : "outline"}
                 size="sm"
                 disabled={isSaving || isPreparingRegistryAgent}
                 onClick={() => {
@@ -853,7 +788,7 @@ export function AddProviderInstanceDialog({
               </Button>
               {wizardStep === 0 && driver === "codex" ? (
                 <>
-                  <Button variant="secondary" size="sm" onClick={() => navigateToStep(1)}>
+                  <Button variant="outline" size="sm" onClick={() => navigateToStep(1)}>
                     <T>Configure manually</T>
                   </Button>
                   <Button
@@ -882,9 +817,7 @@ export function AddProviderInstanceDialog({
                     ? gt`Adding...`
                     : isAcpRegistry && !isLocalAcp
                       ? gt`Continue to sign-in`
-                      : isAntigravity
-                        ? gt`Continue to setup`
-                        : gt`Add instance`}
+                      : gt`Add instance`}
                 </Button>
               )}
             </WizardFooter>

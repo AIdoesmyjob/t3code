@@ -16,9 +16,7 @@ const FILE_CONTENT_MIN_WIDTH = 256;
  */
 export function FileExplorerPane({
   resizable,
-  visible = true,
   children,
-  className,
   storageKey = "t3code.fileExplorerWidth",
   defaultWidth = 256,
   defaultWidthFraction,
@@ -26,9 +24,7 @@ export function FileExplorerPane({
   resizeLabel,
 }: {
   resizable: boolean;
-  visible?: boolean;
   children: ReactNode;
-  className?: string;
   storageKey?: string;
   defaultWidth?: number;
   defaultWidthFraction?: number;
@@ -64,20 +60,13 @@ export function FileExplorerPane({
           setMaxWidth(Math.max(minWidth, Math.min(MAX_WIDTH, availableWidth)));
           setResponsiveDefaultWidth(initialWidth);
         };
-        // observeResize delivers the initial size before paint via flushSync; calling measure()
-        // synchronously here forces a layout during commit.
-        if (typeof ResizeObserver === "undefined") {
-          measure();
-          return;
-        }
+        measure();
         return observeResize(row, measure);
       }}
       aria-label={gt`File explorer`}
       className={cn(
-        "relative min-h-0 min-w-0 shrink-0 bg-background",
-        visible ? "flex" : "hidden",
-        resizable ? "border-l border-border" : "flex-1",
-        className,
+        "relative flex min-h-0 min-w-0 shrink-0 bg-background",
+        resizable ? "border-l border-border/60" : "flex-1",
       )}
       style={
         resizable

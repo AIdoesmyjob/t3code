@@ -1,13 +1,10 @@
-import { mFallback, type Msg } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  legacyThreadDetailsOrder,
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
-  shouldShowComposerWorkspace,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
 
@@ -15,19 +12,19 @@ describe("thread details items", () => {
   it.each([
     {
       legacy: true,
-      items: { usage: false, repositories: false },
+      items: { usage: false },
       usage: false,
       context: true,
-      gitActions: true,
+      repositories: true,
     },
     {
       legacy: false,
-      items: { usage: true, context: false, retired: false, gitActions: false },
+      items: { usage: true, retired: false, gitActions: false },
       usage: true,
       context: false,
-      gitActions: false,
+      repositories: false,
     },
-  ])("shows Usage and Context by default and preserves explicit choices: %o", (row) => {
+  ])("resolves Usage and Context from overrides and the retired Labs flag: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
       threadDetailsItems: row.items,
       threadDetailsUsageEnabled: row.legacy,
@@ -35,11 +32,13 @@ describe("thread details items", () => {
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.context).toBe(row.context);
     expect(visibility.servers).toBe(true);
-    expect(visibility.gitActions).toBe(row.gitActions);
-    expect(visibility.repositories).toBe(false);
+    expect(visibility.gitActions).toBe(false);
+    expect(visibility.branch).toBe(true);
+    expect(visibility.changes).toBe(true);
+    expect(visibility.repositories).toBe(row.repositories);
   });
 
-  it.each([{}, { gitActions: false }])(
+  it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
     "keeps Repositories where it was when Git actions changes: %o",
     (items) => {
       const settings = { threadDetailsItems: items, threadDetailsUsageEnabled: false };
@@ -62,15 +61,16 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
-      "environment",
-      "openIn",
-      "branch",
-      "git",
-      "repositories",
-      "scripts",
       "usage",
       "context",
       "machineLoad",
+      "environment",
+      "workspace",
+      "openIn",
+      "scripts",
+      "branch",
+      "git",
+      "repositories",
       "servers",
       "automations",
     ]);
@@ -84,49 +84,12 @@ describe("thread details items", () => {
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
         "usage",
-        "scripts",
+        "tasks",
       ),
     ).toEqual([]);
-    expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
-      "openIn",
+    expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(0, 2)).toEqual([
+      "workspace",
       "environment",
     ]);
   });
-
-  it("carries the card order saved under the old local key into the block order", () => {
-    const english = (message: string | Msg) => mFallback(message);
-    expect(
-      legacyThreadDetailsOrder(["Lineage", "Servers", "Automations", "Side chats"], english)?.slice(
-        -4,
-      ),
-    ).toEqual(["relationships", "servers", "automations", "tasks"]);
-    const german = (message: string | Msg) =>
-      mFallback(message) === "Automations" ? "Automationen" : mFallback(message);
-    expect(legacyThreadDetailsOrder(["Automationen", "Servers"], german)?.slice(-4)).toEqual([
-      "automations",
-      "servers",
-      "relationships",
-      "tasks",
-    ]);
-    expect(
-      legacyThreadDetailsOrder(["Servers", "Automations", "Lineage", "Side chats"], english),
-    ).toEqual([]);
-    expect(legacyThreadDetailsOrder(["Retired", 3], english)).toBeNull();
-    expect(legacyThreadDetailsOrder({ Servers: 1 }, english)).toBeNull();
-  });
-});
-
-it.each([
-  { started: false, embedded: false, items: {}, show: true },
-  { started: true, embedded: false, items: {}, show: false },
-  { started: true, embedded: true, items: {}, show: true },
-  { started: true, embedded: false, items: { branch: false }, show: true },
-  { started: true, embedded: false, items: { environment: false }, show: true },
-  { started: true, embedded: false, items: { branch: false, environment: false }, show: true },
-])("keeps workspace actions reachable: %o", ({ started, embedded, items, show }) => {
-  const visibility = resolveThreadDetailsVisibility({
-    threadDetailsItems: items,
-    threadDetailsUsageEnabled: false,
-  });
-  expect(shouldShowComposerWorkspace({ isServerThread: started, embedded, visibility })).toBe(show);
 });

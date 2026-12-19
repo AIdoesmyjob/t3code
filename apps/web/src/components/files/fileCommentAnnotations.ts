@@ -1,6 +1,6 @@
 import type { LineAnnotation, SelectedLineRange } from "@pierre/diffs";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 export interface FileCommentAnnotationEntry {
   id: string;
@@ -8,8 +8,6 @@ export interface FileCommentAnnotationEntry {
   startLine: number;
   endLine: number;
   text: string;
-  /** ISO time the comment was saved, for its card's relative time. */
-  createdAt?: string | undefined;
 }
 
 export interface FileCommentAnnotationGroup {
@@ -38,7 +36,7 @@ export function normalizeFileCommentRange(range: SelectedLineRange): {
 export function formatFileCommentRange(
   startLine: number,
   endLine: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return startLine === endLine
     ? `L${startLine}`

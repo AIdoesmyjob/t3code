@@ -1,28 +1,23 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
-import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
-import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
-import {
-  formatSubagentEffort,
-  notificationChildThreadId,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { describeWake, wakeText } from "@t3tools/client-runtime/work-log/wake";
+import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
+import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
   subagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import {
-  IDLE_COMPACTING_LABELS,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
+  withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
 import {
   isJsonToolText,
@@ -33,13 +28,18 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import {
   formatItemFullDetail,
+  formatLiveThoughtPreview,
   isContextCompactionActivityGroup,
+  isContextHandoffActivityGroup,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
-  type ThreadFeedWorkingWarning,
   type WorkRowCopyRequest,
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
+import {
+  getQuestionAnswerHistory,
+  userInputRequestQuestions,
+} from "@t3tools/client-runtime/work-log/user-input";
 import {
   resolveWorkEntryToolPresentation,
   type ToolGroupSummaryKind,
@@ -47,13 +47,13 @@ import {
 } from "@t3tools/client-runtime/work-log/presentation";
 import {
   type AssistantCitation,
+  type ChatAttachment,
   type EnvironmentId,
-  idleCompactionOf,
-  isCompactionCommandMessage,
   isThreadMoveMessage,
   MessageId,
   type OrchestrationMessageContext,
   type OrchestrationV2ProjectedTurnItem,
+  type ReviewCommentContextRecord,
   type RunId,
   type ScopedThreadRef,
   type ThreadGuestMessage,
@@ -67,40 +67,35 @@ import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
-import { formatModelSlugName } from "@t3tools/shared/model";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
-import { T3UIKit } from "app-t3uikit";
-import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg, part, plural } from "gt-i18n";
+import { msg, plural, part } from "gt-i18n";
 import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
-import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
 import type { View as NativeView } from "nitro-ui-renderer/hybrids";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { openScheduledTask } from "../../navigation/rootNavigation.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import type { DraftAttachment } from "../../state/composerAttachments.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { serverEnvironment } from "../../state/server.ts";
+import { useScheduledTaskTitle } from "../../state/server.ts";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
-import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { SurfaceFrame } from "../../ui/SurfaceFrame.tsx";
-import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { Shimmer } from "../../ui/Shimmer.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
-import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
+import { VoiceMessage } from "./AttachmentStrip.tsx";
 import {
   FileQuoteCard,
   openAssistantCitationSheet,
@@ -112,23 +107,28 @@ import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { userMessageMarkdown } from "./userMessageText.ts";
+import { HomeWidgetCard } from "./HomeWidgetCard.tsx";
 import { TimelineHtmlRender } from "./HtmlRender.tsx";
 import { TimelineMcpApp } from "./McpApp.tsx";
 import { useMcpSignIn } from "./McpSignInSheet.tsx";
 import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
-  ThreadContextDivider,
-  UserMessageSwitchNote,
+  ContextDividerLabel,
+  ThreadHandoffRow,
+  ThreadModelSwitchDivider,
   ThreadMovedDivider,
 } from "./ThreadHandoffRow.tsx";
 import { ViewedImages } from "./ViewedImages.tsx";
 import {
   AttachmentFileCard,
   AttachmentImage,
+  FILE_CARD_WIDTH,
   isImageAttachment,
   isMediaAttachment,
   UserMessageMedia,
 } from "./MessageAttachments.tsx";
+import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./SubagentMeta.tsx";
+import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
 
@@ -144,6 +144,7 @@ export interface TimelineActions {
   ) => void;
   readonly toggleRow: (rowId: string, groupId?: string) => void;
   readonly toggleGroup: (groupId: string) => void;
+  readonly openAgents: () => void;
   readonly toggleFold: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;
   readonly loadEarlier: () => void;
 }
@@ -158,7 +159,11 @@ function useActions(): TimelineActions {
 
 /** One feed entry as a list cell, with the screen state that changes how it draws. */
 export interface TimelineRow {
-  readonly entry: ThreadFeedEntry;
+  readonly entry: ThreadFeedEntry & {
+    readonly pendingRecordings?: ReadonlyArray<DraftAttachment>;
+    readonly pendingMediaLabel?: string;
+    readonly pendingFileLabel?: string;
+  };
   /** Expanded work rows among this entry's activities, joined, so a toggle redraws the cell. */
   readonly expandedRowIds: ReadonlyArray<string>;
   readonly showAssistantMeta: boolean;
@@ -271,8 +276,11 @@ const COPY_LAYOUT_30 = {
   justifyContent: "center",
 } as const;
 const FLEX_ONE = { flex: 1 } as const;
+const FLEX_ONE_MIN_ZERO = { flex: 1, minWidth: 0 } as const;
 const FLEX_SHRINK = { flexShrink: 1 } as const;
-
+const FLEX_SHRINK_MIN_ZERO = { flexShrink: 1, minWidth: 0 } as const;
+const NO_SHRINK = { flexShrink: 0 } as const;
+const FLEX_GROW = { flexGrow: 1 } as const;
 const ICON_SLOT = { width: 20 } as const;
 const ICON_SLOT_TOP = { width: 20, paddingTop: 3 } as const;
 const CHEVRON_SLOT = { width: 16, alignItems: "center" } as const;
@@ -290,6 +298,34 @@ const USER_BUBBLE_LAYOUT = {
   paddingRight: 14,
   paddingTop: 10,
   paddingBottom: 10,
+} as const;
+const AUTOMATION_BUBBLE_COLLAPSED_LAYOUT = { maxWidth: "100%" } as const;
+const AUTOMATION_BUBBLE_EXPANDED_LAYOUT = { alignSelf: "stretch" } as const;
+const AUTOMATION_HEADER_LAYOUT = {
+  minHeight: 40,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 6,
+  paddingLeft: 14,
+  paddingRight: 14,
+  paddingTop: 8,
+  paddingBottom: 8,
+} as const;
+const AUTOMATION_BODY_LAYOUT = {
+  gap: 8,
+  paddingLeft: 14,
+  paddingRight: 14,
+  paddingBottom: 12,
+} as const;
+const AUTOMATION_META_LAYOUT = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  marginRight: 2,
+} as const;
+const AUTOMATION_LINK_LAYOUT = {
+  minHeight: 28,
+  justifyContent: "center",
 } as const;
 const USER_META_LAYOUT = {
   flexDirection: "row",
@@ -351,9 +387,15 @@ const WORK_READ_OUTER = { flexDirection: "row", alignItems: "center" } as const;
 const WORK_READ_ROW = { ...WORK_TOGGLE_ROW, flex: 1 } as const;
 const ACTIVITY_GROUP_CONT = { paddingLeft: 20, paddingRight: 16, paddingBottom: 0 } as const;
 const ACTIVITY_GROUP_END = { paddingLeft: 20, paddingRight: 16, paddingBottom: 4 } as const;
-const SENT_MESSAGE_OUTER = { paddingLeft: 16, paddingRight: 16, paddingBottom: 4 } as const;
+const SENT_MESSAGE_OUTER = {
+  paddingLeft: 16,
+  paddingRight: 16,
+  paddingBottom: 4,
+  gap: 8,
+} as const;
 
 interface TimelineThemeStyles {
+  readonly userBubble: { readonly background: string; readonly cornerRadius: 20 };
   readonly divider: { readonly background: string };
   readonly skeletonIcon: { readonly background: string; readonly cornerRadius: 4 };
   readonly skeletonBar: { readonly background: string; readonly cornerRadius: 5 };
@@ -363,6 +405,7 @@ function getTimelineThemeStyles(theme: Theme): TimelineThemeStyles {
   let cached = timelineThemeStyles.get(theme);
   if (cached === undefined) {
     cached = {
+      userBubble: { background: theme.userBubble, cornerRadius: 20 },
       divider: { background: theme.borderSubtle },
       skeletonIcon: { background: theme.subtleStrong, cornerRadius: 4 },
       skeletonBar: { background: theme.subtleStrong, cornerRadius: 5 },
@@ -429,14 +472,247 @@ function inlineReferencedAttachmentIds(message: {
 }
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
-const UserMessage = memo(function UserMessage(props: {
+export function automationRowId(messageId: string): string {
+  return `automation:${messageId}`;
+}
+
+export function isAutomationMessage(
+  message: Extract<ThreadFeedEntry, { type: "message" }>["message"],
+): boolean {
+  return (
+    message.role === "user" &&
+    !isThreadMoveMessage(message) &&
+    resolveUserMessagePresentation(message).attribution === "automation"
+  );
+}
+
+function UserMessageBubbleContent(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly citations: ReturnType<typeof collectAssistantCitations>;
+  readonly bubbleAttachments: ReadonlyArray<ChatAttachment>;
+  readonly inlineAttachmentIds: ReadonlySet<string>;
+  readonly bubbleViews: Map<string, NativeView>;
+  readonly mediaWidth: number;
+  readonly markdown: string | null;
+  readonly text: string;
+  readonly shown: string;
+  readonly quotes: ReadonlyArray<{
+    readonly record: ReviewCommentContextRecord;
+    readonly start: number;
+  }>;
+}) {
+  const { workspaceRoot } = useActions();
+  const theme = useTheme();
+  const bubbleImages = props.bubbleAttachments.filter(isImageAttachment);
+  return (
+    <>
+      {props.citations.length > 0 ? (
+        <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {props.citations.map((match) => (
+            <Pressable
+              key={`${match.start}:${match.end}`}
+              onPress={() => openAssistantCitationSheet({ citation: match.citation })}
+              layout={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                paddingLeft: 8,
+                paddingRight: 8,
+                paddingTop: 4,
+                paddingBottom: 4,
+              }}
+              style={{
+                background: `${theme.userBubbleForeground}20`,
+                cornerRadius: 10,
+              }}
+            >
+              <Icon name="text.bubble" size={11} color={theme.userBubbleForeground} />
+              <Text
+                fontSize={12}
+                fontWeight="medium"
+                color={theme.userBubbleForeground}
+                numberOfLines={1}
+                iosRenderer="label"
+              >
+                {assistantCitationLabel(match.citation)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {props.bubbleAttachments.map((attachment) =>
+        isImageAttachment(attachment) ? (
+          <AttachmentImage
+            key={attachment.id}
+            threadRef={props.threadRef}
+            attachment={attachment}
+            gallery={bubbleImages}
+            views={props.bubbleViews}
+            size={
+              props.inlineAttachmentIds.size > 0
+                ? { width: 96, height: 96 }
+                : {
+                    width: props.mediaWidth - 28,
+                    height: Math.round((props.mediaWidth - 28) / 1.3),
+                  }
+            }
+            cornerRadius={14}
+            background={`${theme.userBubbleForeground}26`}
+          />
+        ) : (
+          <AttachmentFileCard
+            key={attachment.id}
+            threadRef={props.threadRef}
+            attachment={attachment}
+            maxWidth={props.mediaWidth - 28}
+          />
+        ),
+      )}
+      {props.markdown !== null ? (
+        <MessageMarkdown
+          threadRef={props.threadRef}
+          workspaceRoot={workspaceRoot}
+          text={props.markdown}
+          variant="userBubble"
+        />
+      ) : props.text.length > 0 ? (
+        <Text fontSize={16} lineHeight={22} color={theme.userBubbleForeground}>
+          {props.shown}
+        </Text>
+      ) : null}
+      {props.quotes.map(({ record, start }) => (
+        <FileQuoteCard key={start} record={record} />
+      ))}
+    </>
+  );
+}
+
+/** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
+const AutomationMessage = memo(function AutomationMessage(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
-  readonly compactionActive?: boolean;
+  readonly expanded: boolean;
 }) {
   const theme = useTheme();
+  const styles = getTimelineThemeStyles(theme);
+  const m = useMessages();
+  const { threadRef, toggleRow } = useActions();
+  const { message } = props.entry;
+  const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
+  const bubbleViews = useState(() => new Map<string, NativeView>())[0];
+  const modelSwitch =
+    message.projectedItem?.item.type === "user_message"
+      ? message.projectedItem.item.modelSwitch
+      : undefined;
+  const presentation = resolveUserMessagePresentation(message);
+  const taskTitle = useScheduledTaskTitle(threadRef.environmentId, presentation.scheduledTaskId);
+  const body = splitUserMessageFileQuotes(presentation.text, message.context?.records);
+  const citations = collectAssistantCitations(body.text);
+  const withoutRefs = replaceComposerContextReferences(
+    body.text,
+    (reference) => reference.label || reference.kind,
+  );
+  const shown = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
+  const text = shown.trim();
+  const markdown = text.length > 0 ? userMessageMarkdown(body.text, shown) : null;
+  const attachments = message.attachments ?? [];
+  const inlineAttachmentIds = inlineReferencedAttachmentIds(message);
+  const summary = (taskTitle ?? text.split(/\r?\n/, 1)[0] ?? "").normalize("NFC");
+  const hasBody =
+    text.length > 0 || attachments.length > 0 || citations.length > 0 || body.quotes.length > 0;
+  const rowId = automationRowId(message.id);
+  const scheduledTaskId = presentation.scheduledTaskId;
+
+  return (
+    <View>
+      {modelSwitch ? (
+        <ThreadModelSwitchDivider
+          environmentId={threadRef.environmentId}
+          modelSwitch={modelSwitch}
+        />
+      ) : null}
+      <View layout={USER_OUTER_LAYOUT}>
+        <View
+          layout={
+            props.expanded ? AUTOMATION_BUBBLE_EXPANDED_LAYOUT : AUTOMATION_BUBBLE_COLLAPSED_LAYOUT
+          }
+          style={styles.userBubble}
+        >
+          <Pressable onPress={() => toggleRow(rowId)} layout={AUTOMATION_HEADER_LAYOUT}>
+            <Icon name="calendar.badge.clock" size={14} color={theme.userBubbleForegroundMuted} />
+            <Text
+              fontSize={14}
+              fontWeight="medium"
+              color={theme.userBubbleForegroundMuted}
+              numberOfLines={1}
+              iosRenderer="label"
+              layout={NO_SHRINK}
+            >
+              {m(msg("Automation"))}
+            </Text>
+            {summary.length > 0 ? (
+              <Text
+                fontSize={14}
+                color={theme.userBubbleForeground}
+                numberOfLines={1}
+                iosRenderer="label"
+                layout={props.expanded ? FLEX_ONE_MIN_ZERO : FLEX_SHRINK_MIN_ZERO}
+              >
+                {summary}
+              </Text>
+            ) : props.expanded ? (
+              <View layout={FLEX_ONE} />
+            ) : null}
+            <Chevron expanded={props.expanded} collapsed="down" size={11} />
+          </Pressable>
+          {props.expanded && hasBody ? (
+            <View layout={AUTOMATION_BODY_LAYOUT}>
+              <UserMessageBubbleContent
+                threadRef={threadRef}
+                citations={citations}
+                bubbleAttachments={attachments}
+                inlineAttachmentIds={inlineAttachmentIds}
+                bubbleViews={bubbleViews}
+                mediaWidth={mediaWidth}
+                markdown={markdown}
+                text={text}
+                shown={shown}
+                quotes={body.quotes}
+              />
+            </View>
+          ) : null}
+        </View>
+        {props.expanded ? (
+          <View layout={AUTOMATION_META_LAYOUT}>
+            {scheduledTaskId !== undefined ? (
+              <Pressable
+                onPress={() => openScheduledTask(threadRef.environmentId, scheduledTaskId)}
+                layout={AUTOMATION_LINK_LAYOUT}
+              >
+                <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+                  {m(msg("Open automation"))}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+              {formatMessageTime(message.createdAt)}
+            </Text>
+            {text.length > 0 ? <CopyButton text={shown} /> : null}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
+const UserMessage = memo(function UserMessage(props: {
+  readonly entry: Extract<TimelineRow["entry"], { type: "message" }>;
+}) {
+  const theme = useTheme();
+  const styles = getTimelineThemeStyles(theme);
   const m = useMessages();
   const { threadRef } = useActions();
   const { message } = props.entry;
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   // The column right of USER_OUTER_LAYOUT's 56 pt inset.
   const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
   const bubbleViews = useState(() => new Map<string, NativeView>())[0];
@@ -448,31 +724,15 @@ const UserMessage = memo(function UserMessage(props: {
       />
     );
   }
-  if (isCompactionCommandMessage(message)) {
-    const active = props.compactionActive === true && !message.compactionStopped;
-    const reason = idleCompactionOf(message);
-    return (
-      <ThreadContextDivider
-        label={
-          active
-            ? reason === undefined
-              ? m(msg("Compacting context"))
-              : m(IDLE_COMPACTING_LABELS[reason])
-            : message.compactionStopped
-              ? m(msg("Context compaction stopped"))
-              : m(msg("Context compaction"))
-        }
-        icon="arrow.down.right.and.arrow.up.left"
-        active={active}
-      />
-    );
-  }
-  const item = message.projectedItem?.item;
-  const switchSource =
-    props.entry.switchHandoff?.item ??
-    (item?.type === "user_message" ? item.modelSwitch : undefined);
+  const modelSwitch =
+    message.projectedItem?.item.type === "user_message"
+      ? message.projectedItem.item.modelSwitch
+      : undefined;
   const presentation = resolveUserMessagePresentation(message);
-  const body = splitUserMessageFileQuotes(presentation.text, message.context?.records);
+  const body = splitUserMessageFileQuotes(
+    withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
+    message.context?.records,
+  );
   const citations = collectAssistantCitations(body.text);
   // Context chips, such as review comments, read as their labels.
   const withoutRefs = replaceComposerContextReferences(
@@ -501,9 +761,23 @@ const UserMessage = memo(function UserMessage(props: {
       ? []
       : // A referenced file reads as a plain label in the text, so its card stays to open it.
         attachments.filter((attachment) => !(standaloneMedia && isMediaAttachment(attachment)));
-  const bubbleImages = bubbleAttachments.filter(isImageAttachment);
+  const recordings = props.entry.pendingRecordings ?? [];
+  const hasAttachments = recordings.length > 0 || bubbleAttachments.length > 0;
+  const voiceOnly =
+    standaloneMedia &&
+    !props.entry.pendingFileLabel &&
+    !body.text.trim() &&
+    body.quotes.length === 0 &&
+    hasAttachments &&
+    bubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
   return (
     <View>
+      {modelSwitch ? (
+        <ThreadModelSwitchDivider
+          environmentId={threadRef.environmentId}
+          modelSwitch={modelSwitch}
+        />
+      ) : null}
       <View layout={USER_OUTER_LAYOUT}>
         {presentation.attribution === "t3code" ? (
           <Text
@@ -516,6 +790,11 @@ const UserMessage = memo(function UserMessage(props: {
           </Text>
         ) : presentation.attribution === "guest" ? (
           <GuestMessageName name={presentation.guestName ?? m(msg("Guest"))} />
+        ) : null}
+        {props.entry.pendingMediaLabel ? (
+          <Text fontSize={14} color={theme.secondary} numberOfLines={1}>
+            {props.entry.pendingMediaLabel}
+          </Text>
         ) : null}
         {media.length > 0 ? (
           <UserMessageMedia threadRef={threadRef} attachments={media} maxWidth={mediaWidth} />
@@ -530,93 +809,55 @@ const UserMessage = memo(function UserMessage(props: {
           />
         ))}
         {fileCards === null &&
-        (text.length > 0 ||
-          bubbleAttachments.length > 0 ||
-          citations.length > 0 ||
-          body.quotes.length > 0) ? (
-          <SurfaceFrame
-            tokens={theme.surfaceTokens.bubble}
-            cornerRadius={20}
-            contentLayout={USER_BUBBLE_LAYOUT}
+        (text.length > 0 || hasAttachments || citations.length > 0 || body.quotes.length > 0) ? (
+          <View
+            layout={voiceOnly ? { gap: 8 } : USER_BUBBLE_LAYOUT}
+            style={voiceOnly ? undefined : styles.userBubble}
           >
             {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
-            {citations.length > 0 ? (
-              <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {citations.map((match) => (
-                  <Pressable
-                    key={`${match.start}:${match.end}`}
-                    onPress={() => openAssistantCitationSheet({ citation: match.citation })}
-                    layout={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingLeft: 8,
-                      paddingRight: 8,
-                      paddingTop: 4,
-                      paddingBottom: 4,
-                    }}
-                    style={{
-                      background: `${theme.userBubbleForeground}20`,
-                      cornerRadius: 10,
-                    }}
-                  >
-                    <Icon name="text.bubble" size={11} color={theme.userBubbleForeground} />
-                    <Text
-                      fontSize={12}
-                      fontWeight="medium"
-                      color={theme.userBubbleForeground}
-                      numberOfLines={1}
-                      iosRenderer="label"
-                    >
-                      {assistantCitationLabel(match.citation)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            {bubbleAttachments.map((attachment) =>
-              isImageAttachment(attachment) ? (
-                <AttachmentImage
-                  key={attachment.id}
-                  threadRef={threadRef}
-                  attachment={attachment}
-                  gallery={bubbleImages}
-                  views={bubbleViews}
-                  size={
-                    inlineAttachmentIds.size > 0
-                      ? { width: 96, height: 96 }
-                      : { width: mediaWidth - 28, height: Math.round((mediaWidth - 28) / 1.3) }
-                  }
-                  cornerRadius={14}
-                  background={`${theme.userBubbleForeground}26`}
-                />
-              ) : (
-                <AttachmentFileCard
-                  key={attachment.id}
-                  threadRef={threadRef}
-                  attachment={attachment}
-                  maxWidth={mediaWidth - 28}
-                />
-              ),
-            )}
-            {markdown !== null ? (
-              <MessageMarkdown threadRef={threadRef} text={markdown} variant="userBubble" />
-            ) : text.length > 0 ? (
-              <Text fontSize={16} lineHeight={22} color={theme.userBubbleForeground}>
-                {shown}
+            {props.entry.pendingFileLabel ? (
+              <Text
+                layout={{ width: Math.min(FILE_CARD_WIDTH, mediaWidth - 28) }}
+                fontSize={16}
+                color={theme.userBubbleForeground}
+                numberOfLines={1}
+              >
+                {props.entry.pendingFileLabel}
               </Text>
             ) : null}
-            {body.quotes.map(({ record, start }) => (
-              <FileQuoteCard key={start} record={record} />
+            {recordings.map((recording, index) => (
+              <Pressable
+                key={recording.id}
+                layout={{ alignSelf: "flex-start" }}
+                onPress={() =>
+                  navigation.push("ThreadAttachment", {
+                    ...threadRef,
+                    attachment: {
+                      messageId: message.id,
+                      recordingIndex: index,
+                      name: recording.name,
+                      mimeType: recording.mimeType,
+                      sizeBytes: recording.sizeBytes,
+                    },
+                  })
+                }
+              >
+                <VoiceMessage duration={voiceMessageDuration(recording)!} />
+              </Pressable>
             ))}
-          </SurfaceFrame>
-        ) : null}
-        {switchSource ? (
-          <UserMessageSwitchNote
-            environmentId={threadRef.environmentId}
-            sourceThreadId={message.sourceThreadId}
-            source={switchSource}
-          />
+            <UserMessageBubbleContent
+              threadRef={threadRef}
+              citations={citations}
+              bubbleAttachments={bubbleAttachments}
+              inlineAttachmentIds={inlineAttachmentIds}
+              bubbleViews={bubbleViews}
+              mediaWidth={mediaWidth}
+              markdown={markdown}
+              text={text}
+              shown={shown}
+              quotes={body.quotes}
+            />
+          </View>
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
@@ -636,7 +877,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   readonly showMeta: boolean;
 }) {
   const theme = useTheme();
-  const { threadRef, canQuote, onQuote } = useActions();
+  const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const { message } = props.entry;
   const embedWidth = useTimelineEmbedWidth();
   const views = useState(() => new Map<string, NativeView>())[0];
@@ -653,7 +894,14 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
       {hasText ? (
-        <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
+        <MessageMarkdown
+          threadRef={threadRef}
+          workspaceRoot={workspaceRoot}
+          text={text}
+          streaming={message.streaming}
+          mediaSizes={message.mediaSizes}
+          reply={message.projectedItem}
+        />
       ) : null}
       {attachments.map((attachment) =>
         isImageAttachment(attachment) ? (
@@ -678,7 +926,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       )}
       {props.showMeta ? (
         <View layout={ASSISTANT_META_LAYOUT}>
-          <CopyButton text={message.text} size={30} />
+          <CopyButton text={text} size={30} />
           {canQuote && hasText ? (
             <Pressable
               onPress={() =>
@@ -686,7 +934,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
                   environmentId: threadRef.environmentId,
                   threadId: threadRef.threadId,
                   messageId: message.id,
-                  markdown: message.text,
+                  markdown: text,
                   onCite: onQuote,
                 })
               }
@@ -728,151 +976,6 @@ function Chevron(props: {
   );
 }
 
-const workingWarningsAtom = Atom.make<{
-  readonly session: number;
-  readonly warnings: ReadonlyArray<ThreadFeedWorkingWarning>;
-} | null>(null).pipe(Atom.keepAlive);
-let workingWarningsSheet: ViewController | undefined;
-let workingWarningsNative: T3UIKit | undefined;
-let workingWarningsSessions = 0;
-
-function openWorkingWarningsSheet(warnings: ReadonlyArray<ThreadFeedWorkingWarning>) {
-  const session = ++workingWarningsSessions;
-  appAtomRegistry.set(workingWarningsAtom, { session, warnings });
-  if (workingWarningsSheet === undefined) {
-    workingWarningsSheet = new ViewController();
-    renderRoot(
-      <RegistryContext.Provider value={appAtomRegistry}>
-        <WorkingWarningsSheetHost />
-      </RegistryContext.Provider>,
-      workingWarningsSheet,
-    );
-  }
-  const title =
-    warnings.length === 1
-      ? mNow(msg({ context: "heading of working warnings sheet" })`Warning`)
-      : mNow(msg({ context: "heading of working warnings sheet" })`Warnings`);
-  (workingWarningsNative ??= new T3UIKit()).presentSheet(
-    workingWarningsSheet,
-    title,
-    "",
-    () => {},
-    () => {
-      if (appAtomRegistry.get(workingWarningsAtom)?.session === session) {
-        appAtomRegistry.set(workingWarningsAtom, null);
-      }
-    },
-  );
-}
-
-function WorkingWarningsSheetHost() {
-  const state = useAtomValue(workingWarningsAtom);
-  const theme = useTheme();
-  if (state === null) return null;
-  return (
-    <ScrollPage
-      gap={0}
-      paddingTop={12}
-      paddingBottom={24}
-      paddingHorizontal={20}
-      background={theme.sheet}
-    >
-      {state.warnings.map((warning, index) => (
-        <View key={warning.id}>
-          {index > 0 ? (
-            <View layout={{ height: 1 }} style={{ background: theme.borderSubtle }} />
-          ) : null}
-          <View
-            layout={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 10,
-              paddingTop: 10,
-              paddingBottom: 10,
-            }}
-          >
-            <View layout={{ paddingTop: 2 }}>
-              <Icon name="exclamationmark.circle" size={14} color={theme.warningForeground} />
-            </View>
-            <View layout={{ flex: 1, gap: 2 }}>
-              {warning.title ? (
-                <Text fontSize={14} fontWeight="medium" color={theme.warningForeground}>
-                  {warning.title}
-                </Text>
-              ) : null}
-              <Text fontSize={14} lineHeight={20} color={theme.foreground}>
-                {warning.message}
-              </Text>
-            </View>
-            {warning.repeatCount !== undefined && warning.repeatCount > 1 ? (
-              <Text fontSize={11} color={theme.muted}>
-                {`×${warning.repeatCount}`}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      ))}
-    </ScrollPage>
-  );
-}
-
-function WorkingFoldWarningsChip(props: {
-  readonly warnings: ReadonlyArray<ThreadFeedWorkingWarning>;
-}) {
-  const theme = useTheme();
-  const m = useMessages();
-  const first = props.warnings[0];
-  if (!first) return null;
-  const label =
-    props.warnings.length === 1
-      ? (first.title ??
-        (first.repeatCount !== undefined && first.repeatCount > 1
-          ? m(msg`Warning ×${{ count: first.repeatCount }}`)
-          : m(msg("Warning"))))
-      : m(
-          msg`${plural(
-            { count: props.warnings.length },
-            {
-              one: part`${{ count: props.warnings.length }} warning`,
-              other: part`${{ count: props.warnings.length }} warnings`,
-            },
-          )}`,
-        );
-  return (
-    <Pressable
-      onPress={() => openWorkingWarningsSheet(props.warnings)}
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        marginLeft: 8,
-        paddingLeft: 8,
-        paddingRight: 8,
-        paddingTop: 4,
-        paddingBottom: 4,
-        borderWidth: 1,
-        flexShrink: 1,
-      }}
-      style={{
-        background: theme.warningBackground,
-        borderColor: theme.warningBorder,
-        cornerRadius: 999,
-      }}
-    >
-      <Icon name="exclamationmark.circle" size={12} color={theme.warningForeground} />
-      <Text
-        fontSize={11}
-        color={theme.warningForeground}
-        numberOfLines={1}
-        iosRenderer="label"
-        layout={FLEX_SHRINK}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const RunFold = memo(function RunFold(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   readonly foldLoadFailed?: boolean;
@@ -881,8 +984,21 @@ const RunFold = memo(function RunFold(props: {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
   const m = useMessages();
-  const { toggleFold } = useActions();
+  const { toggleFold, openAgents } = useActions();
   const { entry } = props;
+  const active = !entry.expanded && entry.agents?.active;
+  const count = !entry.expanded && (active || entry.agents?.total);
+  const agentsLabel = entry.agentsOnly
+    ? entry.label
+    : !count
+      ? null
+      : active
+        ? m(
+            msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
+          )
+        : m(
+            msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
+          );
   const workingSince = entry.workingSince;
   const working = workingSince !== undefined;
   const nowMs = useSecondClock(working);
@@ -902,29 +1018,61 @@ const RunFold = memo(function RunFold(props: {
   return (
     <View layout={RUN_FOLD_OUTER}>
       <View layout={RUN_FOLD_ROW}>
-        <Pressable
-          onPress={() => {
-            if (!working) toggleFold(entry.runId, entry.deferredWorkItemIds);
-          }}
-          layout={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
-        >
-          <Text
-            fontSize={14}
-            fontWeight="medium"
-            color={theme.muted}
-            numberOfLines={1}
-            iosRenderer="core-text"
-            layout={FLEX_SHRINK}
+        {entry.agentsOnly ? null : (
+          <Pressable
+            onPress={() => {
+              if (!working || entry.agents) toggleFold(entry.runId, entry.deferredWorkItemIds);
+            }}
+            layout={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
           >
-            {label}
-          </Text>
-          {working ? null : <Chevron expanded={entry.expanded} collapsed="right" size={13} />}
-        </Pressable>
-        <View layout={FLEX_ONE} />
-        {entry.warnings && entry.warnings.length > 0 ? (
-          <WorkingFoldWarningsChip warnings={entry.warnings} />
+            <Text
+              fontSize={14}
+              fontWeight="medium"
+              color={theme.muted}
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={FLEX_SHRINK}
+            >
+              {label}
+            </Text>
+            {working && !entry.agents ? null : (
+              <Chevron expanded={entry.expanded} collapsed="right" size={13} />
+            )}
+          </Pressable>
+        )}
+        {agentsLabel ? (
+          <>
+            {!entry.agentsOnly ? <View layout={FLEX_GROW} /> : null}
+            <Pressable
+              onPress={openAgents}
+              layout={{
+                minHeight: 40,
+                maxWidth: "52%",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <Text
+                fontSize={14}
+                fontWeight="medium"
+                color={theme.muted}
+                numberOfLines={1}
+                iosRenderer="core-text"
+                layout={FLEX_SHRINK}
+              >
+                {agentsLabel}
+              </Text>
+              <Icon name="chevron.right" size={12} color={theme.iconSubtle} />
+            </Pressable>
+          </>
         ) : null}
-        {props.worktreeSetupFold ? <WorktreeSetupFoldChip {...props.worktreeSetupFold} /> : null}
+        {props.worktreeSetupFold ? (
+          <>
+            <View layout={FLEX_GROW} />
+            <WorktreeSetupFoldChip {...props.worktreeSetupFold} />
+          </>
+        ) : null}
       </View>
       {loading ? (
         <View layout={RUN_FOLD_SKELETON_OUTER}>
@@ -995,9 +1143,22 @@ function ShimmerWorkContent(props: {
   );
 }
 
-function ThinkingRow(props: { readonly entry: Extract<ThreadFeedEntry, { type: "thinking" }> }) {
+const ThinkingRow = memo(function ThinkingRow(props: {
+  readonly entry: Extract<ThreadFeedEntry, { type: "thinking" }>;
+}) {
   const m = useMessages();
-  const label = props.entry.providerStartingLabel ?? props.entry.label ?? m(msg("Thinking"));
+  const { threadRef } = useActions();
+  const { streamingSource } = props.entry;
+  const liveText = useAtomValue(
+    streamingSource !== undefined
+      ? streamingSource.type === "reasoning"
+        ? environmentThreadDetails.reasoningTextAtom(threadRef, streamingSource.itemId)
+        : environmentThreadDetails.assistantMessageTextAtom(threadRef, streamingSource.itemId)
+      : noStreamingText,
+  );
+  const liveLabel = liveText !== null ? formatLiveThoughtPreview(liveText) || undefined : undefined;
+  const label =
+    props.entry.providerStartingLabel ?? liveLabel ?? props.entry.label ?? m(msg("Thinking"));
   return (
     <View
       layout={{
@@ -1009,30 +1170,43 @@ function ThinkingRow(props: { readonly entry: Extract<ThreadFeedEntry, { type: "
         paddingRight: 16,
       }}
     >
-      <ShimmerWorkContent active label={label} icon="brain" />
+      <ShimmerWorkContent
+        active
+        label={label}
+        icon={props.entry.waitingOnSubagents ? "robot" : "brain"}
+      />
     </View>
   );
-}
+});
 
 const WorkToggle = memo(function WorkToggle(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "work-toggle" }>;
 }) {
   const theme = useTheme();
-  const { toggleGroup } = useActions();
+  const { threadRef, toggleGroup } = useActions();
   const { entry } = props;
+  const liveReasoningText = useAtomValue(
+    entry.streamingThoughtItemId !== undefined
+      ? environmentThreadDetails.reasoningTextAtom(threadRef, entry.streamingThoughtItemId)
+      : noStreamingText,
+  );
+  const thought =
+    liveReasoningText !== null
+      ? formatLiveThoughtPreview(liveReasoningText) || entry.thought
+      : entry.thought;
   const icon = entry.toolSurface
     ? (ACTIVITY_SYMBOL[entry.toolSurface as ThreadFeedActivity["icon"]] ??
       summarySymbol(entry.summaryKind))
     : summarySymbol(entry.summaryKind);
   return (
     <View layout={WORK_TOGGLE_OUTER}>
-      {entry.thought ? (
+      {thought ? (
         <Pressable onPress={() => toggleGroup(entry.groupId)} layout={WORK_TOGGLE_THOUGHT}>
           <View layout={ICON_SLOT_TOP}>
             <Icon name="brain" size={14} color={theme.iconSubtle} />
           </View>
           <Text fontSize={14} color={theme.muted} numberOfLines={4} layout={FLEX_ONE}>
-            {entry.thought}
+            {thought}
           </Text>
         </Pressable>
       ) : null}
@@ -1101,17 +1275,50 @@ function FetchedWorkRowDetail(props: { readonly row: ThreadFeedActivity }) {
 function WorkRowDetail(props: {
   readonly row: ThreadFeedActivity;
   readonly fetched: DetailResult | null;
+  readonly liveReasoningText?: string | null;
 }) {
   const { row } = props;
   const m = useMessages();
-  const { threadRef } = useActions();
+  const { threadRef, workspaceRoot } = useActions();
+  const theme = useTheme();
+  const answer = row.workEntry.questionAnswer;
+  if (answer) {
+    const questions = userInputRequestQuestions(row.projectedItem.item);
+    const { entries } = getQuestionAnswerHistory(answer, questions, m);
+    return (
+      <View layout={{ paddingLeft: 26, paddingTop: 8, paddingBottom: 4, gap: 8 }}>
+        {entries.map(({ id, question, text, attachments }) => (
+          <View key={id} layout={{ gap: 4 }}>
+            {question ? (
+              <Text fontSize={14} color={theme.muted}>
+                {question}
+              </Text>
+            ) : null}
+            {text ? (
+              <Text fontSize={14} color={theme.foreground} layout={{ marginLeft: 12 }}>
+                {text}
+              </Text>
+            ) : null}
+            {attachments.map((attachment) => (
+              <Text key={attachment.id} fontSize={14} color={theme.foreground}>
+                {attachment.name}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  }
   const fetched = props.fetched ?? AsyncResult.initial();
   const fetchedItem =
     AsyncResult.isSuccess(fetched) && fetched.value !== null ? (fetched.value.item ?? null) : null;
   const reasoning = row.projectedItem.item.type === "reasoning" ? row.projectedItem.item : null;
   if (reasoning) {
     const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
-    const text = fetchedReasoning !== null ? fetchedReasoning.text : reasoning.text;
+    const text =
+      fetchedReasoning !== null
+        ? fetchedReasoning.text
+        : (props.liveReasoningText ?? reasoning.text);
     const status =
       !row.fetchesDetail || fetchedReasoning !== null
         ? null
@@ -1122,7 +1329,14 @@ function WorkRowDetail(props: {
             : m(msg("Loading output…"));
     return (
       <View layout={{ paddingLeft: 28, paddingTop: 4, paddingBottom: 4, gap: 6 }}>
-        {text ? <MessageMarkdown threadRef={threadRef} text={text} /> : null}
+        {text ? (
+          <MessageMarkdown
+            threadRef={threadRef}
+            workspaceRoot={workspaceRoot}
+            text={text}
+            streaming={reasoning.streaming}
+          />
+        ) : null}
         {status ? <DetailText text={status} /> : null}
       </View>
     );
@@ -1140,7 +1354,7 @@ function WorkRowDetail(props: {
             ? toolCallLines({ args: { query: shown.patterns?.join(", ") } })
             : null;
   const fullDetail =
-    !call && !row.workEntry.questionAnswer && !(shown.type === "notification" && row.fetchesDetail)
+    !call && !(shown.type === "notification" && row.fetchesDetail)
       ? fetchedItem && !isRead
         ? formatItemFullDetail(row.projectedItem, fetchedItem)
         : row.getFullDetail()
@@ -1302,10 +1516,19 @@ const WorkRow = memo(function WorkRow(props: {
   }, []);
   const copied = copiedRowId === row.id;
   const item = row.projectedItem.item;
+  const liveReasoningText = useAtomValue(
+    row.lifecycleStatus === "inProgress" && item.type === "reasoning" && item.streaming
+      ? environmentThreadDetails.reasoningTextAtom(threadRef, item.id)
+      : noStreamingText,
+  );
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
   if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
-  const tool = resolveWorkEntryToolPresentation(row.workEntry);
+  const workEntry =
+    liveReasoningText !== null && liveReasoningText !== row.workEntry.detail
+      ? { ...row.workEntry, detail: liveReasoningText }
+      : row.workEntry;
+  const tool = resolveWorkEntryToolPresentation(workEntry);
   // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
   const readTarget = threadReadTarget(item, threadRef.environmentId);
   const readTitle =
@@ -1317,13 +1540,15 @@ const WorkRow = memo(function WorkRow(props: {
   // A finished agent's notice opens that agent's thread instead of expanding.
   const notifiedThreadId =
     item.type === "notification" ? notificationChildThreadId(item.source) : undefined;
-  const label =
-    readTitle ||
-    (row.groupStandIn?.label ??
-      (item.type === "notification"
-        ? wakeText(describeWake(item, m), m)
-        : workEntryRowLabel(row.workEntry, expanded, m)));
-  const isSystemWarning = item.type === "system_notice" && row.icon === "warning";
+  const answer = workEntry.questionAnswer;
+  const answerPreview = answer
+    ? getQuestionAnswerHistory(answer, userInputRequestQuestions(item), m).preview
+    : null;
+  const label = readTitle || (row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, m));
+  const commandNotice =
+    !expanded && item.type === "notification" && item.summary === label
+      ? commandNotificationLabel(item)
+      : undefined;
   const usageLimit =
     item.type === "error" && item.failure.class === "usage_limit" && item.status !== "completed";
   const destructive =
@@ -1332,13 +1557,8 @@ const WorkRow = memo(function WorkRow(props: {
     (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
   const toolIcon = tool?.icon;
-  const icon =
-    item.type === "reasoning"
-      ? "brain"
-      : isSystemWarning
-        ? "exclamationmark.circle"
-        : (toolIcon ?? ACTIVITY_SYMBOL[row.icon]);
-  const tone = usageLimit ? theme.warningForeground : destructive ? theme.danger : undefined;
+  const icon = item.type === "reasoning" ? "brain" : (toolIcon ?? ACTIVITY_SYMBOL[row.icon]);
+  const tone = usageLimit ? theme.warningForeground : destructive ? theme.closed : undefined;
   // A sign-in notice opens its sheet instead; signed in or turned off, it is an ordinary row again.
   const opensMcpSignIn = mcpSignIn !== null && !mcpSignIn.signedIn && !mcpSignIn.turnedOff;
   const canExpand = row.canExpand && notifiedThreadId === undefined && !opensMcpSignIn;
@@ -1362,7 +1582,11 @@ const WorkRow = memo(function WorkRow(props: {
         const fetchedItem =
           cached !== null && AsyncResult.isSuccess(cached) && cached.value !== null
             ? (cached.value.item ?? null)
-            : null;
+            : item.type === "reasoning" &&
+                liveReasoningText !== null &&
+                liveReasoningText !== item.text
+              ? { ...item, text: liveReasoningText }
+              : null;
         copyWorkRow(
           {
             row,
@@ -1386,40 +1610,57 @@ const WorkRow = memo(function WorkRow(props: {
       }}
       layout={readTarget !== null && readTitle ? WORK_READ_ROW : WORK_TOGGLE_ROW}
     >
-      {row.live && !expanded && !isSystemWarning ? (
+      {row.live && !expanded ? (
         <ShimmerWorkContent active label={label} icon={icon} iconSlot />
       ) : (
         <>
-          {" "}
           <View layout={ICON_SLOT}>
             <Icon
               name={icon}
               size={14}
-              color={
-                tone ??
-                (isSystemWarning
-                  ? theme.warningForeground
-                  : failed
-                    ? `${theme.danger}66`
-                    : theme.iconSubtle)
-              }
+              color={tone ?? (failed ? `${theme.danger}66` : theme.iconSubtle)}
             />
           </View>
-          <Text
-            fontSize={14}
-            color={tone ?? (row.live && !expanded ? theme.working : theme.secondary)}
-            numberOfLines={expanded ? 0 : 1}
-            layout={FLEX_ONE}
-          >
-            {label}
-          </Text>
+          {commandNotice ? (
+            <View layout={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+              <Text
+                fontSize={14}
+                color={tone ?? theme.muted}
+                numberOfLines={1}
+                layout={FLEX_SHRINK}
+              >
+                {commandNotice.label}
+              </Text>
+              <Text fontSize={14} color={tone ?? theme.muted} numberOfLines={1}>
+                {commandNotice.suffix}
+              </Text>
+            </View>
+          ) : answerPreview ? (
+            <View layout={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text fontSize={14} color={theme.muted} numberOfLines={1} layout={FLEX_SHRINK}>
+                {label}
+              </Text>
+              <Text
+                fontSize={14}
+                color={expanded ? theme.muted : theme.foreground}
+                numberOfLines={1}
+                layout={{ maxWidth: "50%" }}
+              >
+                {answerPreview}
+              </Text>
+            </View>
+          ) : (
+            <Text
+              fontSize={14}
+              color={tone ?? theme.muted}
+              numberOfLines={expanded ? 0 : 1}
+              layout={FLEX_ONE}
+            >
+              {label}
+            </Text>
+          )}
         </>
       )}
-      {row.repeatCount !== undefined && row.repeatCount > 1 ? (
-        <Text fontSize={11} color={theme.muted}>
-          {`×${row.repeatCount}`}
-        </Text>
-      ) : null}
       {copied ? (
         <Text fontSize={10} fontWeight="medium" color={theme.online}>
           {m(msg("Copied"))}
@@ -1459,7 +1700,7 @@ const WorkRow = memo(function WorkRow(props: {
       {!expanded ? null : row.fetchesDetail ? (
         <FetchedWorkRowDetail row={row} />
       ) : (
-        <WorkRowDetail row={row} fetched={null} />
+        <WorkRowDetail row={row} fetched={null} liveReasoningText={liveReasoningText} />
       )}
     </View>
   );
@@ -1509,10 +1750,9 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
 
   return (
     <View layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
-      <SurfaceFrame
-        tokens={theme.surfaceTokens.panel}
-        cornerRadius={20}
-        contentLayout={{ gap: 12, padding: 16 }}
+      <View
+        layout={{ gap: 12, padding: 16, borderWidth: 1 }}
+        style={{ background: theme.cardAlt, cornerRadius: 20, borderColor: theme.border }}
       >
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text fontSize={16} fontWeight="bold" color={theme.foreground} layout={{ flex: 1 }}>
@@ -1536,7 +1776,11 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
             </Pressable>
           ) : null}
         </View>
-        <MessageMarkdown threadRef={threadRef} text={stripDisplayedPlanMarkdown(props.markdown)} />
+        <MessageMarkdown
+          threadRef={threadRef}
+          workspaceRoot={workspaceRoot}
+          text={stripDisplayedPlanMarkdown(props.markdown)}
+        />
         <View layout={{ flexDirection: "row" }}>
           <Button
             label={saving ? m(msg("Saving...")) : m(msg("Save to workspace"))}
@@ -1554,205 +1798,120 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
             }}
           />
         </View>
-      </SurfaceFrame>
+      </View>
     </View>
   );
 }
 
-function SubagentElapsedLabel(props: {
-  readonly status: Extract<
-    OrchestrationV2ProjectedTurnItem["item"],
-    { type: "subagent" }
-  >["status"];
-  readonly startedAt: DateTime.Utc | null;
-  readonly completedAt: DateTime.Utc | null;
+function AgentMark(props: {
+  item: Extract<OrchestrationV2ProjectedTurnItem["item"], { type: "subagent" }>;
 }) {
-  const theme = useTheme();
-  const m = useMessages();
-  const live = isActiveSubagentStatus(props.status);
-  const nowMs = useSecondClock(live);
-  const elapsedMs = deriveSubagentElapsedMs(
-    {
-      status: props.status,
-      startedAt: props.startedAt === null ? null : DateTime.formatIso(props.startedAt),
-      completedAt: props.completedAt === null ? null : DateTime.formatIso(props.completedAt),
-    },
-    nowMs,
-  );
-  if (elapsedMs === null || elapsedMs === 0) return null;
-  return (
-    <Text
-      fontSize={12}
-      color={theme.muted}
-      numberOfLines={1}
-      iosRenderer="label"
-      layout={{ flexShrink: 0 }}
-    >
-      {formatDuration(elapsedMs, m)}
-    </Text>
-  );
-}
-
-function SubagentStatusGlyph(props: {
-  readonly status: Extract<
-    OrchestrationV2ProjectedTurnItem["item"],
-    { type: "subagent" }
-  >["status"];
-}) {
-  const theme = useTheme();
-  return (
-    <View layout={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
-      {isActiveSubagentStatus(props.status) ? (
-        <ActivityIndicator layout={{ width: 14, height: 14 }} />
-      ) : props.status === "completed" ? (
-        <Icon name="checkmark" size={12} color={theme.done} />
-      ) : props.status === "failed" ? (
-        <Icon name="xmark" size={12} color={theme.danger} />
-      ) : (
-        <View
-          layout={{ width: 6, height: 6 }}
-          style={{ background: theme.muted, cornerRadius: 3 }}
-        />
-      )}
-    </View>
-  );
-}
-
-function Subagents(props: {
-  readonly activities: ReadonlyArray<ThreadFeedActivity>;
-  readonly continuesWorkLog: boolean;
-}) {
-  const theme = useTheme();
-  const m = useMessages();
   const { threadRef } = useActions();
-  const openAgentThread = useOpenAgentThread();
-  const liveAgents = useAtomValue(
-    environmentThreadDetails.threadAtom(threadRef),
-    (thread) => thread?.projection.subagents,
+  return (
+    <SubagentProviderMark
+      provider={useSubagentProvider(threadRef.environmentId, props.item)}
+      size={16}
+    />
   );
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(threadRef.environmentId));
-  const members = props.activities.flatMap(({ projectedItem }) =>
+}
+
+function Subagents({
+  entry,
+}: {
+  readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const { threadRef, toggleGroup } = useActions();
+  const openAgentThread = useOpenAgentThread();
+  const toggle = entry.agentToggle;
+  const agents = entry.activities.flatMap(({ projectedItem }) =>
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
-  const reach = useLinkedThreadReach(threadRef.environmentId, members);
+  const reach = useLinkedThreadReach(threadRef.environmentId, agents);
   return (
-    <View layout={props.continuesWorkLog ? ACTIVITY_GROUP_CONT : ACTIVITY_GROUP_END}>
-      {members.map((item) => {
-        const live = liveAgents?.find((candidate) => candidate.id === item.subagentId);
-        const status = live?.status ?? item.status;
-        const startedAt = live?.startedAt ?? item.startedAt;
-        const completedAt = live?.completedAt ?? item.completedAt;
-        const remote = live?.remoteChild ?? item.remoteChild;
-        const childThreadId = live?.childThreadId ?? item.childThreadId;
-        const provider = providers?.find(
-          (candidate) => candidate.instanceId === item.providerInstanceId,
-        );
-        const driver = provider?.driver ?? (remote === undefined ? item.driver : undefined);
-        const modelSlug = live?.model ?? live?.modelSelection?.model ?? null;
-        const catalogModel =
-          modelSlug === null
-            ? undefined
-            : provider?.models.find((candidate) => candidate.slug === modelSlug);
-        const shortModelName =
-          modelSlug === null
-            ? null
-            : ((catalogModel ? resolveModelShortName(catalogModel, provider?.driver) : undefined) ??
-              catalogModel?.name ??
-              formatModelSlugName(modelSlug));
-        const effort = formatSubagentEffort({
-          modelSlug,
-          modelSelection: live?.modelSelection,
-          provider,
-        });
-        const compactModel = shortModelName
-          ? effort
-            ? `${shortModelName} ${effort}`
-            : shortModelName
-          : null;
-        const title = formatSubagentDisplayTitle(item.title || m(msg("Subagent")));
+    <View layout={ACTIVITY_GROUP_END}>
+      {agents.map((agent) => {
         const target = subagentThreadTarget(
-          { childThreadId, remoteChild: remote },
+          agent,
           threadRef.environmentId,
           reach.ownConnection,
           reach.isLinked,
         );
-        const rowContent = (
-          <View
-            layout={{
-              minHeight: 32,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              paddingTop: 2,
-              paddingBottom: 2,
-            }}
-          >
-            <View
-              layout={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}
-            >
-              {driver === undefined ? (
-                <Icon name="cpu" size={14} color={theme.iconMuted} />
-              ) : (
-                <ProviderIcon driver={driver} iconUrl={provider?.iconUrl} size={16} />
-              )}
-            </View>
-            <View
-              layout={{
-                flex: 1,
-                minWidth: 0,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-              }}
-            >
-              <Text
-                fontSize={14}
-                fontWeight="medium"
-                color={theme.foreground}
-                numberOfLines={1}
-                iosRenderer="label"
-                ellipsizeMode="tail"
-                layout={{ flexShrink: 1, minWidth: 0 }}
-              >
-                {title}
-              </Text>
-              {remote === undefined ? null : (
-                <Text
-                  fontSize={12}
-                  color={theme.muted}
-                  numberOfLines={1}
-                  iosRenderer="label"
-                  layout={{ flexShrink: 0 }}
-                >
-                  {m(msg`on ${{ label: remote.label }}`)}
-                </Text>
-              )}
-            </View>
-            {compactModel === null ? null : (
-              <Text
-                fontSize={12}
-                color={theme.muted}
-                numberOfLines={1}
-                iosRenderer="label"
-                ellipsizeMode="tail"
-                layout={{ flexShrink: 1, maxWidth: 112 }}
-              >
-                {compactModel}
-              </Text>
-            )}
-            <SubagentElapsedLabel status={status} startedAt={startedAt} completedAt={completedAt} />
-            <SubagentStatusGlyph status={status} />
-          </View>
-        );
-        if (target === null) {
-          return <View key={item.id}>{rowContent}</View>;
-        }
+        const presentation = resolveSubagentRowPresentation(agent, target !== null, m);
         return (
-          <Pressable key={item.id} onPress={() => openAgentThread(target, title)}>
-            {rowContent}
+          <Pressable
+            key={agent.id}
+            onPress={() => {
+              if (target) openAgentThread(target, presentation.title);
+            }}
+            layout={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}
+          >
+            <View layout={ICON_SLOT}>
+              <AgentMark item={agent} />
+            </View>
+            <Text
+              fontSize={14}
+              fontWeight="medium"
+              color={theme.foreground}
+              numberOfLines={1}
+              iosRenderer="label"
+              layout={{ flex: 1 }}
+            >
+              {presentation.title}
+            </Text>
+            <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="label">
+              {presentation.statusLabel}
+            </Text>
+            <SubagentStatusDot tone={presentation.tone} />
           </Pressable>
         );
       })}
+      {toggle ? (
+        <Pressable
+          onPress={() => toggleGroup(toggle.groupId)}
+          layout={{ minHeight: 44, justifyContent: "center", paddingLeft: 26 }}
+        >
+          <Text fontSize={14} color={theme.muted} iosRenderer="label">
+            {toggle.expanded
+              ? m(msg("Show less"))
+              : m(
+                  msg`${plural({ count: toggle.count }, { one: part`Show ${{ count: toggle.count }} more`, other: part`Show ${{ count: toggle.count }} more` })}`,
+                )}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function ContextDivider(props: {
+  readonly label: string;
+  readonly failed: boolean;
+  readonly active: boolean;
+}) {
+  const theme = useTheme();
+  const color = props.failed ? theme.danger : theme.muted;
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingTop: 8,
+        paddingBottom: 8,
+      }}
+    >
+      <View layout={{ flex: 1, height: 1 }} style={{ background: theme.separator }} />
+      <Icon
+        name={props.failed ? "exclamationmark.circle" : "arrow.down.right.and.arrow.up.left"}
+        size={12}
+        color={theme.iconSubtle}
+      />
+      <ContextDividerLabel label={props.label} color={color} active={props.active} />
+      <View layout={{ flex: 1, height: 1 }} style={{ background: theme.separator }} />
     </View>
   );
 }
@@ -1768,6 +1927,14 @@ const ActivityGroup = memo(function ActivityGroup(props: {
   if (first === undefined) return null;
   const expanded = new Set(props.row.expandedRowIds);
   const item = first.projectedItem.item;
+  if (isContextHandoffActivityGroup(entry)) {
+    return (
+      <ThreadHandoffRow
+        environmentId={threadRef.environmentId}
+        projectedItem={first.projectedItem}
+      />
+    );
+  }
   if (isAgentRequestActivityGroup(entry)) {
     return (
       <AgentRequestCard
@@ -1779,24 +1946,22 @@ const ActivityGroup = memo(function ActivityGroup(props: {
   if (item.type === "proposed_plan")
     return <ProposedPlan planId={item.id} markdown={item.markdown} />;
   if (item.type === "subagent") {
-    return (
-      <Subagents activities={entry.activities} continuesWorkLog={entry.continuesWorkLog === true} />
-    );
+    return <Subagents entry={entry} />;
   }
   if (isContextCompactionActivityGroup(entry)) {
-    const stopped = first.lifecycleStatus === "stopped";
-    const active = props.row.compactionActive && !stopped;
     const failure =
       item.type === "compaction" && item.status === "failed" ? item.summary?.trim() : undefined;
     return (
-      <ThreadContextDivider
-        label={active ? m(msg("Compacting context")) : first.summary}
-        detail={failure}
-        icon={
-          item.status === "failed" ? "exclamationmark.circle" : "arrow.down.right.and.arrow.up.left"
+      <ContextDivider
+        label={
+          failure
+            ? `${first.summary} · ${failure}`
+            : props.row.compactionActive
+              ? m(msg("Compacting context"))
+              : first.summary
         }
         failed={item.status === "failed"}
-        active={active}
+        active={props.row.compactionActive}
       />
     );
   }
@@ -1826,11 +1991,18 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
   const { entry } = props.row;
   switch (entry.type) {
     case "message":
-      return entry.message.role === "user" ? (
-        <UserMessage entry={entry} compactionActive={props.row.compactionActive} />
-      ) : (
-        <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />
-      );
+      if (entry.message.role !== "user") {
+        return <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />;
+      }
+      if (isAutomationMessage(entry.message)) {
+        return (
+          <AutomationMessage
+            entry={entry}
+            expanded={props.row.expandedRowIds.includes(automationRowId(entry.message.id))}
+          />
+        );
+      }
+      return <UserMessage entry={entry} />;
     case "run-fold":
       return (
         <RunFold
@@ -1846,21 +2018,46 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
     case "activity-group":
       return <ActivityGroup row={props.row} entry={entry} />;
     case "sent-message":
-      return <SentMessageEntry text={entry.text} />;
+      return <SentMessageEntry itemId={entry.itemId} text={entry.text} />;
     case "viewed-images":
       return <ViewedImagesEntry images={entry.images} />;
     case "html-render":
       return <HtmlRenderEntry entry={entry} />;
+    case "home-widget":
+      return <HomeWidgetEntry widgetId={entry.widgetId} />;
     case "mcp-app":
       return <McpAppEntry entry={entry} />;
   }
 }
 
-function SentMessageEntry(props: { readonly text: string }) {
-  const { threadRef } = useActions();
+function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
+  const theme = useTheme();
+  const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const hasText = props.text.trim().length > 0;
   return (
     <View layout={SENT_MESSAGE_OUTER}>
-      <MessageMarkdown threadRef={threadRef} text={props.text} />
+      <MessageMarkdown threadRef={threadRef} workspaceRoot={workspaceRoot} text={props.text} />
+      {hasText ? (
+        <View layout={ASSISTANT_META_LAYOUT}>
+          <CopyButton text={props.text} size={30} />
+          {canQuote ? (
+            <Pressable
+              onPress={() =>
+                openQuoteAssistantMessageSheet({
+                  environmentId: threadRef.environmentId,
+                  threadId: threadRef.threadId,
+                  messageId: MessageId.make(props.itemId),
+                  markdown: props.text,
+                  onCite: onQuote,
+                })
+              }
+              layout={COPY_LAYOUT_30}
+            >
+              <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1884,6 +2081,11 @@ function HtmlRenderEntry(props: {
       render={props.entry.render}
     />
   );
+}
+
+function HomeWidgetEntry(props: { readonly widgetId: string }) {
+  const { threadRef } = useActions();
+  return <HomeWidgetCard environmentId={threadRef.environmentId} widgetId={props.widgetId} />;
 }
 
 function McpAppEntry(props: { readonly entry: Extract<ThreadFeedEntry, { type: "mcp-app" }> }) {

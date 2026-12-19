@@ -4,14 +4,15 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { useTheme } from "~/hooks/useTheme";
-import { InlineButton } from "../ui/button";
+import { cn } from "~/lib/utils";
 import { type ChatFileAttachment, isFileAttachment, isImageAttachment } from "../../types";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { textDirection } from "../../textDirection";
 
 const IMAGE_FRAME =
   "aspect-[4/3] overflow-hidden rounded-lg border border-border/80 bg-background/70";
-const FILE_ROW = "flex min-w-0 items-center gap-2 py-1 text-body";
+const FILE_ROW = "flex min-w-0 items-center gap-2 py-1 text-sm";
 
 /**
  * A guest message's files, drawn like a sent message's: image thumbnails, then file rows. The
@@ -59,7 +60,7 @@ export function GuestMessageAttachments(props: {
                     />
                   </button>
                 ) : (
-                  <div className="flex size-full items-center justify-center px-2 text-center text-caption text-muted-foreground/70">
+                  <div className="flex size-full items-center justify-center px-2 text-center text-2xs text-muted-foreground/70">
                     {image.name}
                   </div>
                 )}
@@ -70,32 +71,35 @@ export function GuestMessageAttachments(props: {
       ) : null}
       {files.map((file) => {
         const identity = (
-          <span className="flex min-w-0 items-center gap-2">
+          <>
             <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
-            <span className="min-w-0 truncate">{file.name}</span>
-            <span className="shrink-0 text-meta text-muted-foreground">
+            <span className="min-w-0 truncate" dir={textDirection(file.name)}>
+              {file.name}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">
               {formatAttachmentSize(file.sizeBytes, messages, locale)}
             </span>
-          </span>
+          </>
         );
         return props.fileHref ? (
-          <InlineButton
+          <a
             key={file.id}
-            className="min-w-0"
-            render={<a href={props.fileHref(file)} download={file.name} />}
+            href={props.fileHref(file)}
+            download={file.name}
+            className={cn(FILE_ROW, "hover:underline")}
           >
             {identity}
-          </InlineButton>
+          </a>
         ) : props.onOpenFile ? (
-          <InlineButton
+          <button
             key={file.id}
             type="button"
             aria-label={gt`Preview ${{ name: file.name }}`}
             onClick={() => props.onOpenFile?.(file)}
-            className="min-w-0"
+            className={cn(FILE_ROW, "cursor-pointer hover:underline")}
           >
             {identity}
-          </InlineButton>
+          </button>
         ) : (
           <div key={file.id} className={FILE_ROW}>
             {identity}

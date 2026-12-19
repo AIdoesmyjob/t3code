@@ -38,7 +38,6 @@ import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { PullRequestStackState } from "./usePullRequestStack";
-import { m as resolveMessage } from "../../i18n/messages";
 
 export function PullRequestMergeControls(props: {
   readonly pr: PullRequestDetail;
@@ -256,9 +255,7 @@ export function PullRequestMergeControls(props: {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
         gt`Couldn't complete the merge action`,
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
-          : gt`Try again.`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
   };
@@ -397,16 +394,6 @@ export function PullRequestMergeControls(props: {
                       },
                     ]
                   : []),
-                ...(stateAction.available("close")
-                  ? [
-                      {
-                        id: "close",
-                        title: pullRequestActionLabel("close", terminology, m),
-                        image: PR_ACTION_ICONS.close,
-                        attributes: { destructive: true },
-                      },
-                    ]
-                  : []),
               ]
         }
         onPressAction={(id) => {
@@ -415,7 +402,6 @@ export function PullRequestMergeControls(props: {
             setSelectedMethod(selected);
             void savePreferences({ pullRequestMergeMethod: selected });
           } else if (id === autoAction && canAutoMerge) confirm(autoAction);
-          else if (id === "close") stateAction.confirmClose();
         }}
       />
       {permissions.connected && !status && reason ? (

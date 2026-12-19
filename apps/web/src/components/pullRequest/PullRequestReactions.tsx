@@ -9,11 +9,9 @@ import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { SmilePlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 
-import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -27,6 +25,9 @@ import {
   pullRequestReactionsSignature,
   retainPendingPullRequestReactions,
 } from "@t3tools/client-runtime/pull-request-reactions";
+
+const PILL_CLASS =
+  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 const EMPTY_PENDING: ReadonlyMap<PullRequestReactionContent, PendingPullRequestReaction> =
   new Map();
@@ -72,7 +73,7 @@ export function ReactionBar({
       return { signature: current.signature, values: next };
     });
     if (saved) return;
-    toastManager.add({ type: "error", title: m(msg("The reaction could not be saved")) });
+    toastManager.add({ type: "error", title: messages(msg("The reaction could not be saved")) });
   };
 
   if (shown.length === 0 && !canReact) return null;
@@ -83,14 +84,20 @@ export function ReactionBar({
         <SharedTooltipTrigger
           key={reaction.content}
           render={
-            <Button
-              size="xs-pill"
-              variant={reaction.viewerHasReacted ? "secondary" : "pill"}
+            <button
+              type="button"
               aria-pressed={reaction.viewerHasReacted}
               aria-label={gt({
                 context: "reaction button: reaction name and how many people used it",
               })`${{ reaction: pullRequestReactionName(reaction.content, messages) }}, ${{ count: reaction.count }}`}
               disabled={!canReact}
+              className={cn(
+                PILL_CLASS,
+                reaction.viewerHasReacted
+                  ? "border-primary/60 bg-primary/10 text-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+                  : "border-border/70 bg-muted/40 text-muted-foreground",
+                canReact ? "hover:border-primary/60" : "cursor-default",
+              )}
               onClick={() => void toggle(reaction.content, !reaction.viewerHasReacted)}
             />
           }
@@ -104,7 +111,16 @@ export function ReactionBar({
       {canReact ? (
         <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
           <PopoverTrigger
-            render={<Button size="icon-xs-pill" variant="pill" aria-label={gt`Add a reaction`} />}
+            render={
+              <button
+                type="button"
+                aria-label={gt`Add a reaction`}
+                className={cn(
+                  PILL_CLASS,
+                  "border-border/70 px-1.5 text-muted-foreground hover:border-primary/60 hover:text-foreground",
+                )}
+              />
+            }
           >
             <SmilePlusIcon aria-hidden className="size-3.5" />
           </PopoverTrigger>
@@ -114,19 +130,23 @@ export function ReactionBar({
                 const reacted =
                   shown.find((reaction) => reaction.content === content)?.viewerHasReacted ?? false;
                 return (
-                  <Button
+                  <button
                     key={content}
-                    size="icon-sm"
-                    variant={reacted ? "secondary" : "ghost"}
+                    type="button"
                     aria-pressed={reacted}
                     aria-label={pullRequestReactionName(content, messages)}
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-md text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      reacted &&
+                        "bg-primary/10 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
+                    )}
                     onClick={() => {
                       setPickerOpen(false);
                       void toggle(content, !reacted);
                     }}
                   >
                     <span aria-hidden>{pullRequestReactionEmoji(content)}</span>
-                  </Button>
+                  </button>
                 );
               })}
             </div>

@@ -1,11 +1,11 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
 import type {
   SidebarProjectGroupMember,
   SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { EnvironmentPresentation } from "../../state/environments";
 
 export interface SettingsScopeSearch {
@@ -63,7 +63,7 @@ export function resolveSettingsScope(
   search: SettingsScopeSearch,
   groups: readonly SidebarProjectSnapshot[],
   environments: readonly Pick<EnvironmentPresentation, "environmentId" | "label">[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ResolvedSettingsScope {
   const unavailable = (
     reason: Extract<ResolvedSettingsScope, { kind: "unavailable" }>["reason"],
@@ -122,12 +122,17 @@ export function resolveSettingsScope(
           resolve(msg("This checkout's environment is no longer available.")),
         );
       }
+      const sharesEnvironment = group.memberProjects.some(
+        (member) =>
+          member.environmentId === checkout.environmentId &&
+          member.physicalProjectKey !== checkout.physicalProjectKey,
+      );
       return {
         kind: "checkout",
         group,
         checkout,
         environmentId: checkout.environmentId,
-        label: group.displayName,
+        label: `${group.displayName} / ${checkoutEnvironment.label}${sharesEnvironment ? ` · ${checkout.workspaceRoot}` : ""}`,
         members,
         environmentIds: [checkout.environmentId],
       };

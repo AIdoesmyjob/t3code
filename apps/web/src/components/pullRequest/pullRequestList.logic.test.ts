@@ -1,5 +1,14 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
-import type { PullRequestAction, PullRequestListEntry } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts";
+import {
+  mergePullRequestLists,
+  type EnvironmentPullRequestEntry,
+} from "@t3tools/client-runtime/pull-request-list-merge";
+import type {
+  EnvironmentId,
+  ProjectId,
+  PullRequestAction,
+  PullRequestListEntry,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -9,7 +18,6 @@ import {
   findProjectForRepository,
   matchesPullRequestFilters,
   matchesPullRequestQuery,
-  mergePullRequestLists,
   samePullRequestListCursors,
   pullRequestEntryKey,
   groupPullRequestsByInvolvement,
@@ -20,18 +28,12 @@ import {
   pullRequestAuthorChoices,
   rankPullRequestMatches,
   rankPullRequestsByMergeReadiness,
-  displayPullRequestGroups,
-  settlePullRequestSortStats,
-  type EnvironmentPullRequestEntry,
   applyPullRequestOverrides,
   settlePullRequestOverrides,
+  isPullRequestSearchShortcut,
 } from "./pullRequestList.logic";
 import { pullRequestSurfaceId } from "~/rightPanelStore";
 import { pullRequestGroups } from "./pullRequestListGroups.logic";
-import {
-  readPullRequestListPreferences,
-  writePullRequestListPreferences,
-} from "./pullRequestListPreferences";
 
 const VIEWERS = { "github.com": "Bilal" } as const;
 
@@ -225,70 +227,6 @@ describe("default merge-readiness ranking", () => {
       ),
     ).toEqual([4, 3, 5, 2, 6, 1]);
   });
-
-  it.each(["ready", "largest", "smallest"] as const)(
-    "%s uses loaded counts but keeps late detail counts in place",
-    (sort) => {
-      const rows = [1, 2, 3].map((number) => entry({ number, additions: 0, deletions: 0 }));
-      const groups = [{ key: "others", label: "Others", entries: rows }] as const;
-      const batches = [
-        { ...rows[0]!, additions: 100, deletions: 0 },
-        { ...rows[1]!, additions: 10, deletions: 0 },
-      ];
-      const loadedStats = mergePullRequestDiffStats(new Map(), batches);
-      const initial = settlePullRequestSortStats(null, sort, new Map(), null, false);
-      const partialStats = mergePullRequestDiffStats(new Map(), batches.slice(0, 1));
-      const partial = settlePullRequestSortStats(
-        initial,
-        sort,
-        partialStats,
-        batches.slice(0, 1),
-        false,
-      );
-      expect(partial).toBe(initial);
-      const settling = displayPullRequestGroups(
-        groups,
-        sort,
-        "",
-        partialStats,
-        partial.stats,
-        "all",
-      )[0]!.entries;
-      expect(settling.map((row) => row.number)).toEqual([1, 2, 3]);
-      expect(settling[0]!.additions).toBe(100);
-
-      const settled = settlePullRequestSortStats(partial, sort, loadedStats, batches, true);
-      const display = (stats: typeof loadedStats) =>
-        displayPullRequestGroups(groups, sort, "", stats, settled.stats, "all")[0]!.entries;
-      const expected = sort === "largest" ? [1, 2, 3] : [2, 1, 3];
-      expect(display(loadedStats).map((row) => row.number)).toEqual(expected);
-      const shown = display(loadedStats);
-      display(mergePullRequestDiffStats(loadedStats, batches)).forEach((row, index) =>
-        expect(row).toBe(shown[index]),
-      );
-
-      const detail = { ...rows[2]!, additions: sort === "largest" ? 1_000 : 1, deletions: 0 };
-      const detailStats = mergePullRequestDiffStats(loadedStats, [detail]);
-      expect(
-        settlePullRequestSortStats(settled, sort, detailStats, [...batches, detail], true),
-      ).toBe(settled);
-      const filled = display(detailStats);
-      expect(filled.map((row) => row.number)).toEqual(expected);
-      expect(filled.find((row) => row.number === 3)?.additions).toBe(detail.additions);
-      const reset = settlePullRequestSortStats(
-        settled,
-        `${sort}:refetched`,
-        detailStats,
-        null,
-        false,
-      );
-      expect(
-        displayPullRequestGroups(groups, sort, "", detailStats, reset.stats, "all")[0]!.entries.map(
-          (row) => row.number,
-        ),
-      ).toEqual(sort === "largest" ? [3, 1, 2] : [3, 2, 1]);
-    },
-  );
 });
 
 describe("partitioning with the hosts' own priority reads", () => {
@@ -430,6 +368,26 @@ describe('who "I" am, per server', () => {
         (row) => row.number,
       ),
     ).toEqual([1]);
+  });
+
+  it("files each row under the account it was read as, two on one host", () => {
+    const groups = groupPullRequestsByInvolvement(
+      [
+        entry({
+          number: 1,
+          repository: "company/api",
+          viewer: "work-login",
+          author: { login: "work-login", name: null, avatarUrl: null },
+        }),
+        entry({ number: 2, author: byBilal }),
+        entry({ number: 3, repository: "company/web", viewer: "work-login", author: byBilal }),
+      ],
+      VIEWERS,
+    );
+    // The host's viewer is the personal login; the company's rows name their own.
+    expect(
+      groups.find((group) => group.key === "authored")?.entries.map((row) => row.number),
+    ).toEqual([1, 2]);
   });
 });
 
@@ -650,24 +608,17 @@ describe("filter picker choices", () => {
   });
 });
 
-describe("remembered pull request list controls", () => {
-  const makeStorage = () => {
-    const held = new Map<string, string>();
-    return {
-      getItem: (key: string) => held.get(key) ?? null,
-      setItem: (key: string, value: string) => void held.set(key, value),
-    };
-  };
-
-  it("remembers the selected project member independently of the server scope", () => {
-    const storage = makeStorage();
-    const preferences = {
-      involvement: "all",
-      state: "open",
-      projectId: ProjectId.make("main"),
-      projectEnvironmentId: EnvironmentId.make("cups"),
-    } as const;
-    writePullRequestListPreferences(preferences, storage);
-    expect(readPullRequestListPreferences(storage)).toEqual(preferences);
+describe("isPullRequestSearchShortcut", () => {
+  const plain = { key: "f", code: "KeyF", shiftKey: false, altKey: false };
+  it.each([
+    ["Ctrl+F", { ...plain, metaKey: false, ctrlKey: true }, true],
+    ["Cmd+F on a Russian layout", { ...plain, key: "а", metaKey: true, ctrlKey: false }, true],
+    [
+      "Cmd on the Dvorak key that types u",
+      { ...plain, key: "u", metaKey: true, ctrlKey: false },
+      false,
+    ],
+  ] as const)("%s", (_, event, expected) => {
+    expect(isPullRequestSearchShortcut(event)).toBe(expected);
   });
 });

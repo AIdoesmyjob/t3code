@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState, useId, type ComponentProps } from "react";
@@ -24,6 +25,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { Badge } from "../ui/badge";
 import {
   Dialog,
@@ -91,14 +93,15 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           type: "error",
           title: gt`Could not copy plan`,
           description:
-            error instanceof Error ? error.message : gt`An error occurred while copying.`,
+            error instanceof Error
+              ? (thrownErrorMessage(error, messages) ?? error.message)
+              : gt`An error occurred while copying.`,
         }),
       );
     },
   });
   const title = proposedPlanTitle(planMarkdown) ?? gt`Proposed plan`;
-  const lineCount = planMarkdown.split(/\r\n?|\n/).length;
-  const canCollapse = planMarkdown.length > 900 || lineCount > 20;
+  const canCollapse = planMarkdown.length > 900 || planMarkdown.split(/\r\n?|\n/, 21).length > 20;
   const displayedPlanMarkdown = stripDisplayedPlanMarkdown(planMarkdown);
   const collapsedPreview = canCollapse
     ? buildCollapsedProposedPlanPreviewMarkdown(planMarkdown, { maxLines: 10 }, messages)
@@ -182,18 +185,22 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   };
 
   return (
-    <div className="rounded-card surface-panel p-4 sm:p-5">
+    <div className="rounded-2xl border border-border/80 bg-card/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
           {}
-          <h3 data-thread-find-text="true" className="truncate text-sm font-medium text-foreground">
+          <h3
+            data-thread-find-text="true"
+            className="truncate text-sm font-medium text-foreground"
+            dir={textDirection(title)}
+          >
             {title}
           </h3>
         </div>
         <Menu>
           <MenuTrigger
-            render={<Button aria-label={gt`Plan actions`} size="icon-xs" variant="secondary" />}
+            render={<Button aria-label={gt`Plan actions`} size="icon-xs" variant="outline" />}
           >
             <EllipsisIcon aria-hidden="true" className="size-4" />
           </MenuTrigger>
@@ -251,14 +258,14 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
             />
           )}
           {isCollapsed ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-card-bottom/95 via-card-bottom/80 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-card/95 via-card/80 to-transparent" />
           ) : null}
         </div>
         {canCollapse ? (
           <div className="mt-4 flex justify-center">
             <Button
               size="sm"
-              variant="secondary"
+              variant="outline"
               data-scroll-anchor-ignore
               onClick={() => setExpanded((value) => !value)}
             >
@@ -356,7 +363,7 @@ function SavePlanToWorkspaceForm({
         </label>
       </DialogPanel>
       <DialogFooter>
-        <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
           <T>Cancel</T>
         </Button>
         <Button type="submit" size="sm" disabled={!canWriteFiles || saving}>

@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { type EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
 import type { PullRequestAction, PullRequestSummary } from "@t3tools/contracts";
 import { msg, useGT, useMessages, select } from "gt-react";
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 
-import { m } from "~/i18n/messages";
 import { useShortcutModifierState } from "~/shortcutModifierState";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useUiStateStore } from "~/uiStateStore";
@@ -12,7 +12,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { resolvePullRequestMergeMethod } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import { pullRequestQuickActions, type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import { pullRequestQuickActions } from "./pullRequestList.logic";
 import {
   usePullRequestActionRunner,
   usePullRequestDefaultMergeMethodResolver,
@@ -32,31 +32,7 @@ export interface PullRequestSpeedActionResult<Entry = EnvironmentPullRequestEntr
   readonly reply?: PullRequestSummary | undefined;
 }
 
-interface PullRequestSpeedActionsProps<Entry> {
-  entry: Entry;
-  hostActions: ReadonlySet<PullRequestAction>;
-  terminology: ChangeRequestTerminology;
-  onActed?: (result: PullRequestSpeedActionResult<Entry>) => void;
-  closing?: boolean;
-  sweeping?: boolean;
-  onCloseSweepStart?: (entry: Entry, event: PointerEvent) => void;
-}
-
-/**
- * Hidden until Shift is held or a close runs, so a row mounts without them. Once shown they stay
- * mounted: an action started in speed mode keeps its pending state after Shift is let go.
- */
-export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntry>(
-  props: PullRequestSpeedActionsProps<Entry>,
-) {
-  const speedMode = use(PullRequestSpeedModeContext);
-  const wanted = speedMode || props.closing === true || props.sweeping === true;
-  const [shown, setShown] = useState(wanted);
-  if (wanted && !shown) setShown(true);
-  return shown || wanted ? <PullRequestSpeedActionButtons {...props} /> : null;
-}
-
-function PullRequestSpeedActionButtons<Entry extends PullRequestSpeedActionEntry>({
+export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntry>({
   entry,
   hostActions,
   terminology,
@@ -64,7 +40,15 @@ function PullRequestSpeedActionButtons<Entry extends PullRequestSpeedActionEntry
   closing = false,
   sweeping = false,
   onCloseSweepStart,
-}: PullRequestSpeedActionsProps<Entry>) {
+}: {
+  entry: Entry;
+  hostActions: ReadonlySet<PullRequestAction>;
+  terminology: ChangeRequestTerminology;
+  onActed?: (result: PullRequestSpeedActionResult<Entry>) => void;
+  closing?: boolean;
+  sweeping?: boolean;
+  onCloseSweepStart?: (entry: Entry, event: PointerEvent) => void;
+}) {
   const gt = useGT();
   const resolve = useMessages();
   const canWrite = useAtomValue(
@@ -90,7 +74,7 @@ function PullRequestSpeedActionButtons<Entry extends PullRequestSpeedActionEntry
         (method) => detail.mergeCapabilities[method],
       );
       if (allowed.length === 0)
-        throw new Error(m(msg("No merge method is available for this repository.")));
+        throw new Error(resolve(msg("No merge method is available for this repository.")));
       return resolvePullRequestMergeMethod(
         allowed,
         null,
@@ -134,7 +118,7 @@ function PullRequestSpeedActionButtons<Entry extends PullRequestSpeedActionEntry
             key={action}
             render={
               <Button
-                variant={action === "close" ? "destructive-outline" : "secondary"}
+                variant={action === "close" ? "destructive-outline" : "outline"}
                 size="xs"
                 disabled={!canWrite || busy}
                 aria-disabled={stackTooltip !== undefined || undefined}
@@ -170,11 +154,17 @@ function PullRequestSpeedActionButtons<Entry extends PullRequestSpeedActionEntry
  */
 export const PullRequestSpeedModeContext = createContext(false);
 
+function isShiftOnly(event: Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey" | "altKey">) {
+  return event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+}
+
+export function usePullRequestSpeedMode() {
+  return isShiftOnly(useShortcutModifierState(true));
+}
+
 /** Tracks Shift for the quick actions below it. */
 export function PullRequestSpeedModeProvider({ children }: { children: ReactNode }) {
-  const modifiers = useShortcutModifierState(true);
-  const speedMode =
-    modifiers.shiftKey && !modifiers.metaKey && !modifiers.ctrlKey && !modifiers.altKey;
+  const speedMode = usePullRequestSpeedMode();
   return <PullRequestSpeedModeContext value={speedMode}>{children}</PullRequestSpeedModeContext>;
 }
 
@@ -196,6 +186,13 @@ function SpeedModeGroup({
       style={{ display: speedMode || busy ? "flex" : "none" }}
       role="group"
       aria-label={label}
+      onPointerDownCapture={(event) => {
+        if (!isShiftOnly(event)) event.stopPropagation();
+      }}
+      onClickCapture={(event) => {
+        // Keyboard and assistive clicks have no pointer click count.
+        if (event.detail > 0 && !isShiftOnly(event)) event.stopPropagation();
+      }}
       data-pull-request-action-pending={pending}
     >
       {children}

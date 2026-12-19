@@ -15,10 +15,10 @@ describe("codeFenceRenderer", () => {
   it.each([
     ["mermaid", true, { kind: "mermaid" }],
     ["math", true, { kind: "math" }],
-    ["math", false, { kind: "highlight", language: "text" }],
+    ["math", false, { kind: "native" }],
     ["kotlin", true, { kind: "highlight", language: "kotlin" }],
-    ["ts", true, { kind: "highlight", language: "ts" }],
-    ["", true, { kind: "highlight", language: "text" }],
+    ["ts", true, { kind: "native" }],
+    ["", true, { kind: "native" }],
   ])("draws %j with math rendering %s as %j", (fence, mathRenderingEnabled, expected) => {
     expect(codeFenceRenderer(fence, mathRenderingEnabled)).toEqual(expected);
   });

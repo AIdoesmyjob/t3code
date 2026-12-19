@@ -8,7 +8,6 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts";
 import type {
-  DesktopForwardedShortcut,
   DesktopPreviewAnnotationTheme,
   DesktopPreviewAnnotationVoiceConfig,
   DesktopPreviewAnnotationVoiceState,
@@ -29,7 +28,7 @@ import type {
   PreviewAutomationLoadError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { matchesKeybindingShortcut } from "@t3tools/shared/keybindings";
+import { matchesKeybindingShortcut, resolveEventKeys } from "@t3tools/shared/keybindings";
 import { normalizePreviewUrl } from "@t3tools/shared/preview";
 import {
   BrowserWindow,
@@ -72,7 +71,6 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import {
   MENU_ACTION_CHANNEL,
   PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL,
-  PREVIEW_FORWARDED_KEY_CHORD_CHANNEL,
   PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL,
 } from "../ipc/channels.ts";
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
@@ -530,34 +528,20 @@ export const previewWindowOpenAction = (details: {
     : "navigate";
 };
 
-const isForwardedShortcut = (
-  input: Electron.Input,
-  shortcuts: ReadonlyArray<DesktopForwardedShortcut>,
-  platform: NodeJS.Platform,
-): boolean => {
-  if (input.type !== "keyDown" || shortcuts.length === 0) return false;
-  return shortcuts.some((shortcut) =>
-    matchesKeybindingShortcut(
-      {
-        key: input.key,
-        code: input.code,
-        metaKey: input.meta,
-        ctrlKey: input.control,
-        altKey: input.alt,
-        shiftKey: input.shift,
-      },
-      { ...shortcut, modKey: false },
-      platform === "darwin" ? "MacIntel" : platform,
-    ),
-  );
-};
-
 const isPreviewRefreshShortcut = (input: Electron.Input, platform: NodeJS.Platform): boolean =>
   input.type === "keyDown" &&
-  input.key.toLowerCase() === "r" &&
   (platform === "darwin" ? input.meta && !input.control : input.control && !input.meta) &&
   !input.shift &&
-  !input.alt;
+  !input.alt &&
+  /^\p{L}$/u.test(input.key) &&
+  resolveEventKeys({
+    key: input.key,
+    code: input.code,
+    metaKey: input.meta,
+    ctrlKey: input.control,
+    shiftKey: input.shift,
+    altKey: input.alt,
+  }).has("r");
 
 const isPreviewEditingShortcut = (input: Electron.Input, platform: NodeJS.Platform): boolean => {
   const isMac = platform === "darwin";
@@ -669,9 +653,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     new Set(),
   );
   const pickSessionsRef = yield* Ref.make<ReadonlyMap<string, PickSession>>(new Map());
-  // Read synchronously in before-input-event, which must decide on the spot
-  // whether the page sees a key, so a plain variable rather than a Ref.
-  let forwardedKeyChords: ReadonlyArray<DesktopForwardedShortcut> = [];
   const controlSessionsRef = yield* SynchronizedRef.make<
     ReadonlyMap<number, BrowserControlSession>
   >(new Map());
@@ -1269,6 +1250,15 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     }
   });
 
+  // A new tab's webview starts on about:blank; going back there shows a blank page under the old URL.
+  const canGoBack = (wc: Electron.WebContents) => {
+    const history = wc.navigationHistory;
+    return (
+      history.canGoBack() &&
+      !(history.getActiveIndex() === 1 && history.getEntryAtIndex(0)?.url === "about:blank")
+    );
+  };
+
   const computeNavStatus = (wc: Electron.WebContents): PreviewNavStatus => {
     const url = wc.getURL();
     const title = wc.getTitle();
@@ -1304,7 +1294,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     ) {
       if (wc.isDestroyed()) return;
       const computedNavStatus = computeNavStatus(wc);
-      const canGoBack = wc.navigationHistory.canGoBack();
+      const canGoBackNow = canGoBack(wc);
       const canGoForward = wc.navigationHistory.canGoForward();
       const updatedAt = yield* currentIso;
       const next = yield* SynchronizedRef.modify(tabsRef, (tabs) => {
@@ -1328,7 +1318,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         const state: PreviewTabState = {
           ...(clearFavicon ? currentWithoutFavicon : current),
           navStatus,
-          canGoBack,
+          canGoBack: canGoBackNow,
           canGoForward,
           // Guest zoom inherits app zoom; mirroring it would overwrite the tab's own setting.
           updatedAt,
@@ -1656,7 +1646,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       runFork(
         attempt({ operation: "mouseNavigate", tabId, webContentsId: wc.id }, () => {
           const history = wc.navigationHistory;
-          if (!(button === "back" ? history.canGoBack() : history.canGoForward())) return;
+          if (!(button === "back" ? canGoBack(wc) : history.canGoForward())) return;
           leavingGuests.add(wc.id);
           if (button === "back") history.goBack();
           else history.goForward();
@@ -1736,27 +1726,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           }
           host.send(MENU_ACTION_CHANNEL, forwarded.command);
         }
-        return;
-      }
-      // App chords (the layout map) go to the app window, not the page.
-      if (isForwardedShortcut(input, forwardedKeyChords, hostPlatform)) {
-        event.preventDefault();
-        const forwardedKey = {
-          key: input.key,
-          code: input.code,
-          metaKey: input.meta,
-          ctrlKey: input.control,
-          altKey: input.alt,
-          shiftKey: input.shift,
-        };
-        runFork(
-          Ref.get(mainWindowRef).pipe(
-            Effect.map((window) => {
-              if (Option.isNone(window) || window.value.isDestroyed()) return;
-              window.value.webContents.send(PREVIEW_FORWARDED_KEY_CHORD_CHANNEL, forwardedKey);
-            }),
-          ),
-        );
         return;
       }
       if (isPreviewRefreshShortcut(input, hostPlatform)) {
@@ -2142,7 +2111,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               : pendingUrl === null
                 ? computeNavStatus(wc)
                 : current.navStatus,
-          canGoBack: wc.navigationHistory.canGoBack(),
+          canGoBack: canGoBack(wc),
           canGoForward: wc.navigationHistory.canGoForward(),
           audible: attachedAudible,
           updatedAt: registeredAt,
@@ -2399,7 +2368,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
 
   const goBack = (tabId: string) =>
     leavePage("goBack", tabId, (wc) => {
-      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+      if (canGoBack(wc)) wc.navigationHistory.goBack();
       else leavingGuests.delete(wc.id);
     });
   const goForward = (tabId: string) =>
@@ -4001,10 +3970,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     setShown,
     setCaptureDrawn,
     setColorScheme,
-    setForwardedKeyChords: (shortcuts: ReadonlyArray<DesktopForwardedShortcut>) =>
-      Effect.sync(() => {
-        forwardedKeyChords = shortcuts;
-      }),
     setMainWindow,
     setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) =>
       Effect.sync(() => {
@@ -4260,10 +4225,6 @@ export class PreviewManager extends Context.Service<
       tabId: string,
       enabled: boolean,
     ) => Effect.Effect<void, PreviewManagerError>;
-    /** Chords a focused preview webview hands back to the app window. */
-    readonly setForwardedKeyChords: (
-      shortcuts: ReadonlyArray<DesktopForwardedShortcut>,
-    ) => Effect.Effect<void>;
     readonly pickElement: (
       tabId: string,
       voice?: DesktopPreviewAnnotationVoiceConfig,
@@ -4439,7 +4400,6 @@ export const make = Effect.gen(function* PreviewManagerMake() {
       },
     ),
     setAnnotationTheme: operations.setAnnotationTheme,
-    setForwardedKeyChords: operations.setForwardedKeyChords,
     setAnnotationSendEnabled: operations.setAnnotationSendEnabled,
     pickElement: operations.pickElement,
     updateAnnotationVoice: operations.updateAnnotationVoice,

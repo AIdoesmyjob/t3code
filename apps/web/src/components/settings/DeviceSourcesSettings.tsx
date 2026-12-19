@@ -1,8 +1,8 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { Fragment, useState, type ReactNode } from "react";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
+import { type M, mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -30,7 +30,6 @@ import { Button, InlineButton } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
-import { StatusDot } from "../ui/status-dot";
 import { toastManager } from "../ui/toast";
 import { incompleteListings } from "../device/DeviceSetup";
 import { DeviceHostEditor } from "./DeviceHostEditor";
@@ -64,11 +63,9 @@ const deviceHostStatesAtom = environmentAtomList("web-device-host-states", (envi
   deviceEnvironment.state({ environmentId, input: {} }),
 );
 
-const failureMessage = (cause: Cause.Cause<unknown>) => {
+const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
   const error = Cause.squash(cause);
-  return error instanceof Error
-    ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-    : String(error);
+  return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
 
 /** Something on one environment that is in progress or needs a fix; a working source has none. */
@@ -124,7 +121,7 @@ type Editing =
 function hostStatus(
   state: DeviceServiceState | undefined,
   hostId: string,
-  resolve: MessageResolver = resolveNow,
+  resolve: MessageResolver = mSource,
 ): SourceStatus | undefined {
   if (!state) return { tone: "pending", label: resolve(msg("Loading")) };
   const status = state.hostStatuses[hostId];
@@ -227,7 +224,7 @@ export function DeviceSourcesSettings(props: {
     const failed = patches.flatMap((patch, index) => {
       const outcome = outcomes[index];
       return outcome && outcome._tag === "Failure"
-        ? [`${name(patch.environmentId)}: ${failureMessage(outcome.cause)}`]
+        ? [`${name(patch.environmentId)}: ${failureMessage(outcome.cause, m)}`]
         : [];
     });
     if (failed.length === 0) return true;
@@ -264,9 +261,7 @@ export function DeviceSourcesSettings(props: {
         type: "error",
         title: gt`Device host not saved`,
         description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-            : String(error),
+          error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error),
       });
     }
   };
@@ -303,7 +298,7 @@ export function DeviceSourcesSettings(props: {
     host: SimlockDeviceHostConfig,
     tokens: ReadonlyMap<EnvironmentId, SimlockTokenEntry>,
   ) => {
-    const plan = planSimlockDeviceHostSave(simlockEnvironments, host, tokens);
+    const plan = planSimlockDeviceHostSave(simlockEnvironments, host, tokens, m);
     if ("problem" in plan) return;
     const saved = await write(
       plan.patches.map((patch) => ({
@@ -367,7 +362,7 @@ export function DeviceSourcesSettings(props: {
 
   const rowActions = (onEdit: () => void, onRemove: () => void, extra?: ReactNode) => (
     <>
-      <Button size="sm" variant="secondary" disabled={disabled} onClick={onEdit}>
+      <Button size="sm" variant="outline" disabled={disabled} onClick={onEdit}>
         <T>Edit</T>
       </Button>
       <Menu>
@@ -547,12 +542,7 @@ export function DeviceSourcesSettings(props: {
         shared: true,
         title: host.label,
         kind: "Simlock",
-        description: (
-          <span className="grid gap-1">
-            <span>{host.gatewayUrl.replace(/^https?:\/\//, "")}</span>
-            <span>{simlockLeaseLimits(host, m)}</span>
-          </span>
-        ),
+        description: `${host.gatewayUrl.replace(/^https?:\/\//, "")} · ${simlockLeaseLimits(host, m)}`,
         environments: active.map((member) => {
           const held = (member.settings?.simlockDeviceHosts ?? []).find(
             (candidate) => candidate.id === host.id,
@@ -576,9 +566,7 @@ export function DeviceSourcesSettings(props: {
   const addMenu = (
     <Menu>
       <MenuTrigger
-        render={
-          <Button size="standard" variant="secondary" disabled={disabled || editing !== null} />
-        }
+        render={<Button size="sm" variant="outline" disabled={disabled || editing !== null} />}
       >
         <PlusIcon className="size-3.5" /> <T>Add source</T>
         <ChevronDownIcon className="size-3.5" />
@@ -601,7 +589,7 @@ export function DeviceSourcesSettings(props: {
               primary &&
               setEditing({
                 kind: "eas",
-                host: newEasDeviceHost(randomUUID()),
+                host: newEasDeviceHost(randomUUID(), m),
                 isNew: true,
                 environmentId: primary.environmentId,
               })
@@ -737,14 +725,17 @@ function PlatformIcon(props: {
         delay={150}
         closeDelay={100}
         render={
-          <Button
-            size="icon-xs"
-            variant={available ? "ghost" : "ghost-muted"}
+          <button
+            type="button"
             aria-label={
               available
                 ? gt`${{ source: props.row.title }}: ${{ platform: props.label }} available`
                 : gt`${{ source: props.row.title }}: ${{ platform: props.label }} not available`
             }
+            className={cn(
+              "relative grid size-6 shrink-0 place-items-center rounded-md focus-visible:outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              available ? "text-foreground" : "text-muted-foreground/45",
+            )}
           />
         }
       >
@@ -752,14 +743,12 @@ function PlatformIcon(props: {
         {partial ? (
           <span
             aria-hidden
-            className="absolute top-0.5 right-0.5 flex rounded-full ring-2 ring-background"
-          >
-            <StatusDot tone="warning" />
-          </span>
+            className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-warning ring-2 ring-background"
+          />
         ) : null}
       </PopoverTrigger>
       <PopoverPopup side="top" align="end" width="sm">
-        <p className="text-label">
+        <p className="text-sm font-medium">
           {available
             ? partial
               ? gt`${{ platform: props.label }} available on some`
@@ -769,10 +758,10 @@ function PlatformIcon(props: {
         {props.row.shared ? (
           <>
             {uniform && !available && sharedAnswer?.reason ? (
-              <p className="mt-1 text-meta text-muted-foreground">{sharedAnswer.reason}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{sharedAnswer.reason}</p>
             ) : null}
             {several ? (
-              <dl className="mt-2 space-y-1.5 text-meta">
+              <dl className="mt-2 space-y-1.5 text-xs">
                 {(
                   [
                     ...(uniform
@@ -808,7 +797,7 @@ function PlatformIcon(props: {
             ) : null}
           </>
         ) : several ? (
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
             {props.known.map((environment) => {
               const entry = availability(environment);
               return (
@@ -824,7 +813,7 @@ function PlatformIcon(props: {
             })}
           </dl>
         ) : !available ? (
-          <p className="mt-1 text-meta text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {availability(props.known[0]!)?.reason ?? gt`Not set up on this machine.`}
           </p>
         ) : null}
@@ -843,23 +832,23 @@ function DeviceSourceRow(props: { row: SourceRow }) {
   const problems = issues.filter((environment) => environment.status.tone !== "pending");
   const pending = issues.find((environment) => environment.status.tone === "pending");
   return (
-    <div className="flex items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:px-4">
+    <div className="flex items-center gap-3 border-t border-border/60 px-3 py-3 first:border-t-0 sm:px-4">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <p className="truncate text-label text-strong-foreground">{row.title}</p>
+          <p className="truncate text-sm font-medium">{row.title}</p>
           {row.kind ? (
-            <span className="shrink-0 rounded border border-border px-1 text-caption uppercase text-muted-foreground">
+            <span className="shrink-0 rounded border border-border px-1 text-3xs uppercase tracking-wide text-muted-foreground">
               {row.kind}
             </span>
           ) : null}
         </div>
-        <p className="truncate text-meta text-muted-foreground">{row.description}</p>
+        <p className="break-words text-xs text-muted-foreground">{row.description}</p>
         {problems.map((environment) => (
           <p
             key={environment.environmentId}
             role="status"
             className={cn(
-              "mt-1 flex flex-wrap items-center gap-1.5 text-meta",
+              "mt-1 flex flex-wrap items-center gap-1.5 text-xs",
               environment.status.tone === "error" ? "text-destructive" : "text-warning",
             )}
           >
@@ -875,7 +864,7 @@ function DeviceSourceRow(props: { row: SourceRow }) {
                   <T>Details</T>
                 </PopoverTrigger>
                 <PopoverPopup side="bottom" align="start" width="lg" padding="compact">
-                  <p className="whitespace-pre-wrap break-words font-mono text-meta text-muted-foreground">
+                  <p className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
                     {environment.status.detail}
                   </p>
                 </PopoverPopup>
@@ -892,7 +881,7 @@ function DeviceSourceRow(props: { row: SourceRow }) {
       {pending ? (
         <span
           role="status"
-          className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground"
+          className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
         >
           <Spinner size="xs" />
           {pending.status.label}

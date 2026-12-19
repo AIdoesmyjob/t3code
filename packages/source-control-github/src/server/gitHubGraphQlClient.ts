@@ -64,6 +64,7 @@ export class GitHubGraphQlTarget extends Context.Service<
   {
     readonly host: string;
     readonly operation: string;
+    readonly onResponseDate?: (time: number) => void;
     /** Overrides `SourceControlRateLimit.Interactive` for this one call. */
     readonly allowReserve?: boolean | undefined;
     /** A longer answer fails as a `GitHubApiResponseError`. Defaults to 8 MB. */
@@ -133,7 +134,7 @@ export class GitHubGraphQlAuth extends GraphQLMiddleware.Service<
           });
           // The policy can retry with a personal credential on the same span.
           let cost = 0;
-          return yield* policy.request(
+          const response = yield* policy.request(
             {
               host,
               operation: target.operation,
@@ -203,6 +204,11 @@ export class GitHubGraphQlAuth extends GraphQLMiddleware.Service<
                 ),
               ),
           );
+          if (target.onResponseDate) {
+            const date = Date.parse(response.headers.date ?? "");
+            if (Number.isFinite(date)) target.onResponseDate(date);
+          }
+          return response;
         }),
         subscribe: () => Stream.die(new Error("GitHub GraphQL has no subscriptions.")),
       });
@@ -303,13 +309,24 @@ const layerProtocol = GraphQLProtocol.layerHttp({
 
 export const layer = Layer.merge(GitHubGraphQlAuth.layer, layerProtocol);
 
-/** Isolate credentials/rate-limit scopes; transport URLs already separate hosts. */
-export const batchKey = (context: Context.Context<GitHubGraphQlTarget>) =>
-  JSON.stringify([
+/**
+ * Isolate credentials (pinned, or chosen for the repository) and rate-limit scopes; transport
+ * URLs already separate hosts.
+ */
+export const batchKey = (context: Context.Context<GitHubGraphQlTarget>) => {
+  const scoped = Context.getOrElse(
+    context,
+    GitHubRequestPolicy.GitHubCredentialRepository,
+    () => null,
+  );
+  return JSON.stringify([
     Context.getOrElse(context, GitHubRequestPolicy.PinnedGitHubCredential, () => null)
       ?.credentialFingerprint ?? null,
+    // A repository whose credential could not be chosen batches alone, never under another's.
+    scoped === null ? null : (scoped.held?.fingerprint ?? `unchosen:${scoped.repository}`),
     Context.getOrElse(context, SourceControlRateLimit.CredentialScope, () => ""),
   ]);
+};
 
 const fromClientError = (
   target: { readonly host: string; readonly operation: string },

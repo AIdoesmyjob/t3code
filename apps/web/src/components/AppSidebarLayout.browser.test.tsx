@@ -1,10 +1,9 @@
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { ReactNode } from "react";
 
 import "~/index.css";
 
-import { render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
 import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "./ui/sidebar";
 import { __setClientSettingsForTests } from "../hooks/useSettings";
 
@@ -19,15 +18,11 @@ vi.mock(import("../state/server"), async (original) => {
 });
 // The thread list needs live environments; the shortcut lives in the shell around it.
 vi.mock(import("./Sidebar"), () => ({ default: (() => null) as never }));
-// Pane routing is outside this shell shortcut test.
-vi.mock(import("../layout/WorkspacePlane"), () => ({
-  WorkspacePlane: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
 
 import { AppSidebarLayout } from "./AppSidebarLayout";
 
 describe("sidebar toggle shortcut", () => {
-  it("leaves the key to a focused terminal when its rule excludes terminalFocus, and swallows held repeats", async () => {
+  it("leaves the key to a focused terminal when its rule excludes terminalFocus", async () => {
     await page.viewport(1280, 800);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     await using screen = await render(
@@ -47,20 +42,6 @@ describe("sidebar toggle shortcut", () => {
     await userEvent.click(screen.getByRole("button", { name: "Outside" }));
     await userEvent.keyboard("{Control>}b{/Control}");
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
-
-    const repeat = new KeyboardEvent("keydown", {
-      key: "b",
-      code: "KeyB",
-      ctrlKey: true,
-      repeat: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    expect(screen.getByRole("button", { name: "Outside" }).element().dispatchEvent(repeat)).toBe(
-      false,
-    );
-    await userEvent.keyboard("{Control>}b{/Control}");
-    await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded"));
   });
 
   it("aligns the sidebar toggle icon with the sidebar icon column on Linux", async () => {
@@ -85,14 +66,15 @@ describe("sidebar toggle shortcut", () => {
         </AppSidebarLayout>,
       );
 
-      const getTriggerIcon = () =>
-        screen.container.querySelector<SVGElement>('[data-sidebar="trigger"] svg')!;
+      const triggerIcon = screen.container.querySelector<SVGElement>(
+        '[data-sidebar="trigger"] svg',
+      )!;
       const footerIcon = screen.container.querySelector<SVGElement>('[data-testid="footer-icon"]')!;
 
       for (const fontSize of [16, 18]) {
         document.documentElement.style.fontSize = `${fontSize}px`;
         await vi.waitFor(() => {
-          const triggerRect = getTriggerIcon().getBoundingClientRect();
+          const triggerRect = triggerIcon.getBoundingClientRect();
           const footerRect = footerIcon.getBoundingClientRect();
           expect(triggerRect.left + triggerRect.width / 2).toBeCloseTo(
             footerRect.left + footerRect.width / 2,
@@ -104,7 +86,7 @@ describe("sidebar toggle shortcut", () => {
       document.documentElement.style.fontSize = "16px";
       await page.viewport(375, 800);
       await vi.waitFor(() => {
-        const mobileTriggerRect = getTriggerIcon().getBoundingClientRect();
+        const mobileTriggerRect = triggerIcon.getBoundingClientRect();
         const mobileFooterRect = footerIcon.getBoundingClientRect();
         expect(mobileTriggerRect.left + mobileTriggerRect.width / 2).toBeCloseTo(
           mobileFooterRect.left + mobileFooterRect.width / 2,
@@ -116,4 +98,28 @@ describe("sidebar toggle shortcut", () => {
       document.documentElement.style.fontSize = previousFontSize;
     }
   });
+});
+
+// regression: #19079
+it("disables macOS window dragging in native fullscreen and restores it on exit", async () => {
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  let setFullscreen: (fullscreen: boolean) => void;
+  using _bridge = stubGlobal("desktopBridge", {
+    getWindowFullscreenState: () => true,
+    onWindowFullscreenStateChange: (listener: (fullscreen: boolean) => void) => {
+      setFullscreen = listener;
+      return () => {};
+    },
+    onMenuAction: () => () => {},
+  });
+  await using screen = await render(
+    <AppSidebarLayout>
+      <header className="drag-region" />
+    </AppSidebarLayout>,
+  );
+  const titlebar = screen.getByRole("banner").element();
+  const region = () => getComputedStyle(titlebar).getPropertyValue("-webkit-app-region");
+  expect(region()).not.toBe("drag");
+  await act(() => setFullscreen(false));
+  expect(region()).toBe("drag");
 });

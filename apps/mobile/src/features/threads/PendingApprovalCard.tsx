@@ -1,14 +1,17 @@
 import { Button } from "../../components/ui/Button";
-import type {
-  ProviderApprovalDecision,
-  ProviderApprovalOption,
-  RuntimeRequestId,
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type ProviderApprovalDecision,
+  type ProviderApprovalOption,
+  type RuntimeRequestId,
 } from "@t3tools/contracts";
 import {
   type ApprovalTextPart,
   approvalTextParts,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
+  PROJECT_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
@@ -17,11 +20,12 @@ import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { SurfaceFrame } from "../../components/ui/SurfaceFrame";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { useEnvironmentScope } from "../../state/session";
 
 export interface PendingApprovalCardProps {
+  readonly environmentId: EnvironmentId;
   readonly canOperateThread: boolean;
   readonly approval: PendingApproval;
   readonly respondingApprovalId: RuntimeRequestId | null;
@@ -34,7 +38,8 @@ export interface PendingApprovalCardProps {
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const { surfaceTokens } = useAppearancePreferences();
+  const canRememberApproval = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const locale = useFormattingLocale();
   const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
     { decision: "accept", label: gt`Allow once` },
     { decision: "acceptForSession", label: gt`Allow session` },
@@ -52,11 +57,11 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const detail =
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
   return (
-    <SurfaceFrame tokens={surfaceTokens.panel} borderRadius={20} contentClassName="gap-2.5 p-4">
-      <Text className="font-t3-semibold text-base text-foreground">
+    <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
+      <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
         <T>Approval needed</T>
       </Text>
-      <Text className="font-t3-medium text-sm text-foreground-secondary">
+      <Text className="font-t3-bold text-lg text-foreground">
         {pushHooks
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
           : (props.approval.appName ?? props.approval.requestKind)}
@@ -74,25 +79,6 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
             </View>
           ))}
         </View>
-      ) : props.approval.files && props.approval.files.length > 0 ? (
-        <View className="gap-1">
-          {props.approval.files.map((file) => (
-            <View key={`${file.operation ?? ""}:${file.path}`} className="flex-row gap-2">
-              <Text
-                className="flex-1 font-sans text-sm text-foreground-secondary"
-                numberOfLines={1}
-                ellipsizeMode="middle"
-              >
-                {file.path}
-              </Text>
-              {file.additions !== undefined || file.deletions !== undefined ? (
-                <Text className="font-mono text-xs text-foreground-secondary">
-                  +{file.additions ?? 0} −{file.deletions ?? 0}
-                </Text>
-              ) : null}
-            </View>
-          ))}
-        </View>
       ) : detail ? (
         <>
           <ApprovalTextScroll parts={detail.parts} />
@@ -102,8 +88,8 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                 {gt`${plural(
                   { count: detail.hiddenLength },
                   {
-                    one: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} character in the middle is not shown.`,
-                    other: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                    one: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString(locale) }} character in the middle is not shown.`,
+                    other: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString(locale) }} characters in the middle are not shown.`,
                   },
                 )} The text ends with:`}
               </Text>
@@ -145,29 +131,31 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         <Text className="font-sans text-xs leading-normal text-warning-foreground">{warning}</Text>
       ) : null}
       <View className="gap-2">
-        {options.map((option) => (
-          <Button
-            key={option.decision}
-            label={option.label}
-            tone={
-              option.decision === "accept"
-                ? "primary"
-                : option.decision === "decline"
-                  ? "danger"
-                  : "secondary"
-            }
-            disabled={disabled || !props.canOperateThread}
-            onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
-            fullWidth
-          />
-        ))}
+        {options
+          .filter((option) => option.scope !== "project" || canRememberApproval)
+          .map((option) => (
+            <Button
+              key={option.decision}
+              label={option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label}
+              tone={
+                option.decision === "accept"
+                  ? "primary"
+                  : option.decision === "decline"
+                    ? "danger"
+                    : "secondary"
+              }
+              disabled={disabled || !props.canOperateThread}
+              onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
+              fullWidth
+            />
+          ))}
       </View>
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-muted">
           <T>This connection cannot respond to approvals.</T>
         </Text>
       ) : null}
-    </SurfaceFrame>
+    </View>
   );
 }
 

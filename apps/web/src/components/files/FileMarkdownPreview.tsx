@@ -3,12 +3,15 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
-import "./fileMarkdownPreview.css";
 
 /** The folder a Markdown file's relative links and images resolve from. */
 export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
-  const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
+  const slash = relativePath.lastIndexOf("/");
+  const lastSeparator = isWindowsAbsolutePath(cwd)
+    ? Math.max(slash, relativePath.lastIndexOf("\\"))
+    : slash;
   return lastSeparator >= 0
     ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
     : cwd;
@@ -29,17 +32,15 @@ export function FileMarkdownPreview(props: {
   const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
 
   return (
-    <div data-file-markdown-preview className="contents">
-      <ChatMarkdown
-        text={maskMarkdownFrontmatter(props.text)}
-        cwd={props.cwd}
-        imageBaseDir={imageBaseDir}
-        threadRef={props.threadRef}
-        workspaceMutationId={props.workspaceMutationId}
-        className={props.className ?? "mx-auto max-w-4xl px-6 py-4"}
-        {...(props.extensions ? { extensions: props.extensions } : {})}
-        onTaskListChange={props.onTaskListChange}
-      />
-    </div>
+    <ChatMarkdown
+      text={maskMarkdownFrontmatter(props.text)}
+      cwd={props.cwd}
+      imageBaseDir={imageBaseDir}
+      threadRef={props.threadRef}
+      workspaceMutationId={props.workspaceMutationId}
+      className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}
+      {...(props.extensions ? { extensions: props.extensions } : {})}
+      onTaskListChange={props.onTaskListChange}
+    />
   );
 }

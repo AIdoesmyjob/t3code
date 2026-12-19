@@ -10,8 +10,6 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import {
-  groupLabelsForPickerItems,
-  orderRefNamesByGroup,
   resolveBranchTriggerLabel,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
@@ -97,7 +95,7 @@ export function WorktreeBaseBranchPicker({
     messages,
   );
   const branchByName = new Map(branches.refs.map((branch) => [branch.name, branch]));
-  const items = orderRefNamesByGroup(branches.refs);
+  const items = [...branchByName.keys()];
   const normalizedQuery = trimAsciiWhitespace(query).toLowerCase();
   const filteredItems = items.filter((itemValue) =>
     shouldIncludeBranchPickerItem({
@@ -107,27 +105,20 @@ export function WorktreeBaseBranchPicker({
       checkoutPullRequestItemValue: null,
     }),
   );
-  const groupLabels = groupLabelsForPickerItems(filteredItems, (name) =>
-    branchByName.get(name)?.isRemote ? "Remote" : "Local",
-  );
   const hasNextPage = branches.data?.nextCursor != null;
   const shown = branches.refs.length;
   const total = branches.data?.totalCount ?? 0;
   const statusText =
     branches.error ??
-    (branches.isLoadingFirstPage
-      ? gt`Loading refs...`
-      : branches.isFetchingNextPage
-        ? gt`Loading more refs...`
-        : hasNextPage
-          ? gt`${plural(
-              { total },
-              {
-                one: part`Showing ${{ shown }} of ${{ total }} refs`,
-                other: part`Showing ${{ shown }} of ${{ total }} refs`,
-              },
-            )}`
-          : null);
+    (hasNextPage
+      ? gt`${plural(
+          { total },
+          {
+            one: part`Showing ${{ shown }} of ${{ total }} refs`,
+            other: part`Showing ${{ shown }} of ${{ total }} refs`,
+          },
+        )}`
+      : null);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) setQuery("");
@@ -151,8 +142,7 @@ export function WorktreeBaseBranchPicker({
       statusText={statusText}
       isLoadingRefs={branches.isLoadingFirstPage}
       originControl={{ checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }}
-      popupProps={{ align: "start", side: "bottom", className: "flex w-90 flex-col" }}
-      getItemType={(name) => (groupLabels.has(name) ? "ref-with-label" : "ref")}
+      popupProps={{ align: "start", side: "bottom", className: "flex w-80 flex-col" }}
       renderItem={(name, index) => {
         const branch = branchByName.get(name);
         return branch ? (
@@ -160,8 +150,6 @@ export function WorktreeBaseBranchPicker({
             branch={branch}
             projectCwd={cwd}
             index={index}
-            selected={branch.name === value}
-            groupLabel={groupLabels.get(name) ?? null}
             onClick={() => {
               onValueChange(branch.name);
               handleOpenChange(false);
@@ -173,7 +161,7 @@ export function WorktreeBaseBranchPicker({
       <ComboboxTrigger
         id={id}
         disabled={disabled || !cwd}
-        render={<Button variant="secondary" size="sm" />}
+        render={<Button variant="outline" size="sm" />}
         className="w-full justify-between "
       >
         <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />

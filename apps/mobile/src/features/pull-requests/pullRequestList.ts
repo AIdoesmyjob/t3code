@@ -3,10 +3,6 @@ import {
   type PullRequestListControls,
 } from "@t3tools/client-runtime/pull-request-list";
 import {
-  pullRequestFilterProjects,
-  type PullRequestProjectFilterGroup,
-} from "@t3tools/client-runtime/pull-request-project-filter";
-import {
   boundPullRequestFilters,
   combinePullRequestFilters,
   parsePullRequestQuery,
@@ -19,11 +15,10 @@ import {
   type PullRequestListInput,
   type PullRequestListResult,
   type PullRequestListStatsInput,
-  type ScopedProjectRef,
 } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react-native";
+import { mSource, msg, plural, part } from "gt-react-native";
 import { compareTimestamps } from "../../lib/time";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const PR_LIST_PAGE_SIZE = 30;
 export {
@@ -38,58 +33,11 @@ export {
   pullRequestListFacets,
   pullRequestListKey,
   pullRequestListRowsAreEqual,
+  pullRequestProjectChoices,
   toggledPullRequestLabels,
   withoutScratchProjectScope,
   type PullRequestListControls,
 } from "@t3tools/client-runtime/pull-request-list";
-
-type FilterProject = Parameters<typeof pullRequestFilterProjects>[0][number];
-
-export function pullRequestProjectChoices<
-  Project extends FilterProject & { readonly isScratch?: true },
->(
-  projects: readonly Project[],
-  input: {
-    readonly environmentId: string | null;
-    readonly controls: PullRequestListControls;
-    readonly groups: ReadonlyArray<PullRequestProjectFilterGroup>;
-    readonly servesPullRequests: (environmentId: EnvironmentId) => boolean;
-  },
-) {
-  const isSelected = (project: Project) =>
-    project.id === input.controls.projectId &&
-    (input.controls.projectEnvironmentId === undefined ||
-      project.environmentId === input.controls.projectEnvironmentId);
-  return pullRequestFilterProjects(
-    projects.filter(
-      (project) =>
-        !project.isScratch &&
-        (input.environmentId === null || project.environmentId === input.environmentId) &&
-        (input.servesPullRequests(project.environmentId) || isSelected(project)),
-    ),
-    input.groups,
-    projects.find(isSelected),
-  );
-}
-
-export function selectedPullRequestProjectRefs(
-  projects: ReadonlyArray<{
-    readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
-  }>,
-  selectedProject: { readonly id: string; readonly environmentId?: string | undefined } | undefined,
-): ReadonlyArray<ScopedProjectRef> | undefined {
-  if (selectedProject === undefined) return undefined;
-  const match = projects.find((project) =>
-    project.memberProjectRefs.some(
-      (ref) =>
-        ref.projectId === selectedProject.id &&
-        (selectedProject.environmentId === undefined ||
-          ref.environmentId === selectedProject.environmentId),
-    ),
-  );
-  if (match) return match.memberProjectRefs;
-  return selectedProject.environmentId === undefined ? undefined : [];
-}
 
 export type EnvironmentPullRequestListEntry = PullRequestListEntry & {
   readonly environmentId: EnvironmentId;
@@ -342,7 +290,7 @@ export function appendPullRequestListPage(
 
 export function pullRequestListReviewStatus(
   entry: Pick<PullRequestListEntry, "reviewDecision" | "viewerReviewRequested">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (entry.reviewDecision === "changes-requested")
     return {
@@ -377,7 +325,7 @@ export function pullRequestListReviewStatus(
 
 export function pullRequestListDiffStatsLabel(
   entry: Pick<PullRequestListEntry, "additions" | "deletions">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return resolve(
     msg`${plural(

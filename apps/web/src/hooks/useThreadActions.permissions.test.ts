@@ -62,6 +62,10 @@ const state = vi.hoisted(() => ({
   sessionLookupFails: false,
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useCallback: (callback: unknown) => callback,
@@ -184,9 +188,6 @@ vi.mock("../composerDraftStore", () => ({
       clearProjectDraftThreadById: () => state.localEffects.push("clear-project-draft"),
     }),
 }));
-vi.mock("../components/ThreadSurfaceTab", () => ({
-  discardThreadSurfaces: () => state.localEffects.push("discard-surfaces"),
-}));
 vi.mock("../terminalUiStateStore", () => ({
   useTerminalUiStateStore: (select: (store: unknown) => unknown) =>
     select({
@@ -217,10 +218,6 @@ vi.mock("../lib/composerDraftUploads", () => ({
 }));
 vi.mock("../localApi", () => ({
   readLocalApi: () => ({ dialogs: { confirm: state.confirm } }),
-}));
-vi.mock("../lib/workspaceFocus", () => ({
-  readWorkspaceFocusTarget: () => null,
-  requestWorkspaceFocus: () => {},
 }));
 vi.mock("../threadRoutes", () => ({
   resolveThreadRouteRef: () => null,
@@ -405,8 +402,8 @@ describe("thread action permissions", () => {
     state.confirm.mockResolvedValue(false);
     await useThreadActions().confirmAndDeleteThread(target, "Archived release notes");
     expect(state.confirm).toHaveBeenCalledWith(
-      'This deletes "Archived release notes" and its chat history.',
-      expect.objectContaining({ variant: "destructive", title: "Delete thread?" }),
+      expect.stringContaining('Delete thread "Archived release notes"?'),
+      { variant: "destructive" },
     );
     expect(state.requests).toEqual([]);
   });
@@ -581,7 +578,7 @@ describe("thread action permissions", () => {
     expect(state.confirm).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining("Delete the worktree too?"),
-      { variant: "destructive", confirmLabel: "Delete worktree" },
+      { variant: "destructive" },
     );
     expect(state.requests.map((request) => request.action)).toEqual([
       "delete",

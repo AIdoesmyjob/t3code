@@ -18,10 +18,13 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const PULL_REQUEST_ROW_CLASS =
-  "group/pr-row flex w-full items-center gap-2 rounded-row py-1 pr-1 text-left";
+  "group/pr-row flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left";
+
+export const PULL_REQUEST_PAGE_ROW_CLASS =
+  "min-w-0 flex-1 cursor-pointer px-3 py-2.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
 export const PULL_REQUEST_ROW_NUMBER_CLASS =
-  "shrink-0 font-mono text-xs tabular-nums text-dim-foreground";
+  "shrink-0 font-mono text-xs tabular-nums text-muted-foreground";
 
 export function PullRequestRowGlyph({
   state,
@@ -78,33 +81,26 @@ export function PullRequestRowLines({
   /** Right of the second line, before the time: what the pull request is waiting on. */
   metaStatus?: ReactNode;
   updatedAt?: string | null | undefined;
-  /**
-   * The page reads title first with the number after it, on two looser lines; the panel's
-   * narrow column leads with the number.
-   */
+  /** Page rows read title first with the number after it; narrow panels lead with the number. */
   layout?: "panel" | "page";
 }) {
   const page = layout === "page";
-  const time = updatedAt ? (
-    <span className="shrink-0 whitespace-nowrap tabular-nums text-dim-foreground">
-      <RelativeTime timestamp={updatedAt} />
-    </span>
-  ) : null;
   return (
-    <span className={cn("min-w-0 flex-1", page && "flex flex-col gap-1.25")}>
+    <span className="min-w-0 flex-1">
       <span
         className={cn(
-          "flex min-w-0 items-center",
-          page ? "gap-2 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1" : "gap-1.5",
+          "flex min-w-0 items-center gap-1.5",
+          // A narrow list gives the title its own line or two; the number and signals follow it.
+          page &&
+            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
         )}
       >
         {page ? null : number}
         <span
           className={cn(
-            "min-w-0 truncate text-body text-foreground",
-            page
-              ? "font-normal @max-md/pr-list:line-clamp-2 @max-md/pr-list:w-full @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
-              : "font-medium",
+            "min-w-0 truncate text-sm",
+            page &&
+              "@max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere",
           )}
           dir={textDirection(title)}
         >
@@ -112,27 +108,33 @@ export function PullRequestRowLines({
         </span>
         {page ? number : null}
         {signals ? (
-          <span className="flex shrink-0 items-center gap-1 text-caption">{signals}</span>
+          <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
         {status ? (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-caption">{status}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs">{status}</span>
         ) : null}
       </span>
       <span
         className={cn(
-          "flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground",
-          page ? "text-meta @max-md/pr-list:flex-wrap" : "text-caption",
+          "flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground",
+          metaStatus && "@max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
           metaClassName,
         )}
       >
         {meta}
-        {page ? (
+        {metaStatus ? (
           <span className="ml-auto flex min-w-0 max-w-3/5 shrink-0 items-center gap-2 pl-2 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:basis-full @max-md/pr-list:justify-between @max-md/pr-list:pl-0">
             {metaStatus}
-            {time}
+            {updatedAt ? (
+              <span className="shrink-0 whitespace-nowrap tabular-nums">
+                <RelativeTime timestamp={updatedAt} />
+              </span>
+            ) : null}
           </span>
-        ) : time ? (
-          <span className="ml-auto flex shrink-0">{time}</span>
+        ) : updatedAt ? (
+          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
+            <RelativeTime timestamp={updatedAt} />
+          </span>
         ) : null}
       </span>
     </span>
@@ -163,9 +165,10 @@ export function PullRequestRowAuthor({
 export function PullRequestRowBranches({ head, base }: { head: string; base: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1 font-mono">
-      <MiddleTruncate value={head} />
-      <span className="shrink-0">→</span>
-      <MiddleTruncate value={base} className="max-w-[45%] shrink-0" />
+      {/* Cap-aligned so the mono branches sit on the sans author's baseline. */}
+      <MiddleTruncate value={head} variant="cap-aligned" />
+      <span className="shrink-0 [text-box:trim-both_cap_alphabetic]">→</span>
+      <MiddleTruncate value={base} variant="cap-aligned" className="max-w-[45%] shrink-0" />
     </span>
   );
 }

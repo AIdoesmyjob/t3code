@@ -75,6 +75,8 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     }
   }
 
+  func setComposeFabShown(shown: Bool) throws {}
+
   // The navigation chrome is Android's. iOS takes only the text input colors from the config:
   // Nitro UI's TextInput has no color props, and a search field's caret is the system tint.
   // The RN app tints search with its navigation tint, so that caret has its own color.
@@ -302,15 +304,17 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     }
   }
 
-  func prompt(title: String, initialValue: String, confirmTitle: String) throws
-    -> any Promise<String?>
-  {
+  func prompt(
+    title: String, message: String, placeholder: String, initialValue: String, confirmTitle: String
+  ) throws -> any Promise<String?> {
     return .async { @MainActor in
       guard let presenter = topViewController() else { return nil }
       return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        let alert = UIAlertController(
+          title: title, message: message.isEmpty ? nil : message, preferredStyle: .alert)
         alert.addTextField { field in
           field.text = initialValue
+          field.placeholder = placeholder.isEmpty ? nil : placeholder
           field.clearButtonMode = .whileEditing
         }
         alert.addAction(UIAlertAction(title: Self.cancelTitle, style: .cancel) { _ in
@@ -481,6 +485,8 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     }
   }
 
+  func androidBottomChromeLine() throws -> Double { 0 }
+
   func isListScrolling() throws -> Bool {
     MainActor.assumeIsolated { ListScrollActivity.phase != nil }
   }
@@ -647,9 +653,9 @@ private final class DatePickerController: UIViewController,
   @objc private func confirm() { finish(picker.date) }
 
   private func finish(_ date: Date?) {
-    onFinish?(date)
-    onFinish = nil
-    dismiss(animated: true)
+    guard let onFinish else { return }
+    self.onFinish = nil
+    dismiss(animated: true) { onFinish(date) }
   }
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {

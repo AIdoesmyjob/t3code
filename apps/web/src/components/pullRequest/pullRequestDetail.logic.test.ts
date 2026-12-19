@@ -26,18 +26,11 @@ import {
   buildPullRequestCommentContext,
   buildFixFindingHandoff,
   buildFixFindingsHandoff,
+  groupPullRequestTimelineConversations,
   filterPullRequestConversationItems,
-  formatPullRequestConversationFoldLabel,
-  isPullRequestConversationItemQuiet,
-  isPullRequestThreadOutdatedBotOnly,
   pagePullRequestConversationItems,
-  partitionPullRequestConversationItems,
-  pullRequestBodyPreview,
   pullRequestConversationItemComments,
   pullRequestConversationItems,
-  pullRequestOpenThreadReviewUrls,
-  splitPullRequestThreadPath,
-  summarizePullRequestConversationFold,
   appendHandoff,
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
@@ -54,6 +47,7 @@ import {
   pullRequestTabUsesActivity,
   shouldLoadPullRequestActivity,
   shouldRefreshPullRequestActivityRead,
+  buildPullRequestTimeline,
   writePullRequestDetailSnapshot,
   samePullRequestReadExceptStamps,
   seenPullRequestHead,
@@ -178,7 +172,64 @@ describe("review verdicts", () => {
   });
 });
 
-describe("visible comment body", () => {
+describe("pull request timeline", () => {
+  it("keeps source order at equal instants with different UTC offsets", () => {
+    const commit = TIMELINE_SOURCE.commits[0]!;
+    const events = buildPullRequestTimeline({
+      ...TIMELINE_SOURCE,
+      comments: [],
+      commits: [
+        { ...commit, oid: "a", committedDate: "2026-07-02T03:00:00+03:00" },
+        { ...commit, oid: "b", committedDate: "2026-07-02T00:00:00Z" },
+        { ...commit, oid: "c", committedDate: "2026-07-02T00:01:00Z" },
+      ],
+    });
+    expect(events.map((e) => e.id)).toEqual(["c", "a", "b", "created"]);
+  });
+  it("groups conversation sections without crossing commits or PR updates", () => {
+    const events = buildPullRequestTimeline({
+      ...TIMELINE_SOURCE,
+      comments: [
+        {
+          ...TIMELINE_SOURCE.comments[0]!,
+          id: "new-comment-1",
+          createdAt: "2026-07-04T00:00:00Z",
+        },
+        {
+          ...TIMELINE_SOURCE.comments[0]!,
+          id: "new-comment-2",
+          createdAt: "2026-07-03T00:00:00Z",
+        },
+        {
+          ...TIMELINE_SOURCE.comments[0]!,
+          id: "old-comment-1",
+          createdAt: "2026-07-01T12:00:00Z",
+        },
+        {
+          ...TIMELINE_SOURCE.comments[0]!,
+          id: "old-comment-2",
+          createdAt: "2026-07-01T06:00:00Z",
+        },
+      ],
+      mergedAt: "2026-07-05T00:00:00Z",
+    });
+
+    const rows = groupPullRequestTimelineConversations(events);
+    expect(
+      rows.map((row) =>
+        row.kind === "comments"
+          ? [row.kind, ...row.events.map((event) => event.id)]
+          : [row.kind, row.event.id],
+      ),
+    ).toEqual([
+      ["event", "merged"],
+      ["comments", "new-comment-1", "new-comment-2"],
+      ["event", "1baf7bdcafe"],
+      ["comments", "old-comment-1", "old-comment-2"],
+      ["event", "created"],
+    ]);
+  });
+
   it("keeps the indent of a comment that opens with indented code", () => {
     expect(visibleBody("\n\n    pnpm install\n    pnpm test\n\nBoth fail for me.\n")).toBe(
       "    pnpm install\n    pnpm test\n\nBoth fail for me.",
@@ -216,6 +267,37 @@ describe("review thread conversations", () => {
     isOutdated: true,
     comments: [lastReply, { ...finding, body: "Stale finding" }, reply],
   };
+
+  it("keeps a timeline finding and its replies in one row at the finding time", () => {
+    const events = buildPullRequestTimeline({
+      ...TIMELINE_SOURCE,
+      comments,
+      reviewThreads: [thread],
+    });
+    expect(events.map((event) => event.id)).toEqual(["c1", "finding", "1baf7bdcafe", "created"]);
+    expect(events[1]).toMatchObject({
+      id: finding.id,
+      at: finding.createdAt,
+      body: finding.body,
+      url: finding.url,
+      thread: {
+        path: thread.path,
+        line: 7,
+        isOutdated: true,
+        replies: [
+          { id: reply.id, body: reply.body, url: reply.url, reactions: reply.reactions },
+          { id: lastReply.id, body: lastReply.body, url: lastReply.url },
+        ],
+      },
+    });
+    expect(groupPullRequestTimelineConversations(events).map((row) => row.kind)).toEqual([
+      "comments",
+      "event",
+      "event",
+      "event",
+    ]);
+    expect(events[0]).toEqual(buildPullRequestTimeline(TIMELINE_SOURCE)[0]);
+  });
 
   it("orders and pages whole Summary conversations while retaining editable comment copies", () => {
     const earlier = { ...loose, id: "earlier", createdAt: "2026-07-01T00:00:00Z" };
@@ -270,203 +352,6 @@ describe("review thread conversations", () => {
     expect(filterPullRequestConversationItems(resolved, { bots: false, resolved: true })).toEqual(
       resolved,
     );
-  });
-
-  it("classifies finished and automatic items as quiet while keeping human remarks and bot reviews with open threads visible", () => {
-    const human = { login: "maya", name: null, avatarUrl: null };
-    const botReviewWithOpen = {
-      ...comment("bot-open-review", 2),
-      author: bot,
-      kind: "review" as const,
-      reviewState: "COMMENTED",
-      url: "https://example.test/pull/1#pullrequestreview-10",
-    };
-    const botReviewWithoutOpen = {
-      ...comment("bot-quiet-review", 3),
-      author: bot,
-      kind: "review" as const,
-      reviewState: "COMMENTED",
-      url: "https://example.test/pull/1#pullrequestreview-11",
-    };
-    const botApproval = {
-      ...comment("bot-approval", 4),
-      author: bot,
-      kind: "review" as const,
-      reviewState: "APPROVED",
-    };
-    const humanApproval = {
-      ...comment("human-approval", 5),
-      author: human,
-      kind: "review" as const,
-      reviewState: "APPROVED",
-    };
-    const dismissedReview = {
-      ...comment("dismissed-review", 6),
-      author: human,
-      kind: "review" as const,
-      reviewState: "DISMISSED",
-    };
-    const botSummary = {
-      ...comment("bot-summary", 7),
-      author: bot,
-      kind: "issue-comment" as const,
-    };
-    const openBotThread: PullRequestReviewThread = {
-      id: "open-bot-thread",
-      path: "src/a.ts",
-      line: 10,
-      side: "right",
-      isResolved: false,
-      isOutdated: false,
-      comments: [
-        {
-          id: "obt-1",
-          author: bot,
-          body: "Check null",
-          createdAt: "2026-07-02T12:00:00Z",
-          url: "https://example.test/pull/1#discussion_r1",
-          reviewUrl: botReviewWithOpen.url,
-        },
-      ],
-    };
-    const outdatedBotThread: PullRequestReviewThread = {
-      ...openBotThread,
-      id: "outdated-bot-thread",
-      isOutdated: true,
-      comments: [{ ...openBotThread.comments[0]!, id: "obdt-1", reviewUrl: null }],
-    };
-    const outdatedHumanThread: PullRequestReviewThread = {
-      ...outdatedBotThread,
-      id: "outdated-human-thread",
-      comments: [{ ...openBotThread.comments[0]!, id: "oht-1", author: human, reviewUrl: null }],
-    };
-    const resolvedHumanThread: PullRequestReviewThread = {
-      ...outdatedHumanThread,
-      id: "resolved-human-thread",
-      isResolved: true,
-      isOutdated: false,
-      comments: [{ ...openBotThread.comments[0]!, id: "rht-1", author: human, reviewUrl: null }],
-    };
-
-    const threads = [openBotThread, outdatedBotThread, outdatedHumanThread, resolvedHumanThread];
-    const openUrls = pullRequestOpenThreadReviewUrls(threads);
-    expect(openUrls.has(botReviewWithOpen.url!)).toBe(true);
-
-    const items = pullRequestConversationItems(
-      [
-        botReviewWithOpen,
-        botReviewWithoutOpen,
-        botApproval,
-        humanApproval,
-        dismissedReview,
-        botSummary,
-      ],
-      threads,
-    );
-    const quietById = Object.fromEntries(
-      items.map((item) => [item.id, isPullRequestConversationItemQuiet(item, openUrls)]),
-    );
-    expect(quietById).toEqual({
-      "bot-open-review": false,
-      "bot-quiet-review": true,
-      "bot-approval": true,
-      "human-approval": false,
-      "dismissed-review": true,
-      "bot-summary": true,
-      "open-bot-thread": false,
-      "outdated-bot-thread": true,
-      "outdated-human-thread": false,
-      "resolved-human-thread": true,
-    });
-    const outdatedItem = items.find((item) => item.id === "outdated-bot-thread");
-    expect(
-      outdatedItem?.kind === "thread" && isPullRequestThreadOutdatedBotOnly(outdatedItem),
-    ).toBe(true);
-  });
-
-  it("partitions primary and quiet items into one trailing fold and summarizes authors in order", () => {
-    const human = { login: "maya", name: null, avatarUrl: null };
-    const botTwo = { login: "macroscope", name: null, avatarUrl: null, isBot: true };
-    const makeComment = (
-      id: string,
-      day: number,
-      author = human,
-      reviewState: string | null = null,
-    ) => ({
-      ...comment(id, day),
-      author,
-      kind: (reviewState ? "review" : "issue-comment") as "review" | "issue-comment",
-      reviewState,
-    });
-    const resolvedThread: PullRequestReviewThread = {
-      ...thread,
-      id: "resolved-1",
-      isResolved: true,
-      comments: [{ ...finding, id: "rt-1", createdAt: "2026-07-03T12:00:00Z" }],
-    };
-    const items = pullRequestConversationItems(
-      [
-        makeComment("h1", 1, human),
-        makeComment("b1", 2, bot, "COMMENTED"),
-        makeComment("d1", 4, botTwo, "DISMISSED"),
-        makeComment("h2", 5, human),
-        makeComment("b2", 6, botTwo, "APPROVED"),
-        makeComment("h3", 7, human),
-      ],
-      [resolvedThread],
-    );
-    const isQuiet = (item: (typeof items)[number]) =>
-      isPullRequestConversationItemQuiet(item, new Set());
-
-    const { primary, quiet } = partitionPullRequestConversationItems(items, isQuiet);
-    expect(primary.map((item) => item.id)).toEqual(["h1", "h2", "h3"]);
-    expect(quiet.map((item) => item.id)).toEqual(["b1", "resolved-1", "d1", "b2"]);
-
-    // Page budget of 2 applies only to primary items, leaving h1 hidden while quiet entries stay separate.
-    const paged = pagePullRequestConversationItems(primary, 2);
-    expect(paged.hidden).toBe(1);
-    expect(paged.shown.map((item) => item.id)).toEqual(["h2", "h3"]);
-
-    const newestFold = summarizePullRequestConversationFold(
-      orderPullRequestComments(quiet, "newest"),
-    );
-    expect(newestFold).toEqual({
-      count: 4,
-      kind: "mixed",
-      authors: ["macroscope", "review[bot]"],
-    });
-    expect(formatPullRequestConversationFoldLabel(newestFold)).toBe("4 resolved or automatic");
-
-    const oldestFold = summarizePullRequestConversationFold(
-      orderPullRequestComments(quiet, "oldest"),
-    );
-    expect(oldestFold).toEqual({
-      count: 4,
-      kind: "mixed",
-      authors: ["review[bot]", "macroscope"],
-    });
-    expect(
-      pullRequestBodyPreview(
-        "<!-- auto -->\n**Actionable comments posted: 2**\n\n<details>\n<summary>Review details</summary>\nHidden\n</details>",
-      ),
-    ).toBe("Actionable comments posted: 2");
-    expect(
-      splitPullRequestThreadPath(
-        "packages/client-runtime/src/connection/environmentRegistry.ts",
-        57,
-      ),
-    ).toEqual({
-      dir: "packages/client-runtime/src/connection/",
-      fileHead: "environmentRegis",
-      fileTail: "try.ts",
-      lineSuffix: ":57",
-    });
-    expect(splitPullRequestThreadPath("index.ts", 12)).toEqual({
-      dir: "",
-      fileHead: "index.ts",
-      fileTail: "",
-      lineSuffix: ":12",
-    });
   });
 });
 
@@ -790,6 +675,31 @@ describe("adding a remark to the chat", () => {
     expect(sent).toContain(`Review: ${url}#pullrequestreview-9`);
     expect(sent).toContain("This doc comment belongs below.");
     expect(sent).toContain("more characters of the review summary are omitted");
+  });
+
+  it("keeps a flag or joined emoji at a long review summary's cut whole", () => {
+    const url = "https://github.com/pingdotgg/t3code/pull/42";
+    const after = [`Review: ${url}#pullrequestreview-9`, "This review posted no line comments."];
+    const room = 16_000 - after.join("\n\n").length - 200;
+    const kept = (emoji: string, before: number) => {
+      const body = `${"x".repeat(room - "octocat: ".length - before)}${emoji}${"x".repeat(100)}`;
+      const text = buildPullRequestCommentContext(
+        { ...pullRequest, url, reviewThreads: [], reviewThreadsTruncated: false },
+        {
+          kind: "comment",
+          comment: {
+            ...remark("r9", body),
+            kind: "review",
+            url: `${url}#pullrequestreview-9`,
+            reviewState: "COMMENTED",
+          },
+        },
+      )!.text;
+      return text.slice(0, text.indexOf("\n… "));
+    };
+
+    expect(kept("🇧🇩", 2).slice(-3)).toBe("xxx");
+    expect(kept("👨‍👩‍👧", 3).slice(-3)).toBe("xxx");
   });
 
   it("drops a bot's bookkeeping so it cannot crowd the remark out of the bound", () => {
@@ -1212,8 +1122,9 @@ describe("samePullRequestReadExceptStamps", () => {
 });
 
 describe("shouldLoadPullRequestActivity", () => {
-  it("defers activity while viewing only the guide tab", () => {
+  it("defers activity for tabs that do not use the conversation", () => {
     expect(pullRequestTabUsesActivity("guide")).toBe(false);
+    expect(shouldLoadPullRequestActivity({ activeTab: "artifacts" })).toBe(false);
     expect(
       shouldLoadPullRequestActivity({
         activeTab: "guide",
@@ -1326,6 +1237,51 @@ describe("pullRequestLinkSubject", () => {
       kind: "comment",
       excerpt: "Looks good 🎉 but keep :tada: in code.",
     });
+    expect(
+      pullRequestLinkSubject(url, {
+        comments: [{ ...comment, body: ":tada: تم!" }],
+        reviewThreads: [],
+        commits: [],
+      }),
+    ).toMatchObject({ excerpt: "🎉 تم!", direction: "rtl" });
+  });
+
+  it("reads a linked comment's direction from its prose, not its inline code", () => {
+    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+    const subject = pullRequestLinkSubject(url, {
+      comments: [
+        {
+          id: "c5",
+          kind: "issue-comment",
+          author: null,
+          body: "استخدم `const user = await fetchUser(id)` هنا",
+          createdAt: "2026-12-01T00:00:00Z",
+          url,
+          path: null,
+          reviewState: null,
+        },
+      ],
+      reviewThreads: [],
+      commits: [],
+    });
+    expect(subject).toMatchObject({ kind: "comment", direction: "rtl" });
+    const cutOff = pullRequestLinkSubject(url, {
+      comments: [
+        {
+          id: "c5",
+          kind: "issue-comment",
+          author: null,
+          body: `${"يرجى مراجعة التغييرات قبل الدمج. ".repeat(10)}\n\n${"Please check the build before publishing. ".repeat(15)}`,
+          createdAt: "2026-12-01T00:00:00Z",
+          url,
+          path: null,
+          reviewState: null,
+        },
+      ],
+      reviewThreads: [],
+      commits: [],
+    });
+    expect(cutOff).toMatchObject({ direction: "rtl" });
   });
 
   it("keeps raw HTML breaks, images and blocks between words in a linked comment's excerpt", () => {

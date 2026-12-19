@@ -10,26 +10,19 @@ export function createVoiceRecordingPermission(onBackground: () => void) {
     if (state === "background" && !requesting) onBackground();
   });
   return {
-    requestPermission: async (signal?: AbortSignal) => {
+    requestPermission: async () => {
+      if (Platform.OS !== "android") return requestRecordingPermissionsAsync();
       // Android's permission activity backgrounds the app; resume before preparing Google's model.
       requesting = true;
       try {
         const permission = await requestRecordingPermissionsAsync();
-        if (
-          Platform.OS === "android" &&
-          permission.granted &&
-          !disposed &&
-          !signal?.aborted &&
-          AppState.currentState !== "active"
-        ) {
+        if (!disposed && AppState.currentState !== "active") {
           await new Promise<void>((resolve) => {
-            resume = () => resolve();
-            signal?.addEventListener("abort", resume, { once: true });
+            resume = resolve;
           });
         }
         return permission;
       } finally {
-        if (resume) signal?.removeEventListener("abort", resume);
         requesting = false;
         resume = null;
       }

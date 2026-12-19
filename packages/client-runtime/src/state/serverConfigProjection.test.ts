@@ -34,6 +34,24 @@ describe("reuseUnchanged", () => {
     expect(next[0]!.models).toBe(previous[0]!.models);
     const dropped = reuseUnchanged({ a: 1, b: 2 }, { a: 1 });
     expect(dropped).toEqual({ a: 1 });
+
+    const beforeModel = {
+      slug: "opus",
+      aliases: ["claude-opus"],
+      capabilities: { reasoning: true },
+      badge: "new",
+    };
+    const afterModel = {
+      slug: "opus",
+      aliases: ["claude-opus"],
+      capabilities: { reasoning: true },
+    };
+    const pruned = reuseUnchanged(beforeModel, afterModel);
+    expect(pruned).toEqual(afterModel);
+    expect(pruned).not.toBe(beforeModel);
+    expect(pruned).not.toBe(afterModel);
+    expect(pruned.aliases).toBe(beforeModel.aliases);
+    expect(pruned.capabilities).toBe(beforeModel.capabilities);
   });
 });
 
@@ -237,10 +255,7 @@ describe("applyServerConfigProjection compact wire events", () => {
       },
     });
     const projectedKeybindings = Option.getOrThrow(afterKeybindings).config;
-    expect(projectedKeybindings.keybindings.length).toBe(
-      DEFAULT_RESOLVED_KEYBINDINGS.filter((rule) => rule.command !== "terminal.toggle").length +
-        overrideRule.length,
-    );
+    expect(projectedKeybindings.keybindings.length).toBe(DEFAULT_RESOLVED_KEYBINDINGS.length);
     expect(
       projectedKeybindings.keybindings.filter((rule) => rule.command === "terminal.toggle"),
     ).toEqual(overrideRule);

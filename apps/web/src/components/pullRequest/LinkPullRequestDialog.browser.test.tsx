@@ -17,7 +17,6 @@ vi.mock(import("~/hooks/usePullRequestLinking"), async (original) => ({
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [],
-  useThreadShell: () => null,
 }));
 
 import { RegistryContext } from "@effect/atom-react";
@@ -79,23 +78,4 @@ it("starts only one link request on repeated Enter presses while pending and ret
   await userEvent.keyboard("{Enter}");
   expect(linking.changeLink).toHaveBeenCalledTimes(2);
   await expect.element(dialog.input).not.toBeInTheDocument();
-});
-
-it("opens one dialog when another thread's chat view is retained", async () => {
-  const threadRef = {
-    environmentId: EnvironmentId.make("environment"),
-    threadId: ThreadId.make("thread"),
-  };
-  await using _screen = await render(
-    <RegistryContext.Provider value={appAtomRegistry}>
-      <LinkPullRequestDialogHost hostThreadRef={threadRef} />
-      <LinkPullRequestDialogHost
-        hostThreadRef={{ ...threadRef, threadId: ThreadId.make("other") }}
-      />
-    </RegistryContext.Provider>,
-  );
-  await act(() => openLinkPullRequestDialog(threadRef));
-
-  await expect.element(page.getByRole("dialog")).toBeVisible();
-  await expect.element(page.getByPlaceholder("Pull request URL or #42")).toHaveFocus();
 });

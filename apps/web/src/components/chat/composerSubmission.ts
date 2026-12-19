@@ -1,33 +1,27 @@
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
-import { msg, plural, part } from "gt-react";
+import { mSource, getLocale, msg, plural, part } from "gt-react";
 
-import { getActiveLocale, m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type ComposerSubmitEvent = { preventDefault: () => void };
 
 type ComposerSubmissionInput = {
   prompt: string;
   providerInput?: string;
-  isSendBusy?: boolean;
   submissionTarget: "provider-turn" | "pending-user-input";
 };
 
-/** Characters the provider will receive for this prompt, citations expanded. */
-export function getComposerPromptInputLength(prompt: string): number {
+export function getComposerPromptLengthValidationMessage(
+  prompt: string,
+  resolve: MessageResolver = mSource,
+  locale: string = getLocale(),
+): string | null {
   const normalizedPrompt = prompt.trim();
-  return Math.max(
+  const inputLength = Math.max(
     normalizedPrompt.length,
     expandAssistantCitationsForProvider(normalizedPrompt).length,
   );
-}
-
-function getComposerPromptLengthValidationMessage(
-  prompt: string,
-  resolve: MessageResolver = m,
-  locale: string = getActiveLocale(),
-): string | null {
-  const inputLength = getComposerPromptInputLength(prompt);
   const excessCharacters = inputLength - PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
   if (excessCharacters <= 0) return null;
 
@@ -44,13 +38,8 @@ function getComposerPromptLengthValidationMessage(
 
 export function getComposerSubmissionValidationMessage(
   options: ComposerSubmissionInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
-  if (options.isSendBusy) {
-    return resolve(
-      msg("Your previous message is still saving. Wait for it to finish, then send again."),
-    );
-  }
   return options.submissionTarget === "provider-turn"
     ? getComposerPromptLengthValidationMessage(options.providerInput ?? options.prompt, resolve)
     : null;
@@ -72,11 +61,12 @@ export function isComposerSubmissionBlocked(input: {
 
 export function submitComposerDraft(
   options: ComposerSubmissionInput & {
+    resolve?: MessageResolver;
     event: ComposerSubmitEvent | undefined;
     onSend: (event?: ComposerSubmitEvent) => boolean | void;
   },
 ): { validationMessage: string | null; didDispatch: boolean } {
-  const validationMessage = getComposerSubmissionValidationMessage(options);
+  const validationMessage = getComposerSubmissionValidationMessage(options, options.resolve);
   if (validationMessage) {
     options.event?.preventDefault();
     return { validationMessage, didDispatch: false };

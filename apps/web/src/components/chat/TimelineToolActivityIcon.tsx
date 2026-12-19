@@ -1,3 +1,4 @@
+import type { WorkEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { type ToolActivityIcon } from "@t3tools/contracts";
 import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
@@ -33,29 +34,6 @@ export function toolIconAcceptsTint(toolIcon: ToolActivityIcon | undefined): boo
   return toolIcon === undefined;
 }
 
-export type WorkEntryIconName =
-  | "bot"
-  | "brain"
-  | "browser"
-  | "check"
-  | "list-todo"
-  | "circle-alert"
-  | "computer"
-  | "code"
-  | "device"
-  | "eye"
-  | "globe"
-  | "hammer"
-  | "message-circle"
-  | "search"
-  | "square-pen"
-  | "terminal"
-  | "pull-request"
-  | "t3-code"
-  | "wrench"
-  | "x"
-  | "zap";
-
 function BrowserAppIcon({ className }: { className: string }) {
   return (
     <svg
@@ -82,7 +60,7 @@ export function ToolActivityIconView(props: {
   className: string;
   muted: boolean;
 }) {
-  const fallbackClassName = props.className;
+  const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
   if (!props.icon) {
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
@@ -141,7 +119,12 @@ function NativeAppToolActivityIcon(props: {
     app: props.app,
   });
   if (asset._tag !== "Success") {
-    return <WorkEntryIcon name={props.fallbackName} className={props.className} />;
+    return (
+      <WorkEntryIcon
+        name={props.fallbackName}
+        className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
+      />
+    );
   }
   const cacheKey = getProjectFaviconCacheKey(
     activeThreadEnvironmentId,
@@ -182,11 +165,18 @@ function ToolActivityImageIcon(props: {
   return (
     <>
       {displayedSrc === null ? (
-        <WorkEntryIcon name={props.fallbackName} className={props.className} />
+        <WorkEntryIcon
+          name={props.fallbackName}
+          className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
+        />
       ) : null}
       {displayedSrc ? (
         <span
-          className={cn(props.className, "inline-block overflow-hidden rounded-xs bg-background")}
+          className={cn(
+            props.className,
+            "inline-block overflow-hidden rounded-xs bg-background",
+            props.muted && "dark:opacity-70",
+          )}
         >
           <img
             src={displayedSrc}
@@ -194,7 +184,7 @@ function ToolActivityImageIcon(props: {
             aria-hidden
             decoding="async"
             referrerPolicy="no-referrer"
-            className={"block size-full object-contain"}
+            className={cn("block size-full object-contain", props.muted && "light:brightness-70")}
             onError={() => handleLoadError(displayedSrc)}
           />
         </span>

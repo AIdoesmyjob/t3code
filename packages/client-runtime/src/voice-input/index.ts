@@ -1,15 +1,16 @@
 export {
   VoiceInputController,
-  MOBILE_VOICE_INPUT_BEHAVIOR,
+  resolveVoiceInputState,
   MICROPHONE_PERMISSION_ERROR,
-  resolveTranscriptCommit,
   voiceInputBlocksSubmission,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
+  type VoiceInputFailure,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,
+  type VoiceRecordingHandler,
   type VoiceRecorderStatus,
 } from "./controller.ts";
 export {
@@ -32,12 +33,22 @@ export {
   postProcessEnvironmentTranscript,
   removeEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
+  prewarmEnvironmentSpeech,
   unloadEnvironmentSpeechModel,
   transcribeEnvironmentPcm,
   synthesizeEnvironmentSpeech,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "./environment.ts";
+export {
+  activeAudioChoice,
+  AudioChoice,
+  AudioDestination,
+  AudioGrant,
+  pendingAudioGrant,
+  VOICE_AUDIO_GRANT_STORAGE_KEY,
+  voiceAudioGrantSavedKey,
+} from "./destination.ts";
 export { openSpeechStream } from "./stream.ts";
 export {
   VoiceTranscriptionError,
@@ -54,6 +65,7 @@ export {
   downloadSpeechSynthesisModel,
   getSpeechSynthesisModels,
   getSpeechSynthesisTimings,
+  isSpeechModelBusyError,
   speakSpeechMath,
   linkSpeechSynthesisModels,
   prepareSpeechSynthesis,

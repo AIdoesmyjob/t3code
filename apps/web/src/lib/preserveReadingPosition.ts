@@ -1,6 +1,5 @@
 import { observeResize } from "./observeResize";
 
-const CAPTURE_SETTLE_MS = 150;
 function nodeEdgeRect(node: Node, scroller: HTMLElement, atEnd: boolean): DOMRect | null {
   if (node instanceof Element) return node !== scroller ? node.getBoundingClientRect() : null;
   if (!(node instanceof Text) || node.data.length === 0) return null;
@@ -39,25 +38,13 @@ export function preserveReadingPosition(
   // a layout mid-commit. A resize before either is not corrected.
   let width: number | null = null;
   let anchor: { range: Range; top: number; container: Node } | null = null;
-  let capturedScrollTop: number | null = null;
   let frame: number | null = null;
-  let settleTimer: number | null = null;
-  let pendingCapture = false;
-  let gestureActive = false;
 
-  const clearSettle = () => {
-    if (settleTimer !== null) {
-      window.clearTimeout(settleTimer);
-      settleTimer = null;
-    }
-  };
   const capture = () => {
     width ??= scroller.clientWidth;
     if (frame !== null || scroller.clientWidth !== width) return;
     anchor = null;
-    capturedScrollTop = null;
-    const scrollTop = scroller.scrollTop;
-    if (!enabled() || scrollTop === 0) return;
+    if (!enabled() || scroller.scrollTop === 0) return;
     const box = scroller.getBoundingClientRect();
     const selection =
       scroller.isContentEditable && document.activeElement === scroller
@@ -73,7 +60,6 @@ export function preserveReadingPosition(
         rect.bottom <= box.bottom
       ) {
         anchor = { range, top: rect.top - box.top, container: range.startContainer };
-        capturedScrollTop = scrollTop;
         return;
       }
     }
@@ -93,24 +79,9 @@ export function preserveReadingPosition(
       const top = range.getBoundingClientRect().top - box.top;
       if (top >= 0 && top < scroller.clientHeight) {
         anchor = { range, top, container: node };
-        capturedScrollTop = scrollTop;
         break;
       }
     }
-  };
-  const finishSettle = () => {
-    settleTimer = null;
-    gestureActive = false;
-    if (!pendingCapture) return;
-    pendingCapture = false;
-    capture();
-  };
-  // Continuous wheel, scroll and typing bursts never need caret probes per frame;
-  // capture once motion or edits settle so a subsequent resize still has a fresh anchor.
-  const deferCapture = (needsCapture: boolean) => {
-    if (needsCapture) pendingCapture = true;
-    clearSettle();
-    settleTimer = window.setTimeout(finishSettle, CAPTURE_SETTLE_MS);
   };
   const restore = () => {
     // Replacing an anchored node relocates a live Range onto its parent element.
@@ -130,12 +101,9 @@ export function preserveReadingPosition(
     const nextWidth = scroller.clientWidth;
     if (width === null) width = nextWidth;
     if (nextWidth === width) {
-      if (settleTimer === null) capture();
+      capture();
       return;
     }
-    clearSettle();
-    pendingCapture = false;
-    gestureActive = false;
     width = nextWidth;
     restore();
     if (frame !== null) cancelAnimationFrame(frame);
@@ -146,46 +114,29 @@ export function preserveReadingPosition(
       capture();
     });
   });
-  const onScroll = (event: Event) => {
-    if (settleTimer === null || (!event.isTrusted && !gestureActive)) {
-      capture();
-      deferCapture(false);
-      return;
-    }
-    // Programmatic scrollTop writes queue a native scroll at the same offset; keep the anchor just captured.
-    if (anchor !== null && scroller.scrollTop === capturedScrollTop) return;
-    anchor = null;
-    capturedScrollTop = null;
-    deferCapture(true);
-  };
-  const onEdit = () => {
-    deferCapture(true);
-  };
+  scroller.addEventListener("scroll", capture, { passive: true });
+  scroller.addEventListener("input", capture);
   const captureSelection = () => {
-    if (document.activeElement === scroller) deferCapture(true);
+    if (document.activeElement === scroller) capture();
   };
-  const interrupt = () => {
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-      frame = null;
-      width = null;
-    }
-    gestureActive = true;
-    anchor = null;
-    capturedScrollTop = null;
-    deferCapture(true);
-  };
-  scroller.addEventListener("scroll", onScroll, { passive: true });
-  scroller.addEventListener("input", onEdit);
   if (scroller.isContentEditable) document.addEventListener("selectionchange", captureSelection);
+  const interrupt = () => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    anchor = null;
+    // Scrolling wins over a pending resize correction; the next frame captures the reader's new place.
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      width = scroller.clientWidth;
+      capture();
+    });
+  };
   scroller.addEventListener("wheel", interrupt, { passive: true });
   scroller.addEventListener("touchmove", interrupt, { passive: true });
   return () => {
     stop();
-    clearSettle();
     if (frame !== null) cancelAnimationFrame(frame);
-    scroller.removeEventListener("scroll", onScroll);
-    scroller.removeEventListener("input", onEdit);
+    scroller.removeEventListener("scroll", capture);
+    scroller.removeEventListener("input", capture);
     document.removeEventListener("selectionchange", captureSelection);
     scroller.removeEventListener("wheel", interrupt);
     scroller.removeEventListener("touchmove", interrupt);

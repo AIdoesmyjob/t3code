@@ -7,6 +7,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -67,6 +68,13 @@ vi.mock(import("../../state/entities"), () => ({
   useReopenedRemoteTasks: () => new Set(),
   useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
     ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
+  useQuietThreadShellSelector: ((
+    ref: { environmentId: EnvironmentId; threadId: ThreadId } | null,
+    select: (shell: { title: string } | null) => unknown,
+  ) =>
+    select(
+      ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null,
+    )) as never,
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
   useThreadRelationshipShells: (() =>
@@ -76,6 +84,7 @@ vi.mock(import("../../state/entities"), () => ({
   useProjects: (() => []) as never,
   useHiddenThreadKeys: (() => new Set()) as never,
   useAnyEnvironmentHiding: (() => false) as never,
+  useThreadHasSubagents: (() => false) as never,
 }));
 vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
@@ -85,8 +94,7 @@ vi.mock(import("../../state/environments"), () => ({
     id !== null && id === state.connectedEnvironment
       ? { label: "Linked machine", connection: { phase: "connected" } }
       : null) as never,
-  useEnvironmentMachines: (() => new Map()) as never,
-  useEnvironmentProviders: () => state.providers,
+  useEnvironmentProvidersIgnoringCheckedAt: () => state.providers,
 }));
 vi.mock(import("../../state/peerLinks"), () => ({
   peerLinkEnvironment: { readThread: {} } as never,
@@ -131,7 +139,6 @@ function setup() {
     thread: {
       id: threadId,
       title: "Fork",
-      modelSelection: makeThreadProjectionFixture().thread.modelSelection,
       activeProviderThreadId: null,
       lineage: { parentThreadId: ThreadId.make("source"), relationshipToParent: "fork" },
       forkedFrom: null,
@@ -148,8 +155,6 @@ it.each([["merge", "Could not merge back"]])(
   "clears the previous %s error after a successful retry",
   async (action, title) => {
     setup();
-    const container = document.createElement("div");
-    container.style.paddingTop = "240px";
     await using screen = await render(
       <ToastProvider timeout={0}>
         <ThreadRelationshipsPanel
@@ -159,14 +164,14 @@ it.each([["merge", "Could not merge back"]])(
           showSideChats
         />
       </ToastProvider>,
-      { router: "/environment/fork", container },
+      { router: "/environment/fork" },
     );
 
     const runAction = async () => {
       if (action === "merge") {
         await screen.getByRole("button", { name: "Merge back to source conversation" }).click();
       } else {
-        await screen.getByRole("button", { name: "Lineage actions" }).click();
+        await screen.getByRole("button", { name: "More thread actions" }).click();
         await page.getByRole("menuitem", { name: "Disconnect agent session" }).click();
       }
     };
@@ -185,7 +190,9 @@ it.each([["merge", "Could not merge back"]])(
       );
     });
     if (action === "disconnect") {
-      await expect.element(screen.getByRole("button", { name: "Lineage actions" })).toBeEnabled();
+      await expect
+        .element(screen.getByRole("button", { name: "More thread actions" }))
+        .toBeEnabled();
     }
   },
 );
@@ -262,11 +269,7 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
       showSideChats
     />,
   );
-  const previousAgents = screen.getByRole("button", { name: "Previous agents" });
-  await expect.element(previousAgents).toHaveAttribute("aria-expanded", "false");
-  await expect.element(screen.getByRole("button", { name: /Idle child/ })).not.toBeInTheDocument();
-  await previousAgents.click();
-  await expect.element(previousAgents).toHaveAttribute("aria-expanded", "true");
+  await screen.getByRole("button", { name: /Previous agents/ }).click();
   const child = screen.getByRole("button", { name: /Idle child/ });
   await expect.element(child).toBeEnabled();
   const panelRef = scopeThreadRef(environmentId, projection.thread.id);
@@ -280,10 +283,6 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   });
   expect(screen.router?.state.location.pathname).toBe("/");
   // Idle children can be omitted from the shell; the route loads the child's own detail.
-  // The menu can stay open after a pick; reopen it only if it closed.
-  if (previousAgents.element().getAttribute("aria-expanded") !== "true") {
-    await previousAgents.click();
-  }
   await child.click({ modifiers: [isMacPlatform(navigator.platform) ? "Meta" : "Control"] });
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/local/omitted-child"),
@@ -291,20 +290,11 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   expect(panel().surfaces).toHaveLength(1);
 });
 
-it("hides the Lineage card when an active session has no relatives", async () => {
+it("lays a right-to-left parent thread title out right to left", async () => {
   setup();
-  const projection = makeThreadProjectionFixture();
-  state.projection = {
-    ...projection,
-    thread: {
-      ...projection.thread,
-      id: threadId,
-      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-      forkedFrom: null,
-    },
-    providerSessions: [{ id: "session", status: "ready" }],
-  };
-  await using _screen = await render(
+  const parentTitle = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة";
+  state.threadTitles = { source: parentTitle };
+  await using screen = await render(
     <ThreadRelationshipsPanel
       environmentId={environmentId}
       threadId={threadId}
@@ -312,52 +302,81 @@ it("hides the Lineage card when an active session has no relatives", async () =>
       showSideChats
     />,
   );
-  await expect.element(page.getByRole("region", { name: "Lineage" })).not.toBeInTheDocument();
+  const title = screen.getByText(parentTitle, { exact: true });
+  await expect.element(title).toBeVisible();
+  expect(title.element().getAttribute("dir")).toBe("rtl");
 });
 
-it("caps long side chat lists with a reversible Show more / Show less toggle", async () => {
+it("lays a right-to-left title out right to left in the Lineage row tooltip", async () => {
   setup();
-  const projection = makeThreadProjectionFixture();
-  const parentId = projection.thread.id;
-  state.projection = {
-    ...projection,
-    thread: {
-      ...projection.thread,
-      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: parentId },
-      forkedFrom: null,
-    },
-  };
-  state.relatedShells = Array.from({ length: 7 }, (_, index) => ({
-    ...projection.thread,
-    id: ThreadId.make(`side-chat-${index + 1}`),
-    title: `Side chat ${index + 1}`,
-    lineage: {
-      parentThreadId: parentId,
-      relationshipToParent: "fork",
-      rootThreadId: parentId,
-      sideChat: true,
-    },
-    forkedFrom: null,
-  }));
-  await using _screen = await render(
+  const parentTitle = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
+  state.threadTitles = { source: parentTitle };
+  await using screen = await render(
     <ThreadRelationshipsPanel
       environmentId={environmentId}
-      threadId={parentId}
+      threadId={threadId}
       showLineage
       showSideChats
     />,
   );
-  await expect.element(page.getByText("Side chat 5", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("Side chat 6", { exact: true })).not.toBeInTheDocument();
+  await screen.getByText(parentTitle, { exact: true }).hover();
+  const tooltipTitle = page.getByText(parentTitle, { exact: true }).last();
+  await vi.waitFor(() => {
+    expect(page.getByText(parentTitle, { exact: true }).all()).toHaveLength(2);
+  });
+  await expect.element(tooltipTitle).toBeVisible();
+  expect(tooltipTitle.element().closest("button")).toBeNull();
+  expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+});
 
-  const more = page.getByRole("button", { name: "Show 2 more" });
-  await expect.element(more).toHaveAttribute("aria-expanded", "false");
-  await more.click();
-  await expect.element(page.getByText("Side chat 7", { exact: true })).toBeVisible();
-
-  const less = page.getByRole("button", { name: "Show less" });
-  await expect.element(less).toHaveAttribute("aria-expanded", "true");
-  await less.click();
-  await expect.element(page.getByText("Side chat 6", { exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Show 2 more" })).toBeVisible();
+it("shows a queued follow-up to a linked-environment thread in that thread's one row", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const remoteChild = {
+    environmentId: EnvironmentId.make("linked"),
+    threadId: ThreadId.make("remote-thread"),
+    label: "Linked machine",
+  };
+  const task = (id: string, status: string, startedAt: string, completedAt: string | null) => ({
+    id: NodeId.make(id),
+    threadId: projection.thread.id,
+    runId: null,
+    parentNodeId: NodeId.make("parent"),
+    origin: "app_owned",
+    createdBy: "agent",
+    driver: "claudeAgent",
+    providerInstanceId: projection.thread.providerInstanceId,
+    providerThreadId: null,
+    childThreadId: null,
+    remoteChild,
+    nativeTaskRef: null,
+    prompt: id,
+    title: "Remote work",
+    model: null,
+    status,
+    result: null,
+    startedAt: DateTime.makeUnsafe(startedAt),
+    completedAt: completedAt === null ? null : DateTime.makeUnsafe(completedAt),
+    updatedAt: DateTime.makeUnsafe(startedAt),
+  });
+  state.remoteShells.set("linked/remote-thread", { title: "Remote work" });
+  state.projection = {
+    ...projection,
+    subagents: [
+      task("delegate", "completed", "2026-12-17T12:45:00.000Z", "2026-12-17T13:10:59.000Z"),
+      task("follow-up-1", "running", "2026-12-17T13:11:37.000Z", null),
+      task("follow-up-2", "pending", "2026-12-17T13:15:09.000Z", null),
+    ],
+  };
+  await using screen = await render(
+    <ThreadRelationshipsPanel
+      environmentId={environmentId}
+      threadId={projection.thread.id}
+      showLineage
+      showSideChats
+    />,
+  );
+  await expect.element(screen.getByText("Lineage · 1 running")).toBeVisible();
+  // Previous agents stays collapsed, so every visible row is in the active group.
+  expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
 });

@@ -38,10 +38,21 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: (() => state.run) as never,
 }));
-vi.mock(import("../../state/environments"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useEnvironment: (() => ({ label: "Test host" })) as never,
-}));
+vi.mock(import("../../connection/catalog"), async (importOriginal) => {
+  const { Atom } = await import("effect/reactivity");
+  const actual = await importOriginal();
+  const catalogValueAtom = Atom.make({
+    isReady: true,
+    entries: new Map([[EnvironmentId.make("selected"), { target: { label: "Test host" } }]]),
+  });
+  return {
+    ...actual,
+    environmentCatalog: {
+      ...actual.environmentCatalog,
+      catalogValueAtom: catalogValueAtom as never,
+    },
+  };
+});
 vi.mock(import("../../editorPreferences"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -85,9 +96,6 @@ async function setup() {
   state.markHintSeen.mockReset();
   state.listeners.clear();
   window.localStorage.clear();
-  for (const region of document.querySelectorAll('body > [aria-live="polite"]')) {
-    region.textContent = "";
-  }
 
   await using stack = new AsyncDisposableStack();
   const _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
@@ -108,7 +116,7 @@ async function setup() {
       const node = (
         <OpenInPicker
           environmentId={selected}
-          keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+          openFavoriteEditorShortcutLabel={null}
           availableEditors={availableEditors}
           openInCwd={openInCwd}
           fileManagerAction={fileManagerAction}
@@ -171,23 +179,22 @@ async function setup() {
 }
 
 describe("host editor access", () => {
-  it.each([false, true])("uses the selected grant (panel: %s)", async (panel) => {
+  it("uses the selected grant for both the button and a retained shortcut", async () => {
     await using fixture = await setup();
     const { renderPicker, byLabel, primaryButton, click, pressOpenFavorite } = fixture;
     state.allowed.add(selected);
-    await renderPicker(editors, panel);
-    const openButton = () => (panel ? byLabel("Open in VS Code") : primaryButton());
+    await renderPicker();
     // Revoke without rerendering to exercise execution-time grant checks.
     state.allowed.delete(selected);
     state.allowed.add(primary);
-    await click(openButton());
+    await click(primaryButton());
     // The shortcut is consumed and opens nothing once the grant is gone.
     expect((await pressOpenFavorite()).defaultPrevented).toBe(true);
     expect(state.run).not.toHaveBeenCalled();
     expect(state.setPreferred).not.toHaveBeenCalled();
 
-    await renderPicker(editors, panel);
-    expect(openButton().disabled).toBe(true);
+    await renderPicker();
+    expect(primaryButton().disabled).toBe(true);
     expect(byLabel("Choose editor").disabled).toBe(true);
     expect((await pressOpenFavorite()).defaultPrevented).toBe(false);
   });

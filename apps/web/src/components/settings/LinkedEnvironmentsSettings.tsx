@@ -1,4 +1,3 @@
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkBackBlockLabel,
@@ -20,6 +19,7 @@ import {
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
+  atomCommandFailureMessage,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { peerLinkHealth, type PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
@@ -27,8 +27,9 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { getMessages, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { textDirection } from "../../textDirection";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import {
@@ -53,7 +54,7 @@ import {
 } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
-import { StatusDot } from "../ui/status-dot";
+import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -75,7 +76,7 @@ import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMa
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
-import { m as resolveMessage } from "../../i18n/messages";
+
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -95,10 +96,10 @@ const failureToast = (title: string, description: string, fullDescription?: bool
 
 // A PeerLinkError is the linking server's advice, such as how to turn linking on at the peer:
 // it is shown whole, since the part a user needs to act on can come last.
-const linkFailureToast = (title: string, failure: unknown) =>
+const linkFailureToast = (title: string, failure: unknown, message: string) =>
   failureToast(
     title,
-    String(failure),
+    message,
     typeof failure === "object" &&
       failure !== null &&
       "_tag" in failure &&
@@ -140,10 +141,15 @@ export function LinkedEnvironmentsSettings({
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
-      title={search.title}
-      titleAction={
-        environmentLabel === null ? null : (
-          <span className="text-meta text-muted-foreground">{environmentLabel}</span>
+      title={
+        environmentLabel === null ? (
+          search.title
+        ) : (
+          <>
+            {search.title}
+            {" · "}
+            <span dir={textDirection(environmentLabel)}>{environmentLabel}</span>
+          </>
         )
       }
       headerAction={
@@ -218,28 +224,27 @@ function LinkedEnvironmentRow({
       <div className={ITEM_ROW_INNER_CLASSNAME}>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
-            <StatusDot
-              label={status}
-              size="md"
-              tone={
+            <ConnectionStatusDot
+              tooltipText={status}
+              dotClassName={
                 health.kind === "reachable"
                   ? health.expiresInDays === null
-                    ? "success"
-                    : "warning"
+                    ? "bg-success"
+                    : "bg-warning"
                   : health.kind === "expired" || health.kind === "failing"
-                    ? "danger"
-                    : "neutral"
+                    ? "bg-destructive"
+                    : "bg-muted-foreground/30"
               }
+              pingClassName={null}
             />
-            <h3 className="text-label text-foreground">{link.label}</h3>
+            <h3 className="text-sm font-medium text-foreground" dir={textDirection(link.label)}>
+              {link.label}
+            </h3>
           </div>
-          <Tooltip>
-            <TooltipTrigger render={<p tabIndex={0} className="text-meta text-muted-foreground" />}>
-              {status}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{m(accessConfig[link.access].label)}</TooltipPopup>
-          </Tooltip>
-          <p className="truncate text-meta text-muted-foreground/80">{link.urls.join(", ")}</p>
+          <p className="text-xs text-muted-foreground">
+            {m(accessConfig[link.access].label)} · {status}
+          </p>
+          <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
         </div>
         {canUnlink || canOpenHere ? (
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
@@ -501,10 +506,7 @@ export function LinkEnvironmentDialog({
     const minted = await mintPairingCodeOn(targetId, access);
     if (Result.isSuccess(minted)) return minted.success;
     setMintFailed((failed) => new Set(failed).add(targetId));
-    failureToast(
-      gt`Could not link the environment`,
-      linkRequestFailureMessage(minted.failure, resolveMessage),
-    );
+    failureToast(gt`Could not link the environment`, linkRequestFailureMessage(minted.failure, m));
     return null;
   };
   const submit = async () => {
@@ -587,12 +589,16 @@ export function LinkEnvironmentDialog({
       if (back?.kind === "failed") {
         failureToast(
           gt`Could not link ${{ target: names.target }} back to ${{ source: names.source }}`,
-          back.detail ?? linkBatchFailureLabel(back.failure, m),
+          back.detail ?? linkBatchFailureLabel(back.failure, await getMessages()),
         );
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      linkFailureToast(gt`Could not link the environment`, squashAtomCommandFailure(result));
+      linkFailureToast(
+        gt`Could not link the environment`,
+        squashAtomCommandFailure(result),
+        atomCommandFailureMessage(result, await getMessages()),
+      );
     }
   };
   return (
@@ -647,18 +653,18 @@ export function LinkEnvironmentDialog({
               />
             ) : null}
             {machine?.linked ? (
-              <p className="text-meta text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 <T>Already linked. Linking again renews it with the access you pick.</T>
               </p>
             ) : null}
             {through !== null ? (
-              <p className="text-meta text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {gt`${{ via: via?.label ?? "" }} links to ${{ target: through.label }} at full access, so it gets the pairing code. No code to paste.`}
               </p>
             ) : null}
             {needsAddress && through === null ? (
               <label className="block space-y-1.5">
-                <span className="block text-caption text-foreground">
+                <span className="block text-xs font-medium text-foreground">
                   <T>Address</T>
                 </span>
                 <Input
@@ -675,7 +681,7 @@ export function LinkEnvironmentDialog({
                   spellCheck={false}
                 />
                 {machine !== null ? (
-                  <span className="block text-meta text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     <T>
                       This app has no address for <Var>{machine.label}</Var> that another machine
                       can reach. Enter its https or Tailscale address.
@@ -697,10 +703,11 @@ export function LinkEnvironmentDialog({
               />
             ) : (
               <label className="block space-y-1.5">
-                <span className="block text-caption text-foreground">
+                <span className="block text-xs font-medium text-foreground">
                   <T>Pairing code</T>
                 </span>
                 <Input
+                  data-broadcast-field
                   value={pairingCode}
                   onChange={(event) => setPasted({ key: targetKey, code: event.target.value })}
                   placeholder={
@@ -714,14 +721,14 @@ export function LinkEnvironmentDialog({
                   spellCheck={false}
                 />
                 {machine !== null && pairing.kind === "manual" && pairing.denied ? (
-                  <span className="block text-meta text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     <T>
                       Your session on <Var>{machine.label}</Var> cannot create pairing codes.
                     </T>
                   </span>
                 ) : null}
                 {machine !== null ? (
-                  <span className="block text-meta text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     <T>
                       Create a link on <Var>{machine.label}</Var>: Settings → Sharing & access →
                       Authorized clients → Create link, then paste its code here.
@@ -732,23 +739,23 @@ export function LinkEnvironmentDialog({
             )}
             <LinkAccessPicker value={access} onChange={setAccess} disabled={busy} />
             {machine === null || source === null ? null : backOffer.kind === "offered" ? (
-              <label className="flex cursor-pointer items-start gap-2.5 text-body has-data-disabled:cursor-default">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default">
                 <Checkbox
                   checked={alsoLinkBack}
                   disabled={busy}
                   onCheckedChange={setAlsoLinkBack}
                 />
                 <span className="min-w-0 space-y-0.5">
-                  <span className="block text-label text-foreground">
+                  <span className="block font-medium text-foreground">
                     {gt`Also link ${{ target: machine.label }} back to ${{ source: source.label }}`}
                   </span>
-                  <span className="block text-meta text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     {gt`Agents on ${{ target: machine.label }} can then work on ${{ source: source.label }} too.`}
                   </span>
                 </span>
               </label>
             ) : backOffer.kind === "blocked" ? (
-              <p className="text-meta text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {linkBackBlockLabel(
                   backOffer.reason,
                   { source: source.label, target: machine.label },
@@ -759,7 +766,7 @@ export function LinkEnvironmentDialog({
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <DialogClose disabled={busy} render={<Button variant="secondary" type="button" />}>
+          <DialogClose disabled={busy} render={<Button variant="outline" type="button" />}>
             <T>Cancel</T>
           </DialogClose>
           <Button form={formId} type="submit" disabled={busy || !ready}>
@@ -809,11 +816,14 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         toastManager.add({
           type: "warning",
           title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke the T3 Code connection in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
+          description: gt`Revoke "T3 Code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(
+        gt`Could not forget the link`,
+        atomCommandFailureMessage(result, await getMessages()),
+      );
     }
   };
   return { busy, forget };

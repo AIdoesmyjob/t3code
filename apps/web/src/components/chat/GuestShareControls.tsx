@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -13,13 +14,13 @@ import {
 import { msg, T, useGT, plural, part } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
+import { Atom } from "effect/reactivity";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
-import { useQuietThreadProjection } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
-import { threadEnvironment } from "~/state/threads";
+import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
@@ -42,8 +43,15 @@ import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { guestShareDialog } from "./guestShareDialogState";
 
+const NO_THREAD = Atom.make(null);
+const selectGuestShare = (thread: EnvironmentThreadStructure | null) =>
+  thread?.projection.thread.guestShare ?? null;
+
 function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShare | null {
-  return useQuietThreadProjection(threadRef)?.projection.thread.guestShare ?? null;
+  return useAtomValue(
+    threadRef === null ? NO_THREAD : environmentThreadDetails.quietThreadAtom(threadRef),
+    selectGuestShare,
+  );
 }
 
 export function GuestShareDialogHost() {
@@ -131,25 +139,26 @@ function GuestShareDialog({
           {state.status === "created" ? (
             <div className="flex items-center gap-2">
               <Input
+                data-broadcast-field
                 readOnly
                 aria-label={gt`Guest link`}
                 value={state.url}
                 onFocus={(event) => event.currentTarget.select()}
               />
-              <Button size="sm" variant="secondary" onClick={() => copyToClipboard(state.url)}>
+              <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
                 {isCopied ? <CheckIcon /> : <CopyIcon />}
                 {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
               </Button>
             </div>
           ) : (
-            <p className="text-muted-foreground text-body">
+            <p className="text-muted-foreground text-sm">
               {activeShare !== null
                 ? gt`A new link ends the current one.`
                 : gt`The link works once and expires in 24 hours.`}
             </p>
           )}
           {state.status === "failed" ? (
-            <p role="alert" className="text-destructive text-meta">
+            <p role="alert" className="text-destructive text-xs">
               {state.message}
             </p>
           ) : null}
@@ -162,7 +171,7 @@ function GuestShareDialog({
           ) : (
             <>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 onClick={onClose}
                 disabled={state.status === "creating"}
@@ -193,7 +202,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   const [closing, setClosing] = useState(false);
   if (share === null) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-meta">
+    <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
       <UserIcon aria-hidden className="size-3.5" />
       <GuestShareStatus share={share} />
       <Button
@@ -321,7 +330,7 @@ export function GuestPendingMessages({
                 onOpenFile={onFileOpen}
               />
               {message.text ? (
-                <p className="text-body leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {message.text}
                 </p>
               ) : null}

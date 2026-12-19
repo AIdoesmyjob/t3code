@@ -1,3 +1,4 @@
+import "./i18n/initializeI18n";
 import { epubPreviewRequest } from "@t3tools/shared/filePreview";
 import { T } from "gt-react";
 import { createRoot } from "react-dom/client";
@@ -21,7 +22,7 @@ if (root) {
           {request ? (
             <OfficeFilePreview {...request} kind="epub" />
           ) : (
-            <p className="p-4 text-body">
+            <p className="p-4 text-sm">
               <T>The file is unavailable.</T>
             </p>
           )}

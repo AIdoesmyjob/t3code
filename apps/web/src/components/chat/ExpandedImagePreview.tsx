@@ -8,9 +8,10 @@ import type {
   EnvironmentId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
+
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import {
@@ -38,8 +39,6 @@ export interface ExpandedImageItem {
   originalUrl?: string;
   srcFragment?: string;
   actionsSource?: MediaActionSource;
-  /** Known for attachments; markdown images only learn their pixel size once loaded. */
-  sizeBytes?: number;
 }
 
 export interface ExpandedImagePreview {
@@ -59,6 +58,7 @@ export async function resolveMarkdownMediaPreview(input: {
     input: { resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, unknown>>;
 }): Promise<ExpandedImagePreview | null> {
+  const m = await getMessages();
   const media = resolveMediaSource(input.source, {
     threadId: input.threadRef?.threadId,
     workspaceRoot: input.cwd,
@@ -190,16 +190,17 @@ export function buildExpandedImagePreview(
       index: 0,
     };
   }
-  const previewableImages = images.flatMap((image) =>
-    image.type === "image" && image.previewUrl
+  const previewableImages = images.flatMap((image) => {
+    // Older messages can hold a photo as a file attachment with a generic MIME type.
+    const mimeType = image.type === "image" ? image.mimeType : imageMimeType(image);
+    return mimeType && "previewUrl" in image && image.previewUrl
       ? [
           {
             id: image.id,
             src: image.previewUrl,
             name: image.name,
-            mimeType: image.mimeType,
-            source: image.source,
-            sizeBytes: image.sizeBytes,
+            mimeType,
+            source: "source" in image ? image.source : undefined,
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -208,8 +209,8 @@ export function buildExpandedImagePreview(
                 : null,
           },
         ]
-      : [],
-  );
+      : [];
+  });
   if (previewableImages.length === 0) {
     return null;
   }
@@ -222,7 +223,6 @@ export function buildExpandedImagePreview(
       src: image.src,
       name: image.name,
       mimeType: image.mimeType,
-      sizeBytes: image.sizeBytes,
       ...(onSaveImageEdit && image.file
         ? {
             edit: {

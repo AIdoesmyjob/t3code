@@ -27,13 +27,14 @@ import { restoreSubagentBodies } from "@t3tools/shared/orchestrationV2DedupedBod
 import { coalesceLiveUpdatedEvents } from "./ThreadLiveEventCoalescer.ts";
 import {
   compactHistoryPageForWire,
+  capProjectionCheckpointFilesForWire,
   compactThreadStreamItemForWire,
   makeLiveBodyDeduper,
   projectTurnItemForWire,
   projectTurnItemForDetail,
   projectDomainEventForWire,
   projectThreadProjectionForWire,
-} from "@t3tools/shared/wireProjection";
+} from "./WireProjection.ts";
 import { threadShellFromProjection } from "./ProjectionStore.ts";
 
 const decodeTurnItem = Schema.decodeUnknownSync(OrchestrationV2TurnItem);
@@ -159,12 +160,13 @@ describe("orchestration V2 wire projection", () => {
       truncated: true,
     });
 
+    // The cut falls inside the flag's second surrogate pair.
     const boundary = projectTurnItemForWire({
       ...base,
-      input: { text: "a".repeat(149) + "😀" + "b".repeat(17_000) },
+      input: { text: "a".repeat(147) + "🇺🇸" + "b".repeat(17_000) },
     });
     expect(boundary.type === "dynamic_tool" ? boundary.input : null).toEqual({
-      summary: '{"text":"' + "a".repeat(149) + "…",
+      summary: '{"text":"' + "a".repeat(147) + "…",
       truncated: true,
     });
   });
@@ -249,6 +251,54 @@ describe("orchestration V2 wire projection", () => {
     ).toBeLessThan(270_000);
   });
 
+  it("never hands an MCP app a truncated string in place of its large tool result", () => {
+    const t3McpApp = {
+      attachmentId: "app-html",
+      server: "repro",
+      tool: "tasks",
+      resourceUri: "ui://repro/tasks",
+    };
+    const task = { id: "t1", title: "Buy milk" };
+    const result = {
+      content: [{ type: "text", text: `${JSON.stringify([task])}${" ".repeat(300_000)}` }],
+      structuredContent: { tasks: [task] },
+      _meta: { tasks: [task] },
+    };
+    const detail = projectTurnItemForDetail({
+      ...base,
+      type: "dynamic_tool" as const,
+      toolName: "repro.tasks",
+      input: {},
+      output: { t3McpApp, result },
+    });
+    const output = detail.type === "dynamic_tool" ? detail.output : undefined;
+
+    expect(output).toMatchObject({ t3McpApp });
+    expect(typeof (output as { result?: unknown } | undefined)?.result).toBe("object");
+    expect(output).toMatchObject({
+      result: { structuredContent: result.structuredContent, _meta: result._meta },
+    });
+    const projected = (output as { result: { content: ReadonlyArray<{ text: string }> } }).result;
+    expect(Buffer.byteLength(JSON.stringify(projected), "utf8")).toBeLessThanOrEqual(262_144);
+
+    // JSON escaping grows this text sixfold; it must still be cut, not dropped.
+    const escaped = projectTurnItemForDetail({
+      ...base,
+      type: "dynamic_tool" as const,
+      toolName: "repro.tasks",
+      input: {},
+      output: {
+        t3McpApp,
+        result: { ...result, content: [{ type: "text", text: "\u0001".repeat(200_000) }] },
+      },
+    });
+    const escapedResult = (
+      escaped as { output: { result: { content: ReadonlyArray<{ text: string }> } } }
+    ).output.result;
+    expect(escapedResult.content[0]?.text).toMatch(/output truncated for transport$/);
+    expect(Buffer.byteLength(JSON.stringify(escapedResult), "utf8")).toBeLessThanOrEqual(262_144);
+  });
+
   it("keeps failure evidence without retaining command output", () => {
     const item = {
       ...base,
@@ -280,89 +330,6 @@ describe("orchestration V2 wire projection", () => {
       expect(projected).toMatchObject({ exitCode: 0, outputOmitted: true });
     },
   );
-
-  it("keeps the failed test count from a test runner summary", () => {
-    const item = {
-      ...base,
-      type: "command_execution" as const,
-      input: "pnpm vitest run ChatComposer",
-      output: `${"x".repeat(40_000)}\n      Tests  2 failed | 12 passed (14)`,
-      exitCode: 1,
-    };
-    const projected = projectTurnItemForWire(item);
-    expect(projected).not.toHaveProperty("output");
-    expect(projected).toMatchObject({ outputIndicatesFailure: true, failedTestCount: 2 });
-    expect(
-      projectTurnItemForWire({ ...item, input: "bun typecheck", output: "Tests  2 failed" }),
-    ).not.toHaveProperty("failedTestCount");
-  });
-
-  it("counts header-like changed lines inside each file's hunks", () => {
-    const diffStr = [
-      "diff --git a/a.sql b/a.sql",
-      "--- a/a.sql",
-      "+++ b/a.sql",
-      "@@ -1,2 +1 @@",
-      "--- comment",
-      "----",
-      "+++counter",
-      "diff --git a/b.txt b/b.txt",
-      "--- a/b.txt",
-      "+++ b/b.txt",
-      "@@ -1 +1 @@",
-      "--- old",
-      "+++new",
-    ].join("\n");
-    expect(
-      projectTurnItemForWire({ ...base, type: "file_change", fileName: "a.sql", diffStr }),
-    ).toMatchObject({ additions: 2, deletions: 3 });
-  });
-
-  it("derives change counts from the diffs providers report", () => {
-    const fileChange = { ...base, type: "file_change" as const, fileName: "src/main.ts" };
-    expect(
-      projectTurnItemForWire({
-        ...fileChange,
-        diffStr: "@@ -1,3 +1,3 @@\n a\n-b\n+c\n+d\n@@ -9 +10 @@\n-e",
-      }),
-    ).toMatchObject({ additions: 2, deletions: 2 });
-    const claudeEdit = JSON.stringify({
-      filePath: "src/main.ts",
-      oldString: '-"not counted"',
-      originalFile: '+ "[\\"-x\\"]"',
-      structuredPatch: [{ oldStart: 1, lines: [" keep", "-old", "+new", '+"quoted"'] }],
-    });
-    const projected = projectTurnItemForWire({ ...fileChange, diffStr: claudeEdit });
-    expect(projected).toMatchObject({ additions: 2, deletions: 1 });
-    expect(projected).not.toHaveProperty("diffStr");
-    expect(
-      projectTurnItemForWire({
-        ...fileChange,
-        diffStr: JSON.stringify({ type: "create", content: "a\nb\nc\n", structuredPatch: [] }),
-      }),
-    ).toMatchObject({ additions: 3, deletions: 0 });
-    expect(
-      projectTurnItemForWire({ ...fileChange, oldStr: "a\nb\nc", newStr: "a\nx\ny\nc" }),
-    ).toMatchObject({ additions: 2, deletions: 1 });
-    expect(projectTurnItemForWire({ ...fileChange, diffStr: "not a diff" })).not.toHaveProperty(
-      "additions",
-    );
-    for (const operation of ["add", "delete"] as const) {
-      for (const content of ["hi\n", "\nhi\n\n", '{"hello": true}\n', ""]) {
-        const lines = content === "" ? 0 : content.split("\n").length - 1;
-        expect(
-          projectTurnItemForWire({
-            ...fileChange,
-            diffStr: content,
-            changes: [{ operation, path: fileChange.fileName }],
-          }),
-        ).toMatchObject({
-          additions: operation === "add" ? lines : 0,
-          deletions: operation === "delete" ? lines : 0,
-        });
-      }
-    }
-  });
 
   it("omits inline file bodies but preserves file identity and change counts", () => {
     const item = {
@@ -854,6 +821,28 @@ describe("compactItemBodies wire projection", () => {
         streamedRecord.event.type === "subagent.updated" &&
         streamedRecord.event.payload.resultOmitted,
     ).toBeUndefined();
+  });
+
+  it("still caps a visible checkpoint with no corresponding local record", () => {
+    const original = makeCheckpointItem();
+    const item = {
+      ...original,
+      files: Array.from({ length: 205 }, (_, index) => ({
+        path: "src/" + index,
+        additions: 1,
+        deletions: 0,
+      })),
+    };
+    const projection = {
+      checkpoints: [],
+      turnItems: [],
+      visibleTurnItems: [{ item }],
+    } as unknown as OrchestrationV2ThreadProjection;
+    const capped = capProjectionCheckpointFilesForWire(projection);
+    expect(capped.visibleTurnItems[0]?.item).toMatchObject({
+      filesTotal: { count: 205, additions: 205, deletions: 0 },
+    });
+    expect(item.files).toHaveLength(205);
   });
 
   it("empties checkpoint turn item files with exact totals while leaving projection.checkpoints untouched", () => {

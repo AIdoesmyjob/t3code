@@ -1,12 +1,11 @@
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
   composerDraftContentChanged,
-  approvalsForComposerRedirect,
-  composerDraftChangedSinceSend,
+  environmentsReadingEveryThread,
   multipleModelSendBlock,
 } from "./composerSend.logic";
 
@@ -102,61 +101,28 @@ describe("multipleModelSendBlock", () => {
   });
 });
 
-describe("approvalsForComposerRedirect", () => {
-  it("leaves approvals alone when queueing and redirects only shown approvals when steering", () => {
-    const shown = {
-      requestId: RuntimeRequestId.make("shown"),
-      requestKind: "command" as const,
-      responseCapability: "live" as const,
-      supportsFeedback: true,
-      createdAt: "2026-11-05T00:00:00.000Z",
-    };
-    const held = { ...shown, requestId: RuntimeRequestId.make("held") };
-    const input = {
-      approvals: [shown, held],
-      shownApprovalIds: [shown.requestId],
-      sameThread: true,
-    };
-    expect(approvalsForComposerRedirect({ ...input, dispatchMode: "queue" })).toEqual([]);
-    expect(approvalsForComposerRedirect({ ...input, dispatchMode: "steer" })).toEqual([shown]);
-    expect(
-      approvalsForComposerRedirect({ ...input, dispatchMode: "steer", sameThread: false }),
-    ).toEqual([]);
-  });
-});
+describe("environmentsReadingEveryThread", () => {
+  const remote = EnvironmentId.make("remote");
+  const remoteThread = threadContextRecord(scopeThreadRef(remote, ThreadId.make("b")), "Remote");
+  const readers = (
+    threadContexts: ReadonlyArray<typeof localThread>,
+    draftEnvironmentId: EnvironmentId,
+    linked: ReadonlyArray<EnvironmentId>,
+  ) =>
+    environmentsReadingEveryThread({
+      threadContexts,
+      candidateEnvironmentIds: [local, remote],
+      draftEnvironmentId,
+      linkedEnvironments: new Map(linked.map((id) => [id, id])),
+    });
 
-describe("composerDraftChangedSinceSend", () => {
-  const sent = {
-    pendingAttachments: false,
-    prompt: "Queue this",
-    sentPrompts: ["Queue this"],
-    attachmentIds: ["upload"],
-    sentAttachmentIds: ["upload"],
-    annotationImageId: undefined,
-  };
-
-  it("catches text, attachments and pastes added while the send uploads", () => {
-    expect(composerDraftChangedSinceSend(sent)).toBe(false);
-    expect(composerDraftChangedSinceSend({ ...sent, prompt: "Queue this too" })).toBe(true);
-    expect(composerDraftChangedSinceSend({ ...sent, attachmentIds: ["upload", "added"] })).toBe(
-      true,
-    );
-    expect(composerDraftChangedSinceSend({ ...sent, pendingAttachments: true })).toBe(true);
+  it("keeps only a machine holding every thread, even when the draft's machine links to it", () => {
+    expect(readers([remoteThread], local, [remote])).toEqual([remote]);
   });
 
-  it("ignores the annotation a direct annotation send writes into the draft", () => {
-    const annotated = {
-      ...sent,
-      sentPrompts: ["Queue this", "Queue this @annotation"],
-      sentAttachmentIds: ["upload", "annotation"],
-      annotationImageId: "annotation",
-    };
-    expect(composerDraftChangedSinceSend(annotated)).toBe(false);
-    expect(composerDraftChangedSinceSend({ ...annotated, prompt: "Queue this @annotation" })).toBe(
-      false,
-    );
-    expect(
-      composerDraftChangedSinceSend({ ...annotated, attachmentIds: ["upload", "annotation"] }),
-    ).toBe(false);
+  it("counts the draft's machine through its links when the threads are split", () => {
+    expect(readers([localThread, remoteThread], local, [remote])).toEqual([local]);
+    expect(readers([localThread, remoteThread], local, [])).toEqual([]);
+    expect(readers([localThread, remoteThread], remote, [])).toEqual([]);
   });
 });

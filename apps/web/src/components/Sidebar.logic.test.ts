@@ -24,6 +24,7 @@ import {
   sidebarMarkerId,
   planSidebarGroupMove,
   planSidebarThreadDrop,
+  applySidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
   shouldNavigateAfterThreadPark,
@@ -49,7 +50,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
-import { observeSidebarDraftPromotion, resolveSidebarRouteReveal } from "./sidebar/routeReveal";
+import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
 
@@ -468,7 +469,7 @@ describe("unseen completion with background work", () => {
       task: { kind: "command", awaited: true },
       status: "waiting",
       receded: true,
-      pill: "Monitoring",
+      pill: "Waiting",
     },
   ] as const)("presents a completed thread with a $roster roster", (expected) => {
     const thread = presentThreadShell(localEnvironmentId, {
@@ -1012,22 +1013,6 @@ describe("resolveSidebarRouteReveal", () => {
       }),
     ).toEqual({ pendingKey: hiddenKey, widensScope: true });
   });
-
-  it("never reveals the thread an open draft became", () => {
-    const reveal = { observedKey: "environment-test:other", pendingKey: null };
-    observeSidebarDraftPromotion(reveal, hiddenKey);
-    expect(
-      resolveSidebarRouteReveal({
-        reveal,
-        routeKey: hiddenKey,
-        routeKeyInPlace: false,
-        isSearching: false,
-        scopedProjectKeys,
-        delegatedUnderParent: new Set(),
-        findThread,
-      }),
-    ).toEqual({ pendingKey: null, widensScope: false });
-  });
 });
 
 describe("groupSidebarThreadsByProject", () => {
@@ -1086,6 +1071,16 @@ describe("groupSidebarThreadsByProject", () => {
   });
 });
 
+describe("shouldCreateNewThreadInCurrentProject", () => {
+  it("opens the picker when several projects are open, or only archived ones exist", () => {
+    expect(shouldCreateNewThreadInCurrentProject(false, 2, 3)).toBe(false);
+    expect(shouldCreateNewThreadInCurrentProject(false, 0, 2)).toBe(false);
+    expect(shouldCreateNewThreadInCurrentProject(false, 1, 3)).toBe(true);
+    expect(shouldCreateNewThreadInCurrentProject(false, 0, 0)).toBe(true);
+    expect(shouldCreateNewThreadInCurrentProject(true, 0, 0)).toBe(false);
+  });
+});
+
 describe("resolveScopedNewThreadProjectRef", () => {
   const local = { environmentId: "env-local", projectId: "api" };
   const remote = { environmentId: "env-remote", projectId: "api-remote" };
@@ -1120,12 +1115,44 @@ describe("resolveScopedNewThreadProjectRef", () => {
   });
 });
 
-describe("shouldCreateNewThreadInCurrentProject", () => {
-  it("opens the picker when several projects are open, or only archived ones exist", () => {
-    expect(shouldCreateNewThreadInCurrentProject(false, 2, 3)).toBe(false);
-    expect(shouldCreateNewThreadInCurrentProject(false, 0, 2)).toBe(false);
-    expect(shouldCreateNewThreadInCurrentProject(false, 1, 3)).toBe(true);
-    expect(shouldCreateNewThreadInCurrentProject(false, 0, 0)).toBe(true);
-    expect(shouldCreateNewThreadInCurrentProject(true, 2, 2)).toBe(true);
+describe("applySidebarThreadDrop", () => {
+  it("settling a group origin dragged below another group keeps the group below it", () => {
+    const groupA = { id: "a", name: "A" };
+    const groupB = { id: "b", name: "B" };
+    const lifecycle = {
+      pinnedAt: null,
+      pinOrderKey: null,
+      activeOrderKey: null,
+      snoozedAt: null,
+      snoozedUntil: null,
+      settledAt: null,
+      settledOverride: null,
+      unsettledAt: null,
+    };
+    const b1 = { ...lifecycle, id: "b1", createdAt: "2026-06-02T09:00:00.000Z", group: groupB };
+    // Reopened after B formed, then its heading was dragged below B.
+    const a1 = {
+      ...lifecycle,
+      id: "a1",
+      createdAt: "2026-06-01T09:00:00.000Z",
+      settledOverride: "active" as const,
+      unsettledAt: "2026-06-03T09:00:00.000Z",
+      activeOrderKey: pinOrderKeyBetween(activeThreadSortKey(b1), null)!,
+      activeOrderAt: "2026-06-04T09:00:00.000Z",
+      group: groupA,
+    };
+    const a2 = { ...lifecycle, id: "a2", createdAt: "2026-06-05T09:00:00.000Z", group: groupA };
+    expect(sortActiveThreadsByOrderKey([a1, b1, a2]).map((thread) => thread.id)).toEqual([
+      "b1",
+      "a1",
+      "a2",
+    ]);
+
+    const settled = applySidebarThreadDrop(a1, "settled", "2026-06-06T09:00:00.000Z");
+    expect(
+      sortActiveThreadsByOrderKey([b1, a2], undefined, [settled, b1, a2]).map(
+        (thread) => thread.id,
+      ),
+    ).toEqual(["b1", "a2"]);
   });
 });

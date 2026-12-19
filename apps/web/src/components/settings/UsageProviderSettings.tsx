@@ -1,9 +1,10 @@
 import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import { GaugeIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { textDirection } from "../../textDirection";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -14,10 +15,9 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsEmptyState, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 const CLI_PROXY_NAME = "CLI Proxy";
 
@@ -44,12 +44,12 @@ export function UsageProviderSettings({
         {...searchableSetting("usage-providers")}
         headerAction={
           !readOnly ? (
-            <div className="flex gap-2">
-              <Button size="xs" variant="secondary" onClick={() => setAdding("cliproxy")}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add hub</T>
               </Button>
-              <Button size="xs" variant="secondary" onClick={() => setAdding("http")}>
+              <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add HTTP source</T>
               </Button>
@@ -58,13 +58,7 @@ export function UsageProviderSettings({
         }
       >
         {entries.length === 0 ? (
-          <div className="py-8">
-            <SettingsEmptyState
-              icon={<GaugeIcon />}
-              title={gt`No usage sources configured.`}
-              description={gt`Add a CLIProxyAPI hub or HTTP quota source to show extra quota next to your providers.`}
-            />
-          </div>
+          <SettingsRow title={gt`No usage sources configured.`} />
         ) : (
           entries.map(([id, source]) => {
             const kindLabel = source.kind === "http" ? gt`HTTP quota source` : CLI_PROXY_NAME;
@@ -73,16 +67,13 @@ export function UsageProviderSettings({
               <SettingsRow
                 key={id}
                 title={
-                  <Tooltip>
-                    <TooltipTrigger render={<span tabIndex={0} />}>{label}</TooltipTrigger>
-                    <TooltipPopup>
-                      <span className="block">{kindLabel}</span>
-                      {label !== source.url ? <span className="block">{source.url}</span> : null}
-                    </TooltipPopup>
-                  </Tooltip>
+                  <span dir={label === source.url ? undefined : textDirection(label)}>{label}</span>
                 }
                 description={
-                  source.enabled ? kindLabel : gt({ context: "provider status" })`Disabled`
+                  <span className="break-all">
+                    {source.enabled ? kindLabel : gt`${{ name: kindLabel }} · Disabled`}
+                    {label !== source.url ? ` · ${source.url}` : ""}
+                  </span>
                 }
                 control={
                   !readOnly ? (
@@ -139,7 +130,7 @@ function RemoveUsageProviderButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="secondary" />}>
+            <AlertDialogClose render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

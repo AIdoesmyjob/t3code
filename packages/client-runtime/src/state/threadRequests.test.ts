@@ -7,20 +7,18 @@ import {
   ThreadId,
   type ScopedThreadRef,
   NodeId,
-  ProviderDriverKind,
   ProviderSessionId,
-  ProviderTurnId,
   RuntimeRequestId,
   TurnItemId,
-  type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import * as DateTime from "effect/DateTime";
-import { projectTurnItemForWire } from "@t3tools/shared/wireProjection";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
+import {
+  applyOrchestrationV2ProjectionEvent,
+  getProjectionArrayReplacementIndex,
+} from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   createQuestionHistoryProjector,
@@ -32,8 +30,10 @@ import {
   sendApprovalFeedback,
   makeThreadRequestsResolvedAnnouncer,
   onThreadRequestsResolved,
+  appendUnsentAnswers,
   pruneResolvedUserInputDrafts,
   seedUserInputDraftAnswers,
+  unsentCustomAnswers,
   userInputDraftKey,
   type ApprovalResponder,
   type ThreadRequestsResolved,
@@ -137,6 +137,27 @@ describe("pruning resolved user input drafts", () => {
       [otherThread]: 3,
       [otherEnvironment]: 4,
     });
+  });
+});
+
+describe("returning unsent answers", () => {
+  it("takes only the typed answers of the unanswered requests on that thread", () => {
+    const drafts = {
+      [userInputDraftKey("env", "thread", "stopped")]: {
+        color: { customAnswer: "  Deep teal " },
+        size: { selectedOptionValues: ["Large"] },
+      },
+      [userInputDraftKey("env", "thread", "answered")]: { color: { customAnswer: "Red" } },
+      [userInputDraftKey("env", "thread-2", "stopped")]: { color: { customAnswer: "Blue" } },
+    };
+    expect(unsentCustomAnswers(drafts, "env", "thread", ["stopped"])).toEqual(["Deep teal"]);
+  });
+
+  it("puts them after the composer's own text", () => {
+    expect(appendUnsentAnswers("", ["Deep teal"])).toBe("Deep teal");
+    expect(appendUnsentAnswers("my draft\n", ["Deep teal", "Large"])).toBe(
+      "my draft\n\nDeep teal\n\nLarge",
+    );
   });
 });
 
@@ -395,6 +416,7 @@ describe("question history through exact row replacements", () => {
     const whileOverlaid = step(updated(current, assistantItem(2, "Hello there")));
     expect(whileOverlaid[0]).toBe(answered[0]);
     expect(whileOverlaid[3]).toBe(answered[3]);
+    expect(getProjectionArrayReplacementIndex(answered, whileOverlaid)).toBe(2);
 
     const changedAnswer = step({
       ...current,
@@ -477,117 +499,6 @@ it("loads only child approvals and retains their destination across environments
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
   registry.dispose();
-});
-
-describe("pending v2 approvals", () => {
-  it.each([false, true])("lists approval files and their detail source (wire: %s)", (wire) => {
-    const approvalId = RuntimeRequestId.make("file-approval");
-    const approvalNode = NodeId.make("file-approval-node");
-    const nativeItemRef = {
-      driver: ProviderDriverKind.make("codex"),
-      nativeId: "item-7",
-      strength: "strong" as const,
-    };
-    const base = {
-      threadId: v2Projection.thread.id,
-      runId: null,
-      nodeId,
-      providerThreadId: null,
-      providerTurnId: null,
-      parentItemId: null,
-      ordinal: 0,
-      status: "completed" as const,
-      title: null,
-      startedAt: v2Now,
-      completedAt: v2Now,
-      updatedAt: v2Now,
-    };
-    const approvals = derivePendingThreadRequests({
-      runtimeRequests: [
-        {
-          ...projection.runtimeRequests[0]!,
-          id: approvalId,
-          nodeId: approvalNode,
-          kind: "file-change",
-          responseCapability: {
-            type: "live",
-            providerSessionId: ProviderSessionId.make("live-session"),
-          },
-        },
-      ],
-      turnItems: [
-        (wire ? projectTurnItemForWire : (item: OrchestrationV2TurnItem) => item)({
-          ...base,
-          id: TurnItemId.make("file-change-item"),
-          nativeItemRef,
-          type: "file_change",
-          fileName: "src/app.ts",
-          additions: 4,
-          deletions: 1,
-          diffStr: "@@ -1 +1 @@\n-a\n+b",
-        }),
-        {
-          ...base,
-          id: TurnItemId.make("multi-file-item"),
-          nativeItemRef,
-          type: "file_change",
-          fileName: "src/one.ts",
-          changes: [
-            { path: "src/one.ts", operation: "update" },
-            { path: "src/two.ts", operation: "add" },
-          ],
-        },
-        {
-          ...base,
-          id: TurnItemId.make("other-file-change-item"),
-          nativeItemRef: { ...nativeItemRef, nativeId: "item-8" },
-          type: "file_change",
-          fileName: "src/other.ts",
-        },
-        {
-          ...base,
-          id: TurnItemId.make("previous-turn-file-change"),
-          providerTurnId: ProviderTurnId.make("previous-turn"),
-          nativeItemRef,
-          type: "file_change",
-          fileName: "src/previous.ts",
-        },
-        {
-          ...base,
-          id: TurnItemId.make("file-approval-item"),
-          nodeId: approvalNode,
-          nativeItemRef,
-          type: "approval_request",
-          requestId: approvalId,
-          requestKind: "file-change",
-          prompt: "update src/app.ts",
-        },
-      ],
-    }).approvals;
-    expect(approvals).toHaveLength(1);
-    expect(approvals[0]?.files).toEqual([
-      {
-        path: "src/app.ts",
-        source: {
-          threadId: v2Projection.thread.id,
-          itemId: TurnItemId.make("file-change-item"),
-          revision: DateTime.formatIso(v2Now),
-        },
-        additions: 4,
-        deletions: 1,
-        ...(wire ? {} : { diff: "@@ -1 +1 @@\n-a\n+b" }),
-      },
-      ...["src/one.ts", "src/two.ts"].map((path, index) => ({
-        path,
-        operation: index === 0 ? "update" : "add",
-        source: {
-          threadId: v2Projection.thread.id,
-          itemId: TurnItemId.make("multi-file-item"),
-          revision: DateTime.formatIso(v2Now),
-        },
-      })),
-    ]);
-  });
 });
 
 it("names the characters of an approval that a screen would not draw", () => {

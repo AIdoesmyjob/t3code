@@ -22,7 +22,7 @@ export function FilePasswordPrompt(props: {
         if (typeof password === "string" && password.length > 0) props.onSubmit(password);
       }}
     >
-      <p id={status} role={props.incorrect ? "alert" : "status"} className="text-body">
+      <p id={status} role={props.incorrect ? "alert" : "status"} className="text-sm">
         {props.incorrect ? gt`Incorrect password. Try again.` : gt`This file requires a password.`}
       </p>
       <div className="flex w-full max-w-xs gap-2">

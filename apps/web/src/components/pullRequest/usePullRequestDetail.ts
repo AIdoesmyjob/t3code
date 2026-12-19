@@ -166,6 +166,8 @@ export function usePullRequestDetail(
     reference,
     pendingEdits,
   );
+  // `reviewDecision` stays the detail's: list and summary reads infer one from latest reviews,
+  // which counts approvals GitHub ignores, while detail reads carry only GitHub's own verdict.
   const coreDetail =
     resolvedCoreDetail === null || sharedSummary === null || sharedSummary === resolvedCoreDetail
       ? resolvedCoreDetail
@@ -237,9 +239,6 @@ export function usePullRequestDetail(
             : { overviewThreads: activity.overviewThreads }),
           commits: activity?.commits ?? [],
           reactions: activity?.reactions ?? [],
-          ...(activity?.reviewRequests === undefined
-            ? {}
-            : { reviewRequests: activity.reviewRequests }),
         };
   // Keep the shown detail through refreshes that only restamp it, so the panel's tree can skip
   // re-rendering. Code that orders local edits against observations reads `observedAt` instead.

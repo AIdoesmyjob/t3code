@@ -5,6 +5,8 @@ import {
   type McpGatewayServer,
   type McpServerConfig,
   type McpServerTransport,
+  type ProjectId,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 
@@ -40,6 +42,19 @@ export function configOf(
   name: string,
 ): McpServerConfig | undefined {
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
+}
+
+/** A project's own servers. An entry without a transport only switches the environment's server. */
+export function projectMcpServerConfigs(
+  settings: Pick<ServerSettings, "projectSettingsOverrides"> | null,
+  projectId: ProjectId,
+): Readonly<Record<string, McpServerConfig>> {
+  return Object.fromEntries(
+    Object.entries(settings?.projectSettingsOverrides[projectId]?.mcpServers ?? {}).flatMap(
+      ([name, { enabled, transport }]) =>
+        transport === undefined ? [] : [[name, { enabled, transport }]],
+    ),
+  );
 }
 
 /**
@@ -233,8 +248,7 @@ export function formatAgentSourcesCompact(sources: ReadonlyArray<AgentMcpServerS
     const label =
       source.project === undefined
         ? source.agent
-        : // oxlint-disable-next-line t3code/no-dot-separated-text -- Main's compact agent/project origin label.
-          `${source.agent} · ${fileDisplayName(source.project)}`;
+        : `${source.agent} · ${fileDisplayName(source.project)}`;
     if (!seen.has(label)) {
       seen.add(label);
       labels.push(label);
@@ -251,8 +265,7 @@ export function formatAgentSourcesDetail(sources: ReadonlyArray<AgentMcpServerSo
     const line =
       source.project === undefined
         ? `${source.agent} (${source.file})`
-        : // oxlint-disable-next-line t3code/no-dot-separated-text -- Main's detailed agent/project origin tooltip.
-          `${source.agent} · ${source.project} (${source.file})`;
+        : `${source.agent} · ${source.project} (${source.file})`;
     if (!seen.has(line)) {
       seen.add(line);
       lines.push(line);

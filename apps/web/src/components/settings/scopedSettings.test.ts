@@ -27,7 +27,6 @@ import {
   resolveScopedSettingsTargets,
   scopedSettingsAreMixed,
   scopedSettingsSource,
-  summarizeProjectOverrides,
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";
 import { resolveSettingsScope } from "./settingsScope";
@@ -154,6 +153,20 @@ describe("scoped settings targets", () => {
       serverWrites: [],
       unavailableReason: "Connect Offline to save this setting.",
     });
+  });
+
+  it("reports config pending only until a selected environment has its first config", () => {
+    const pending = (target: Parameters<typeof selectScopedSettingsEnvironments>[1][number]) =>
+      selectScopedSettingsEnvironments(
+        resolveSettingsScope({ machine: target.environmentId }, [], [target]),
+        [target],
+        null,
+      ).configPending;
+    expect(pending(loading)).toBe(true);
+    expect(pending({ ...offline, connection: { phase: "connecting" } })).toBe(true);
+    expect(pending({ ...loading, connection: { phase: "reconnecting" } })).toBe(false);
+    expect(pending(offline)).toBe(false);
+    expect(selectScopedSettingsEnvironments(all, environments, null).configPending).toBe(false);
   });
 
   it("resolves each member's effective settings and source at project scope", () => {
@@ -826,40 +839,6 @@ describe("scoped settings writes", () => {
       expect(shown()).toEqual({ removeAgentCreditsOnMerge: true, enableAgentBrowserAccess: true });
       second.resolve(failure);
     });
-  });
-});
-
-describe("project overrides at environment scope", () => {
-  it("ignores undefined and empty provider overrides while counting defined values", () => {
-    const empty = environment(server.environmentId, {
-      [projectId]: { worktreeSubmodules: undefined, providerInstances: {} },
-    });
-    expect(summarizeProjectOverrides([group], [empty])).toEqual({
-      countByProjectKey: new Map(),
-      entries: [],
-    });
-    const overridden = environment(server.environmentId, {
-      [projectId]: { worktreeSubmodules: undefined, defaultAutoPull: false },
-    });
-    expect(summarizeProjectOverrides([group], [overridden])).toEqual({
-      countByProjectKey: new Map([[group.projectKey, 1]]),
-      entries: [{ environmentId: server.environmentId, projectId }],
-    });
-  });
-  const environment = (
-    environmentId: EnvironmentId,
-    overrides: ServerSettings["projectSettingsOverrides"],
-  ) => ({
-    environmentId,
-    label: environmentId,
-    connection: { phase: "connected" as const },
-    serverConfig: {
-      settings: { ...DEFAULT_SERVER_SETTINGS, projectSettingsOverrides: overrides },
-      environment: {
-        serverVersion: "0.1.16",
-        capabilities: { projectSettingsOverrides: true },
-      },
-    },
   });
 });
 

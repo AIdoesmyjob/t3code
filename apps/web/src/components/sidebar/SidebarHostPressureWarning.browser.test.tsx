@@ -1,41 +1,60 @@
 import { CALM_HOST_PRESSURE, EnvironmentId, type HostPressure, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { act, render } from "../../../test/render";
+import { render } from "../../../test/render";
 import { SidebarMenu, SidebarProvider } from "../ui/sidebar";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 
-type Machine = { readonly environment: { readonly label: string }; hostPressure: HostPressure };
+type Machine = {
+  readonly environment: {
+    readonly label: string;
+    readonly capabilities: { readonly threadHandoffBlocked?: boolean };
+  };
+  hostPressure: HostPressure;
+};
 const state = vi.hoisted(() => ({
   configs: new Map<string, Machine>(),
   disconnected: new Set<string>(),
   presentationsAtom: Symbol("presentationsAtom"),
+  hostPressureAtom: Symbol("hostPressureAtom"),
+  shell: null as object | null,
+  openHandoff: vi.fn(),
 }));
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: { presentationsAtom: state.presentationsAtom },
+  environmentHostPressureAtom: state.hostPressureAtom,
 }));
 vi.mock("@effect/atom-react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@effect/atom-react")>();
   return {
     ...actual,
-    useAtomValue: (atom: unknown, ...rest: ReadonlyArray<unknown>) =>
-      atom === state.presentationsAtom
-        ? new Map(
-            [...state.configs.keys()].map((id) => [
-              id,
-              { connection: { phase: state.disconnected.has(id) ? "offline" : "connected" } },
-            ]),
-          )
-        : (actual.useAtomValue as (...args: ReadonlyArray<unknown>) => unknown)(atom, ...rest),
+    useAtomValue: (atom: unknown, ...rest: ReadonlyArray<unknown>) => {
+      if (atom === state.presentationsAtom) {
+        return new Map(
+          [...state.configs.keys()].map((id) => [
+            id,
+            { connection: { phase: state.disconnected.has(id) ? "offline" : "connected" } },
+          ]),
+        );
+      }
+      if (atom === state.hostPressureAtom) {
+        return new Map([...state.configs].map(([id, config]) => [id, config.hostPressure]));
+      }
+      return (actual.useAtomValue as (...args: ReadonlyArray<unknown>) => unknown)(atom, ...rest);
+    },
   };
 });
 vi.mock("../../state/entities", () => ({
   useServerConfigs: () => state.configs,
-  useHostPressures: () =>
-    new Map([...state.configs].map(([id, machine]) => [id, machine.hostPressure])),
-  useThreadShell: () => null,
+  useQuietThreadShell: () => state.shell,
 }));
+vi.mock("../../state/threadHandoff", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const canMove = Atom.make(true);
+  return { canMoveThreadsAtom: () => canMove, openThreadHandoffDialog: state.openHandoff };
+});
 vi.mock("../chat/useForceStopThread", () => ({
   useForceStopThread: () => ({
     canForceStop: false,
@@ -50,7 +69,7 @@ function setup(machines: Record<string, Partial<HostPressure>>, disconnected: st
     Object.entries(machines).map(([label, pressure]) => [
       EnvironmentId.make(label),
       {
-        environment: { label },
+        environment: { label, capabilities: { threadHandoffBlocked: true } },
         hostPressure: {
           ...CALM_HOST_PRESSURE,
           heaviestAgents: [
@@ -68,60 +87,84 @@ function setup(machines: Record<string, Partial<HostPressure>>, disconnected: st
   );
 }
 
-function renderWarning(key?: string) {
-  return (
-    <SidebarProvider>
-      <SidebarMenu>
-        <SidebarHostPressureWarning key={key} />
-      </SidebarMenu>
-    </SidebarProvider>
-  );
-}
+const warning = (
+  <SidebarMenu>
+    <SidebarHostPressureWarning />
+  </SidebarMenu>
+);
+
+const idleShell = {
+  title: "Big build",
+  handoff: null,
+  runtime: null,
+  archivedAt: null,
+  pendingBackgroundTasks: [],
+};
 
 describe("SidebarHostPressureWarning", () => {
-  it("renders a footer icon button with full label and opens details in a popover", async () => {
+  it("names the strained machine on the icon and in the details", async () => {
     setup({ cups: { memory: "severe" }, nucbox: {} });
-    await using screen = await render(renderWarning());
-    const trigger = screen.container.querySelector<HTMLButtonElement>("[data-host-pressure]");
-    expect(screen.container.querySelectorAll("[data-host-pressure]")).toHaveLength(1);
-    expect(trigger?.getAttribute("aria-label")).toBe("cups is low on memory");
-
-    await act(() => trigger!.click());
-    await vi.waitFor(() => {
-      expect(document.body.textContent).toContain("cups is low on memory");
-    });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    const trigger = screen.getByRole("button", { name: "cups is low on memory" });
+    expect(trigger.element().textContent).toBe("");
+    await trigger.click();
+    await expect
+      .element(page.getByRole("heading", { name: "cups is low on memory" }))
+      .toBeVisible();
+    await expect.element(page.getByRole("group", { name: "Dismiss notice" })).toBeVisible();
   });
 
   it("stays hidden until the problem clears, then shows its return", async () => {
     using _dismissals = { [Symbol.dispose]: () => localStorage.clear() };
     setup({ cups: { cpu: "severe", severeSince: { cpu: 1_000 } } });
-    await using screen = await render(renderWarning());
-    expect(
-      screen.container
-        .querySelector<HTMLButtonElement>("[data-host-pressure]")
-        ?.getAttribute("aria-label"),
-    ).toBe("cups is overloaded");
-    await act(() =>
-      screen.container.querySelector<HTMLButtonElement>("[data-host-pressure]")!.click(),
-    );
-    const untilClear = await vi.waitFor(() => {
-      const button = [...document.querySelectorAll("button")].find(
-        (candidate) => candidate.textContent === "Until it clears",
-      );
-      expect(button).toBeDefined();
-      return button!;
-    });
-    expect(document.body.textContent).toContain("cups is overloaded");
-    await act(() => untilClear.click());
-    expect(screen.container.querySelector("[data-host-pressure]")).toBeNull();
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    const trigger = screen.getByRole("button", { name: "cups is overloaded" });
+    await trigger.click();
+    await page.getByRole("button", { name: "Until it clears" }).click();
+    await expect.element(trigger).not.toBeInTheDocument();
 
     setup({ cups: { cpu: "severe", severeSince: { cpu: 90_000 } } });
     // The mocked configs are not reactive, so remount to read the new episode.
-    await screen.rerender(renderWarning("returned"));
-    expect(
-      screen.container
-        .querySelector<HTMLButtonElement>("[data-host-pressure]")
-        ?.getAttribute("aria-label"),
-    ).toBe("cups is overloaded");
+    await screen.rerender(<SidebarProvider key="returned">{warning}</SidebarProvider>);
+    await expect.element(trigger).toBeVisible();
+  });
+
+  it("offers to move an idle heavy thread to another machine", async () => {
+    using _shell = { [Symbol.dispose]: () => (state.shell = null) };
+    state.shell = { ...idleShell, source: {} };
+    setup({ cups: { memory: "severe" } });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    await screen.getByRole("button", { name: "cups is low on memory" }).click();
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    expect(state.openHandoff).toHaveBeenCalledWith({
+      environmentId: "cups",
+      threadId: "cups-thread",
+    });
+  });
+
+  it.each([
+    ["a follow-up is held after Stop", { source: { handoffBlocked: true } }, true],
+    [
+      "a subagent still works after the turn",
+      { source: {}, pendingBackgroundTasks: [{ kind: "subagent" }] },
+      true,
+    ],
+    // An older host hides a held follow-up and never sends `handoffBlocked`.
+    ["the host does not report what blocks a move", { source: {} }, false],
+  ])("does not offer Move while %s, which the server refuses", async (_, blocked, reports) => {
+    using _shell = { [Symbol.dispose]: () => (state.shell = null) };
+    state.shell = { ...idleShell, ...blocked };
+    setup({ cups: { memory: "severe" } });
+    const machine = state.configs.get("cups")!;
+    state.configs.set("cups", {
+      ...machine,
+      environment: { ...machine.environment, capabilities: { threadHandoffBlocked: reports } },
+    });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    await screen.getByRole("button", { name: "cups is low on memory" }).click();
+    await expect.element(page.getByText("Big build")).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Move", exact: true }))
+      .not.toBeInTheDocument();
   });
 });

@@ -72,7 +72,6 @@ export function SecretSourceSelect(props: {
   readonly sources: ReadonlyArray<Pick<SecretSource, "id" | "label">>;
   readonly label: string;
   readonly disabled?: boolean;
-  readonly settings?: boolean;
   readonly onValueChange: (provider: SecretProviderId | null) => void;
 }) {
   const gt = useGT();
@@ -93,8 +92,7 @@ export function SecretSourceSelect(props: {
       {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
     >
       <SelectTrigger
-        variant={props.settings ? "well" : "default"}
-        size={props.settings ? "compact" : "sm"}
+        size="sm"
         className="w-auto min-w-0 shrink-0"
         aria-label={gt`${{ label: props.label }} source`}
         title={title}
@@ -254,7 +252,6 @@ export function SecretSourceInput({
         value={provider}
         sources={sources}
         label={label}
-        settings={input.size === "settings"}
         onValueChange={(next) => {
           setRejectedReference(null);
           if (next === null) {
@@ -277,7 +274,7 @@ export function SecretSourceInput({
         <div className="flex min-w-0 items-center gap-1.5">
           <DraftInput
             {...(input.id !== undefined ? { id: input.id } : {})}
-            size={input.size === "settings" ? "settings" : "sm"}
+            size="sm"
             font="mono"
             className="min-w-0 flex-1"
             value={rejectedReference ?? reference}
@@ -329,11 +326,7 @@ export function SecretSourceInput({
           ) : null}
         </div>
         {rejectedReference !== null ? (
-          <p
-            id={rejectedReferenceErrorId}
-            role="alert"
-            className="text-meta text-destructive-foreground"
-          >
+          <p id={rejectedReferenceErrorId} role="alert" className="text-2xs text-destructive">
             {definition
               ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
               : gt`Enter a valid secret reference.`}

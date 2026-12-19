@@ -50,6 +50,11 @@ let enteredThreadKey: string | null = null;
 // Drawer visibility reruns reuse the root; a remounted chat must not inherit parked requests.
 const lastEnteredThreadByRoot = new WeakMap<HTMLElement, string>();
 let navigationRequestThreadKey: string | null = null;
+const reentryTargets = new Set<{
+  readonly threadKey: string;
+  readonly doc: Document;
+  readonly restore: () => void;
+}>();
 
 function isPending(threadKey: string, terminalId: string): boolean {
   return pendingFocus?.threadKey === threadKey && pendingFocus.terminalId === terminalId;
@@ -130,11 +135,7 @@ export function focusTerminalOnNavigation(threadRef: ScopedThreadRef, terminalId
 /** Restores composer or terminal focus; explicit terminal navigation takes precedence. */
 export function restoreFocusOnThreadEnter(
   threadRef: ScopedThreadRef,
-  content: {
-    readonly root: HTMLElement;
-    readonly focusComposer: () => void;
-    readonly preserveFocus?: boolean;
-  },
+  content: { readonly root: HTMLElement; readonly focusComposer: () => void },
 ): () => void {
   const threadKey = scopedThreadKey(threadRef);
   const requestedByHandler =
@@ -145,7 +146,6 @@ export function restoreFocusOnThreadEnter(
   lastEnteredThreadByRoot.set(content.root, threadKey);
   navigationRequestThreadKey = null;
   enteredThreadKey = threadKey;
-  const previous = lastThreadFocus.get(threadKey);
   const isTerminalElement = (element: Element) =>
     element.closest("[data-terminal-owner]") !== null ||
     Array.from(focusTargets).some((target) => target.element?.contains(element));
@@ -196,8 +196,8 @@ export function restoreFocusOnThreadEnter(
   content.root.ownerDocument.addEventListener("focusin", onFocusIn);
   content.root.ownerDocument.addEventListener("pointerdown", onPointerDown, true);
   content.root.ownerDocument.addEventListener("keydown", onKeyDown, true);
-  if (content.preserveFocus) remember();
-  if (!requestedByHandler && !content.preserveFocus) {
+  const restore = () => {
+    const previous = lastThreadFocus.get(threadKey);
     const drawer = selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
       threadRef,
@@ -221,15 +221,32 @@ export function restoreFocusOnThreadEnter(
     } else if (drawer.terminalOpen && drawer.activeTerminalId) {
       focusTerminal(threadRef, drawer.activeTerminalId);
     } else content.focusComposer();
-  }
+  };
   if (requestedByHandler) remember();
+  else restore();
+  const reentry = { threadKey, doc: content.root.ownerDocument, restore };
+  reentryTargets.add(reentry);
   return () => {
+    reentryTargets.delete(reentry);
     content.root.ownerDocument.removeEventListener("focusin", onFocusIn);
     content.root.ownerDocument.removeEventListener("pointerdown", onPointerDown, true);
     content.root.ownerDocument.removeEventListener("keydown", onKeyDown, true);
     // A handler navigating elsewhere marks its target before this cleanup runs.
     if (enteredThreadKey === threadKey) enteredThreadKey = null;
   };
+}
+
+/**
+ * Navigating to the thread a window already shows changes no route state, so
+ * thread entry never reruns; this restores its focus as entry would have.
+ */
+export function restoreFocusOnThreadReenter(threadRef: ScopedThreadRef, doc: Document): void {
+  const threadKey = scopedThreadKey(threadRef);
+  for (const target of reentryTargets) {
+    if (target.threadKey !== threadKey || target.doc !== doc) continue;
+    cancelTerminalFocus(threadRef);
+    target.restore();
+  }
 }
 
 function cancelTerminalFocus(threadRef: ScopedThreadRef): void {
@@ -275,60 +292,4 @@ export function focusTerminalViewport(input: {
   input.mount.focus({ preventScroll: true });
   input.surface?.focus();
   return input.mount.contains(input.mount.ownerDocument.activeElement);
-}
-
-interface TerminalSplitTarget {
-  readonly threadKey: string;
-  readonly contains: (element: Element) => boolean;
-  /** Shown in the layout pane that holds keyboard focus. */
-  readonly inFocusedPane: () => boolean;
-  readonly visible: () => boolean;
-  readonly hasTerminal: () => boolean;
-  /** False without operate access or at the per-group limit, as the split keys. */
-  readonly canSplit: () => boolean;
-  readonly split: (direction: "horizontal" | "vertical") => void;
-  /** Focuses the group's active terminal, as the split keys leave it. */
-  readonly focusActive: () => void;
-}
-
-const splitTargets = new Set<TerminalSplitTarget>();
-
-/** A mounted terminal's own split, for the command palette to reach. */
-export function registerTerminalSplitTarget(target: TerminalSplitTarget): () => void {
-  splitTargets.add(target);
-  return () => {
-    splitTargets.delete(target);
-  };
-}
-
-/**
- * The terminal the split keys would act on: the one holding `element` (focus
- * when the palette opened), else the one in the focused pane, else the focused
- * thread's. Null when there is no terminal to split.
- */
-export function findTerminalSplitTarget(
-  element: Element | null,
-  threadKey: string | null,
-): TerminalSplitTarget | null {
-  const targets = Array.from(splitTargets).filter((candidate) => candidate.hasTerminal());
-  const target =
-    (element?.isConnected ? targets.find((candidate) => candidate.contains(element)) : null) ??
-    targets.find((candidate) => candidate.inFocusedPane()) ??
-    targets.find((candidate) => candidate.threadKey === threadKey && candidate.visible());
-  return target ?? null;
-}
-
-let focusAfterPalette: (() => void) | null = null;
-/** A palette command's terminal takes focus once the palette has closed. */
-export function queueTerminalFocusFromPalette(focus: () => void): void {
-  focusAfterPalette = focus;
-}
-
-/** Runs at the palette's focus restoration milestone; true when a terminal takes focus. */
-export function restoreTerminalFocusFromPalette(): boolean {
-  const focus = focusAfterPalette;
-  focusAfterPalette = null;
-  if (focus === null) return false;
-  window.requestAnimationFrame(focus);
-  return true;
 }

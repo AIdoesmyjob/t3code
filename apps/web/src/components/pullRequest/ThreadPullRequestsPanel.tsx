@@ -12,16 +12,23 @@ import {
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@t3tools/client-runtime/source-control-clients";
 import {
+  LINKED_PULL_REQUEST_SORTS,
+  type LinkedPullRequestSort,
   type PullRequestListLine,
+  type PullRequestRankStatus,
   pullRequestListLines,
   resolveThreadPullRequestChains,
+  sortPullRequestListLines,
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import { canStartThreadPullRequestWatch } from "@t3tools/client-runtime/thread-pull-request-compatibility";
+import * as Schema from "effect/Schema";
 import {
+  ArrowDownUpIcon,
   ArrowUpRightIcon,
   EyeIcon,
   EyeOffIcon,
+  HashIcon,
   LinkIcon,
   MoreHorizontalIcon,
   PlusIcon,
@@ -35,6 +42,8 @@ import {
   encodePullRequestDragPayload,
 } from "~/components/chat/composerMentionDrag";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import type { Unresolved } from "~/i18n/messages";
 import { pullRequestLinkPanelTarget, useOpenPrLink } from "~/lib/openPullRequestLink";
 import { preloadPullRequestDetailPanel } from "../chat/rightPanelSurfacePreload";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -46,19 +55,20 @@ import {
 } from "~/state/pullRequests";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
 import { cn } from "~/lib/utils";
-import { useShortcutModifierState } from "~/shortcutModifierState";
 import { useProjects, useServerConfigs, useQuietThreadShell } from "~/state/entities";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { RelativeTime } from "~/components/RelativeTime";
-import { PanelEmptyState } from "../PanelEmptyState";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { openLinkPullRequestDialog } from "./LinkPullRequestDialog";
+import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
+import type { PullRequestFilterOption } from "./PullRequestListFilters";
+import { resolveFilterOptions, SORT_OPTIONS } from "./pullRequestListOptions";
 import {
   PULL_REQUEST_ROW_CLASS,
   PULL_REQUEST_ROW_NUMBER_CLASS,
@@ -74,7 +84,11 @@ import {
 } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { linkedPullRequestRowDetails, pullRequestQuickActions } from "./pullRequestList.logic";
-import { PullRequestSpeedActions, PullRequestSpeedModeContext } from "./PullRequestSpeedActions";
+import {
+  PullRequestSpeedActions,
+  PullRequestSpeedModeContext,
+  usePullRequestSpeedMode,
+} from "./PullRequestSpeedActions";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -86,6 +100,20 @@ const SOURCE_LABELS: Record<ThreadPullRequestLink["source"], string | Msg> = {
   stack: msg("Found in the stack"),
   "stack-dismissed": msg({ context: "pull request link source" })`Dismissed`,
 };
+
+const SORT_STORAGE_KEY = "t3code.linkedPullRequestsSort";
+const SortSchema = Schema.Literals(LINKED_PULL_REQUEST_SORTS);
+const [readySort, blockedSort, updatedSort] = SORT_OPTIONS;
+const LINKED_SORT_OPTIONS = [
+  readySort,
+  blockedSort,
+  updatedSort,
+  {
+    value: "number",
+    label: msg({ context: "sort order, by pull request number" })`Number`,
+    Icon: HashIcon,
+  },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<LinkedPullRequestSort>>>;
 
 function ChecksGlyph({
   state,
@@ -117,6 +145,8 @@ function LinkRowImpl({
   onSetWatching,
   onIntent,
   canStartWatch,
+  showRepository,
+  focusDefault,
 }: {
   line: PullRequestListLine;
   threadRef: ScopedThreadRef;
@@ -126,6 +156,9 @@ function LinkRowImpl({
   onSetWatching: ((link: ThreadPullRequestLink, watching: boolean) => void) | null;
   onIntent: (link: ThreadPullRequestLink | null) => void;
   canStartWatch: boolean;
+  /** Only when the links span several repositories; the number's tooltip names it either way. */
+  showRepository: boolean;
+  focusDefault: boolean;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -164,8 +197,7 @@ function LinkRowImpl({
     actionEntry !== null && pullRequestQuickActions(actionEntry, linkHostActions).length > 0;
   return (
     <div
-      // Content on the panel's 16px lines: the 6px list inset plus 10px of row padding a side.
-      className={cn(PULL_REQUEST_ROW_CLASS, "relative pr-2.5 hover:surface-ghost-hover")}
+      className={cn(PULL_REQUEST_ROW_CLASS, "relative hover:bg-accent/60")}
       onPointerEnter={() => {
         preloadPullRequestDetailPanel();
         onIntent(link);
@@ -186,9 +218,9 @@ function LinkRowImpl({
         setMenuPosition({ x: event.clientX, y: event.clientY });
         setMenuOpen(true);
       }}
-      style={{ paddingLeft: `${0.625 + Math.min(depth, 3) * 1.25}rem` }}
+      style={{ paddingLeft: `${0.5 + Math.min(depth, 3) * 1.25}rem` }}
     >
-      {depth > 0 ? <span aria-hidden className="-ml-2 h-6 w-px shrink-0 bg-border" /> : null}
+      {depth > 0 ? <span aria-hidden className="-ml-2 h-6 w-px shrink-0 bg-border/70" /> : null}
       {status === null ? (
         <PullRequestGlyph.pullRequest
           aria-label={gt`Waiting for host state`}
@@ -224,12 +256,20 @@ function LinkRowImpl({
                 )
         }
         className="flex min-w-0 flex-1"
+        data-workspace-focus-default={focusDefault ? "" : undefined}
       >
         <PullRequestRowLines
           number={
-            // The repository lives here, not on the meta line, so the branches get its room.
             <SharedTooltipTrigger
-              render={<span className={PULL_REQUEST_ROW_NUMBER_CLASS} />}
+              // The number and the title beside it share a baseline; the row's glyphs stay centered.
+              render={
+                <span
+                  className={cn(
+                    PULL_REQUEST_ROW_NUMBER_CLASS,
+                    "self-baseline [&+span]:self-baseline",
+                  )}
+                />
+              }
               label={
                 <span className="flex flex-col gap-0.5">
                   <span>{link.repository}</span>
@@ -245,7 +285,8 @@ function LinkRowImpl({
                 </span>
               }
             >
-              #{link.number}
+              {showRepository ? null : <span className="sr-only">{`${link.repository} `}</span>}
+              {`#${link.number}`}
             </SharedTooltipTrigger>
           }
           title={status?.title ?? link.repository}
@@ -324,6 +365,18 @@ function LinkRowImpl({
               ) : null}
               {status !== null ? (
                 <>
+                  {showRepository ? (
+                    <SharedTooltipTrigger
+                      render={<span className="flex min-w-0 max-w-32 font-mono" />}
+                      label={link.repository}
+                    >
+                      <MiddleTruncate
+                        value={link.repository}
+                        showTitle={false}
+                        variant="cap-aligned"
+                      />
+                    </SharedTooltipTrigger>
+                  ) : null}
                   <PullRequestRowBranches head={status.headBranch} base={status.baseBranch} />
                 </>
               ) : (
@@ -351,12 +404,11 @@ function LinkRowImpl({
           "pointer-events-none opacity-0 group-hover/pr-row:pointer-events-auto group-hover/pr-row:opacity-100",
           "has-[[data-popup-open]]:pointer-events-auto has-[[data-popup-open]]:opacity-100",
           "has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100",
-          // The row's quick actions come right before this span.
-          "[[data-pull-request-action-pending=true]~&]:hidden",
+          "group-has-[[data-pull-request-action-pending=true]]/pr-row:hidden",
           speedMode && hasQuickActions && "hidden",
         )}
       >
-        <span aria-hidden className="absolute inset-0 surface-ghost-hover" />
+        <span aria-hidden className="absolute inset-0 bg-accent/60" />
         <Menu
           open={menuOpen}
           onOpenChange={(open) => {
@@ -426,8 +478,9 @@ function latestSyncedAt(links: ReadonlyArray<ThreadPullRequestLink>): string | n
   return latest;
 }
 
-const lineKey = (line: PullRequestListLine) =>
-  `${line.link.host}/${line.link.repository}#${line.link.number}`;
+const linkKey = ({ host, repository, number }: PullRequestRef | ThreadPullRequestLink) =>
+  `${host}/${repository}#${number}`;
+const lineKey = (line: PullRequestListLine) => linkKey(line.link);
 
 export function ThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
@@ -458,20 +511,57 @@ const linkedOpenCountAtom = Atom.family((key: string) => {
   );
 });
 
+const linkedLiveStatusesAtom = Atom.family((key: string) => {
+  const [environmentId, references] = JSON.parse(key) as [
+    EnvironmentId,
+    ReadonlyArray<PullRequestRef>,
+  ];
+  return Atom.make((get) =>
+    JSON.stringify(
+      Object.fromEntries(
+        references.flatMap((reference) => {
+          const live = get(sharedPullRequestSummaryAtom(environmentId, reference, true));
+          return live === null
+            ? []
+            : [
+                [
+                  linkKey(reference),
+                  {
+                    state: live.state,
+                    mergeability: live.mergeability,
+                    reviewDecision: live.reviewDecision,
+                    checksState: live.checksState,
+                    isDraft: live.isDraft,
+                  },
+                ],
+              ];
+        }),
+      ),
+    ),
+  );
+});
+
 function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
+  const resolve = useMessages();
   const thread = useQuietThreadShell(threadRef);
   const issues = thread?.issues ?? [];
   const projects = useProjects();
-  // Derive lines before later hooks to preserve compiler caching and avoid LegendList renders.
+  const [sort, setSort] = useLocalStorage(SORT_STORAGE_KEY, "updated", SortSchema);
   const rawLinks = thread?.pullRequests ?? [];
   const links = visibleThreadPullRequests(rawLinks);
-  const lines = pullRequestListLines(resolveThreadPullRequestChains(rawLinks));
   const lastSynced = latestSyncedAt(links);
   const linkCount = links.length;
-  const modifiers = useShortcutModifierState(true);
-  const speedMode =
-    modifiers.shiftKey && !modifiers.metaKey && !modifiers.ctrlKey && !modifiers.altKey;
+  const showRepository = new Set(links.map((link) => `${link.host}/${link.repository}`)).size > 1;
+  // Rows drop a lone repository, so name it once where keyboard and touch users can read it.
+  const sharedRepository = showRepository ? null : (links[0]?.repository ?? null);
+  const sharedRepositoryLabel =
+    sharedRepository === null ? null : (
+      <span className="flex min-w-0 font-mono font-normal">
+        <MiddleTruncate value={sharedRepository} />
+      </span>
+    );
+  const speedMode = usePullRequestSpeedMode();
   const openLinkDialog = () => openLinkPullRequestDialog(threadRef);
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: true });
   const watch = useAtomCommand(threadEnvironment.watchPullRequest, { reportFailure: true });
@@ -489,6 +579,26 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
           ),
     ]),
   );
+  const liveStatusesJson = useAtomValue(
+    linkedLiveStatusesAtom(
+      JSON.stringify([
+        threadRef.environmentId,
+        sort === "blocked" || sort === "ready"
+          ? links.flatMap((link) => references.get(link) ?? [])
+          : [],
+      ]),
+    ),
+  );
+  const liveStatuses = JSON.parse(liveStatusesJson) as Record<
+    string,
+    PullRequestRankStatus | undefined
+  >;
+  // Derive lines with no hook in between to preserve compiler caching and avoid LegendList renders.
+  const chains = resolveThreadPullRequestChains(rawLinks);
+  const lines = sortPullRequestListLines(pullRequestListLines(chains), sort, (link) => {
+    const live = liveStatuses[linkKey(link)];
+    return live ? { ...link.snapshot, ...live } : link.snapshot;
+  });
   const openCount = useAtomValue(
     linkedOpenCountAtom(
       JSON.stringify([
@@ -499,7 +609,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
   );
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const opensInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
-  const { prefetch, reads: intentReads } = usePullRequestIntentPrefetch((target) =>
+  const prefetch = usePullRequestIntentPrefetch((target) =>
     links.some(
       (link) =>
         link.number === target.number &&
@@ -565,37 +675,45 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
     primaryEnvironmentId,
   };
 
+  const sortMenu =
+    chains.length > 1 ? (
+      <PullRequestCompactFilterMenu
+        label={gt`Sort pull requests`}
+        triggerIcon={<ArrowDownUpIcon aria-hidden className="size-3.5" />}
+        triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
+        outlined
+        small
+        value={sort}
+        options={resolveFilterOptions(LINKED_SORT_OPTIONS, resolve)}
+        onChange={setSort}
+        className="shrink-0"
+      />
+    ) : null;
+
   if (linkCount === 0 && issues.length === 0) {
     return (
-      <div className="flex h-full flex-col">
-        <PanelEmptyState
-          icon={<PullRequestGlyph.link />}
-          title={<T>No linked pull requests</T>}
-          description={
-            <T>
-              Pull requests the agent opens from this thread land here. Link one yourself from a URL
-              or a number.
-            </T>
-          }
-          action={
-            <Button size="sm" variant="secondary" onClick={openLinkDialog}>
-              <PlusIcon className="size-3.5" />
-              <T>Link pull request</T>
-            </Button>
-          }
-        />
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+        <PullRequestGlyph.link aria-hidden className="size-6 text-muted-foreground/60" />
+        <p className="text-sm font-medium">
+          <T>No linked pull requests</T>
+        </p>
+        <p className="max-w-60 text-xs text-muted-foreground">
+          <T>
+            Pull requests the agent opens from this thread land here. Link one yourself from a URL
+            or a number.
+          </T>
+        </p>
+        <Button size="sm" variant="outline" onClick={openLinkDialog}>
+          <PlusIcon className="size-3.5" />
+          <T>Link pull request</T>
+        </Button>
       </div>
     );
   }
 
   return (
     <PullRequestSpeedModeContext value={speedMode}>
-      {intentReads}
-      {/* The list scrolls up under a pane's tab row (--surface-top-inset). */}
-      <div
-        className="flex h-[calc(100%+var(--surface-top-inset,0px))] min-h-0 flex-col"
-        data-surface-reaches-under-header=""
-      >
+      <div className="flex h-full min-h-0 flex-col">
         {/* Threads that run a stack or a sweep link hundreds of pull requests; only the rows in
           view are mounted. */}
         <LegendList<PullRequestListLine>
@@ -606,22 +724,47 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
             issues.length > 0 ? (
               <>
                 <section aria-label={gt`Linked issues`} className="flex flex-col">
-                  <h2 className="px-2.5 pt-1 pb-1 text-meta text-muted-foreground">
+                  <h2 className="px-2 py-1 text-xs font-medium text-muted-foreground">
                     <T>Issues</T>
                   </h2>
                   <ThreadDetailsIssueRows
                     links={issues}
                     threadRef={threadRef}
-                    variant="panel"
+                    compact={false}
                     mountScope="linked-items"
                   />
                 </section>
                 {linkCount > 0 ? (
-                  <h2 className="mt-2 border-t border-border px-2.5 pt-2 pb-1 text-meta text-muted-foreground">
-                    <T>Pull requests</T>
-                  </h2>
+                  <div
+                    className={cn(
+                      "mt-2 flex min-w-0 items-center gap-2 border-t border-border/60 pr-1 pb-1 pl-3",
+                      sortMenu === null ? "pt-2" : "pt-1",
+                    )}
+                  >
+                    <h2 className="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-xs font-medium text-muted-foreground">
+                      <span className="shrink-0">
+                        <T>Pull requests</T>
+                      </span>
+                      {sharedRepositoryLabel}
+                    </h2>
+                    {sortMenu}
+                  </div>
                 ) : null}
               </>
+            ) : sharedRepositoryLabel !== null || sortMenu !== null ? (
+              <div
+                className={cn(
+                  "flex min-w-0 items-center justify-end gap-2 pr-1 pl-2",
+                  sortMenu === null ? "pt-0.5 pb-1" : "pb-0.5",
+                )}
+              >
+                {sharedRepositoryLabel !== null ? (
+                  <h2 className="flex min-w-0 flex-1 text-xs text-muted-foreground">
+                    {sharedRepositoryLabel}
+                  </h2>
+                ) : null}
+                {sortMenu}
+              </div>
             ) : null
           }
           renderItem={({ item: line }) => (
@@ -634,75 +777,49 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
               onSetWatching={supportsWatch ? handleSetWatching : null}
               onIntent={intendLink}
               canStartWatch={canStartWatch}
+              showRepository={showRepository}
+              focusDefault={issues.length === 0}
             />
           )}
           estimatedItemSize={44}
           drawDistance={440}
-          className="min-h-0 flex-1 overscroll-contain p-1.5 pt-under-header-1.5"
+          className="min-h-0 flex-1 overscroll-contain p-1.5"
         />
-        <footer className="flex items-center justify-between border-t border-border py-1.5 ps-4 pe-2.25 text-meta text-muted-foreground">
-          <Tooltip>
-            <TooltipTrigger render={<span className="flex min-w-0 flex-wrap gap-x-2" />}>
-              {linkCount > 0 ? (
-                <>
-                  <span>
-                    {gt`${plural(
-                      { count: linkCount },
-                      {
-                        one: part`${{ count: linkCount }} linked`,
-                        other: part`${{ count: linkCount }} linked`,
-                      },
-                    )}`}
-                  </span>
-                  <span>
-                    {gt`${plural(
-                      { count: openCount },
-                      {
-                        one: part`${{ count: openCount }} open`,
-                        other: part`${{ count: openCount }} open`,
-                      },
-                    )}`}
-                  </span>
-                </>
-              ) : null}
-              {lastSynced ? (
+        <footer className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
+          <span className="flex min-w-0 flex-wrap gap-x-2">
+            {linkCount > 0 ? (
+              <>
                 <span>
-                  <T context="followed by a relative time such as 5m ago or just now">
-                    synced{" "}
-                    <Var>
-                      <RelativeTime timestamp={lastSynced} />
-                    </Var>
-                  </T>
+                  {gt`${plural(
+                    { count: linkCount },
+                    {
+                      one: part`${{ count: linkCount }} linked`,
+                      other: part`${{ count: linkCount }} linked`,
+                    },
+                  )}`}
                 </span>
-              ) : null}
-            </TooltipTrigger>
-            <TooltipPopup>
-              <span className="flex flex-col gap-0.5">
-                {linkCount > 0 ? (
-                  <span>
-                    {gt`${plural(
-                      { count: openCount },
-                      {
-                        one: part`${{ count: openCount }} open`,
-                        other: part`${{ count: openCount }} open`,
-                      },
-                    )}`}
-                  </span>
-                ) : null}
-                {lastSynced ? (
-                  <span>
-                    <T context="followed by a relative time such as 5m ago or just now">
-                      synced{" "}
-                      <Var>
-                        <RelativeTime timestamp={lastSynced} />
-                      </Var>
-                    </T>
-                  </span>
-                ) : null}
+                <span>
+                  {gt`${plural(
+                    { count: openCount },
+                    {
+                      one: part`${{ count: openCount }} open`,
+                      other: part`${{ count: openCount }} open`,
+                    },
+                  )}`}
+                </span>
+              </>
+            ) : null}
+            {lastSynced ? (
+              <span>
+                <T context="followed by a relative time such as 5m ago or just now">
+                  synced{" "}
+                  <Var>
+                    <RelativeTime timestamp={lastSynced} />
+                  </Var>
+                </T>
               </span>
-            </TooltipPopup>
-          </Tooltip>
-          {/* Borderless: the footer's 9px end padding puts its ink, 7px inside, on the 16px line. */}
+            ) : null}
+          </span>
           <Button size="xs" variant="ghost" onClick={openLinkDialog}>
             <PlusIcon className="size-3.5" />
             <T context="verb, button">Link pull request</T>

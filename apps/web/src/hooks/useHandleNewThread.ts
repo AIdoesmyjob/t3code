@@ -14,13 +14,12 @@ import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import {
   composerDraftHasUserContent,
   markPromotedDraftThreadByRef,
-  NO_PROJECTS_DRAFT_ID,
   type DraftId,
   type DraftThreadEnvMode,
   type DraftThreadState,
   useComposerDraftStore,
 } from "../composerDraftStore";
-import { useDraftSendOnOpenStore } from "../draftSendOnOpenStore";
+import { hasPendingKeys } from "../components/chat/pendingKeys";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import {
@@ -51,8 +50,6 @@ import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaul
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";
-import { layoutDraftIds, selectLayoutOpenAnchor } from "../layout/layoutModel";
-import { runInNewLayoutTab, useLayoutStore } from "../layout/layoutStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { getClientSettings, useClientSettings } from "./useSettings";
@@ -108,7 +105,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     return resolveThreadRouteTarget(currentRouteParams);
   };
 
-  const openNewThread = (
+  return (
     projectRef: ScopedProjectRef,
     options?: {
       branch?: string | null;
@@ -142,10 +139,12 @@ export function createNewThreadHandler(router: AnyRouter) {
       setModelSelection,
       setPrompt,
     } = useComposerDraftStore.getState();
+    const hasContent = (id: DraftId) =>
+      hasPendingKeys(id) || composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
       if (options?.prompt === undefined) return;
-      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+      if (hasContent(draftId)) return;
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
@@ -292,12 +291,8 @@ export function createNewThreadHandler(router: AnyRouter) {
     if (storedDraftThreadRef && reusableStoredDraftThread === null) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
     }
-    // An empty draft already open in a tab must keep its own identity.
-    const draftIdsInTabs = layoutDraftIds(useLayoutStore.getState().layout);
     const emptyStoredDraftThread =
-      reusableStoredDraftThread &&
-      !draftIdsInTabs.has(reusableStoredDraftThread.draftId) &&
-      !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
+      reusableStoredDraftThread && !hasContent(reusableStoredDraftThread.draftId)
         ? reusableStoredDraftThread
         : null;
     const latestActiveDraftThread: DraftThreadState | null = currentRouteTarget
@@ -391,8 +386,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
       latestActiveDraftThread.promotedTo == null &&
-      !draftIdsInTabs.has(currentRouteTarget.draftId) &&
-      !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
+      !hasContent(currentRouteTarget.draftId)
     ) {
       if (
         hasBranchOption ||
@@ -451,36 +445,6 @@ export function createNewThreadHandler(router: AnyRouter) {
       return { draftId, threadId };
     })();
   };
-  return async (...args: Parameters<typeof openNewThread>) => {
-    const open = () => openNewThread(...args);
-    // A new thread replaces the focused tab (cmd+N), kept or not; callers may place it elsewhere.
-    const store = useLayoutStore.getState();
-    const anchor = store.newTabRequest === null ? selectLayoutOpenAnchor(store.layout) : null;
-    const opened = await (anchor
-      ? runInNewLayoutTab(open, { replaceTabId: anchor.tab.id })
-      : open());
-    if (opened) takeNoProjectsDraft(opened.draftId);
-    return opened;
-  };
-}
-
-/**
- * What was typed on the no-projects home moves into the first thread opened
- * once a project exists, unless that thread already holds its own text.
- */
-function takeNoProjectsDraft(draftId: DraftId) {
-  const { getComposerDraft, moveComposerContent } = useComposerDraftStore.getState();
-  const sendOnMove = useDraftSendOnOpenStore.getState().armed;
-  if (
-    !composerDraftHasUserContent(getComposerDraft(NO_PROJECTS_DRAFT_ID)) ||
-    composerDraftHasUserContent(getComposerDraft(draftId))
-  ) {
-    if (sendOnMove) useDraftSendOnOpenStore.setState({ armed: false });
-    return;
-  }
-  moveComposerContent(NO_PROJECTS_DRAFT_ID, draftId);
-  // Send on the no-projects home: this draft sends what just moved in.
-  if (sendOnMove) useDraftSendOnOpenStore.setState({ armed: false, draftId });
 }
 
 export function resolveDefaultProjectRef(

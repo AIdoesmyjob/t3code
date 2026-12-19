@@ -18,6 +18,7 @@ import {
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
+const HOME_WIDGET_SET_TOOL_NAME = "t3_widget_set";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
@@ -30,6 +31,8 @@ const MAX_CONTENT_BLOCKS = 32;
 const MAX_ENVELOPE_DEPTH = 4;
 const MAX_ENVELOPE_NODES = 128;
 const encoder = new TextEncoder();
+const NON_ASCII = /[\u0080-\uffff]/;
+const JSON_ENVELOPE_START = /^[\t\n\r ]*[{["]/;
 // Antigravity's terminal tool prefixes an `acp-mcp-call` result's stdout with timestamps and exit status.
 const TERMINAL_OUTPUT_MARKER = "\nCommand output:\n";
 
@@ -62,6 +65,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  homeWidgetId?: string;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -74,12 +78,13 @@ function readResult(value: unknown, budget: ResultReadBudget, depth = 0): Result
       budget.exceeded = true;
       return { failed: false };
     }
-    const bytes = encoder.encode(value).byteLength;
+    const bytes = NON_ASCII.test(value) ? encoder.encode(value).byteLength : value.length;
     if (bytes > budget.remainingBytes) {
       budget.exceeded = true;
       return { failed: false };
     }
     budget.remainingBytes -= bytes;
+    if (!JSON_ENVELOPE_START.test(value)) return { failed: false };
     try {
       return readResult(JSON.parse(value), budget, depth + 1);
     } catch {
@@ -192,6 +197,11 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
+    // The wire carries this compact form, which clients compact again.
+    const homeWidgetId = boundedId(
+      Predicate.isObject(data.widget) ? data.widget.id : data.homeWidgetId,
+    );
+    if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
@@ -238,14 +248,16 @@ export function compactDynamicToolOutput(
       }
     }
   }
+  if (Object.keys(output).length === 0) return undefined;
   const oversized = () => encoder.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
-  if (oversized()) {
-    delete output.threads;
-    delete output.threadId;
-    delete output.status;
-    delete output.guides;
-    delete output.checks;
+  if (!oversized()) {
+    return output;
   }
+  delete output.threads;
+  delete output.threadId;
+  delete output.status;
+  delete output.guides;
+  delete output.checks;
   const app = output[MCP_APP_OUTPUT_KEY];
   if (app?.csp !== undefined && oversized()) {
     const { csp: _csp, ...rest } = app;
@@ -368,32 +380,6 @@ export function toolOutputIndicatesFailure(text: string): boolean {
   );
 }
 
-const TEST_COMMAND_PATTERN =
-  /(?:^|[\s;&|(/])(?:vitest|jest|pytest|mocha|ava|rspec|phpunit|ctest|playwright\s+test|(?:bun|deno|go|cargo|dotnet|mix|swift|npm|pnpm|yarn|vp)\s+(?:run\s+)?test(?::\S+)?|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?t(?:est)?)(?=$|[\s;&|)])/i;
-
-/** Whether a shell command runs a test suite, so a failure reads as failing tests. */
-export function commandRunsTests(command: string): boolean {
-  return TEST_COMMAND_PATTERN.test(command);
-}
-
-/**
- * Failed test count from common runner summaries (vitest, jest, bun, pytest,
- * cargo, go). Undefined when the output names no count.
- */
-export function countFailedTests(output: string): number | undefined {
-  const summary =
-    /^\s*Tests?:?\s+(\d+)\s+failed\b/im.exec(output) ??
-    /^\s*(\d+)\s+fail\b/m.exec(output) ??
-    /\btest result: FAILED\.[^\n]*?\b(\d+) failed\b/i.exec(output) ??
-    /^=+[^\n]*?\b(\d+) failed\b[^\n]*=+\s*$/m.exec(output);
-  if (summary) {
-    const count = Number(summary[1]);
-    return Number.isSafeInteger(count) && count > 0 ? count : undefined;
-  }
-  const goFailures = output.match(/^\s*--- FAIL: /gm)?.length ?? 0;
-  return goFailures > 0 ? goFailures : undefined;
-}
-
 /** Whether a command failed. A reported exit code outranks text in its output. */
 export function commandIndicatesFailure(command: {
   readonly exitCode?: number | undefined;
@@ -480,4 +466,19 @@ export function omitToolOutputImageData(value: unknown): unknown {
     return { ...value, content: value.content.map(omit) };
   }
   return omit(value);
+}
+
+/** The widget `t3_widget_set` saved, which clients show as a card the user can place. */
+export function homeWidgetIdFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): string | undefined {
+  if (
+    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
+    resolveT3McpToolId(item.toolName) !== HOME_WIDGET_SET_TOOL_NAME
+  ) {
+    return undefined;
+  }
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.homeWidgetId;
 }

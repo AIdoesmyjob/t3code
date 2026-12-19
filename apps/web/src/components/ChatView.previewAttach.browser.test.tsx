@@ -10,11 +10,8 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
-import { useLayoutStore } from "~/layout/layoutStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { getRouter } from "~/router";
-import { readThreadShell } from "~/state/entities";
 import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
@@ -63,10 +60,7 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
+
 // Only the Electron preview host is stubbed; the rest of the app runs as on the web.
 vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
   ...(await original()),
@@ -78,36 +72,39 @@ vi.mock(import("~/previewStateStore"), async (original) => {
   return {
     ...actual,
     isPreviewSupportedInRuntime: () => true,
-    useThreadPreviewState: ((ref: { threadId: string }) => ({
-      ...actual.useThreadPreviewState(ref as never),
-      activeTabId: "tab-1",
-      desktopByTabId: {
-        "tab-1": {
-          hasWebContents: true,
-          navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
-          canGoBack: false,
-          canGoForward: false,
-          loading: false,
-          zoomFactor: 1,
-          pictureInPicture: false,
-          colorScheme: "system",
-          audioMuted: false,
-          audible: false,
-          controller: "none",
+    useThreadPreviewState: ((ref: { threadId: string } | null | undefined) => {
+      if (!ref) return actual.useThreadPreviewState(ref as never);
+      return {
+        ...actual.useThreadPreviewState(ref as never),
+        activeTabId: "tab-1",
+        desktopByTabId: {
+          "tab-1": {
+            hasWebContents: true,
+            navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
+            canGoBack: false,
+            canGoForward: false,
+            loading: false,
+            zoomFactor: 1,
+            pictureInPicture: false,
+            colorScheme: "system",
+            audioMuted: false,
+            audible: false,
+            controller: "none",
+          },
         },
-      },
-      sessions: {
-        "tab-1": {
-          threadId: ref.threadId,
-          tabId: "tab-1",
-          runtime: "desktop",
-          navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
-          canGoBack: false,
-          canGoForward: false,
-          updatedAt: "2026-07-13T00:00:00.000Z",
+        sessions: {
+          "tab-1": {
+            threadId: ref.threadId,
+            tabId: "tab-1",
+            runtime: "desktop",
+            navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
+            canGoBack: false,
+            canGoForward: false,
+            updatedAt: "2026-07-13T00:00:00.000Z",
+          },
         },
-      },
-    })) as never,
+      };
+    }) as never,
   };
 });
 vi.mock(import("~/components/preview/usePreviewSession"), async (original) => ({
@@ -152,14 +149,6 @@ async function openThreadWithBrowser(threadIds: ReadonlyArray<string>) {
   await using stack = new AsyncDisposableStack();
   const threads = threadIds.map((id) => threadWithHistory(id, 1));
   stack.use(installFakeEnvironment(threads, { acceptCommands: true }));
-  // Layer 6's surface tabs read the shell list and the layout, which outlive a case: reconnect
-  // with this case's threads and start from an empty layout.
-  appAtomRegistry.reset();
-  useLayoutStore.getState().reset();
-  stack.defer(() => {
-    useLayoutStore.getState().reset();
-    appAtomRegistry.reset();
-  });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -170,20 +159,9 @@ async function openThreadWithBrowser(threadIds: ReadonlyArray<string>) {
   await router.load();
   stack.use(await render(<AppRoot router={router} />, { router: false }));
   await expect.element(page.getByText(`Answer 0 for ${threadIds[0]}.`)).toBeVisible();
-  // The browser tab counts its thread gone until the reconnected shell list has it.
-  await vi.waitFor(() =>
-    expect(readThreadShell(scopeThreadRef(ENVIRONMENT_ID, threads[0]!.id))).not.toBeNull(),
-  );
   useRightPanelStore
     .getState()
     .openBrowser(scopeThreadRef(ENVIRONMENT_ID, threads[0]!.id), "tab-1");
-  // Without app CSS the redesign's inline details card sizes from a canvas that grows with it,
-  // so nothing after it in the page settles; these cases do not use the card.
-  for (const thread of threads) {
-    useRightPanelStore
-      .getState()
-      .setThreadPanelOpen(scopeThreadRef(ENVIRONMENT_ID, thread.id), "inline", false);
-  }
   // Unmounts the app, then the fake environment, as the tests' own bindings did.
   return { app: stack.move(), router, threads };
 }
@@ -208,17 +186,12 @@ async function saveCapture(kind: "screenshot" | "recording") {
   if (kind === "recording") {
     desktop.stopBrowserRecording.mockResolvedValue(artifact);
     desktop.preview.readArtifact.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    await userEvent.click(page.getByRole("button", { name: "Stop recording" }));
   } else {
     desktop.preview.captureScreenshot.mockResolvedValue(artifact);
     desktop.preview.readArtifact.mockResolvedValue(PNG_BYTES);
+    await userEvent.click(page.getByRole("button", { name: "Capture screenshot" }));
   }
-  const capture = page.getByRole("button", {
-    name: kind === "recording" ? "Stop recording" : "Capture screenshot",
-  });
-  await expect.element(capture).toBeEnabled();
-  // Without app CSS layer 6's page keeps growing, so a pointer press and release on the
-  // toolbar button can land on different elements; the button is clicked directly.
-  (capture.element() as HTMLElement).click();
   await expect
     .element(page.getByText(kind === "screenshot" ? "Screenshot saved" : "Recording saved"))
     .toBeVisible();

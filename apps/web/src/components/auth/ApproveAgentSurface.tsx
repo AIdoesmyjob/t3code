@@ -8,10 +8,8 @@ import {
 import { type AuthMcpApprovalDetails, EnvironmentId } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT } from "gt-react";
+import { getMessages, msg, T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-
-import { m } from "../../i18n/messages";
 
 import { isElectron } from "../../env";
 import { runConnectMcpApproval } from "../../state/connectMcpApproval";
@@ -48,7 +46,7 @@ function connectTransport(
         kind: "error",
         message: isUnavailable(result.failure)
           ? result.failure.message
-          : m(msg("Could not reach this environment. Try again.")),
+          : (await getMessages())(msg("Could not reach this environment. Try again.")),
       };
     }
     onEnvironment({
@@ -143,6 +141,7 @@ export function ApproveAgentSurface() {
     return (
       <StandalonePage>
         <StandalonePageHeader
+          context={gt`Agent sign-in`}
           title={gt`Connecting to T3 Connect`}
           description={gt`One moment while your account loads.`}
         />
@@ -210,9 +209,10 @@ function Message({
   readonly description: string;
   readonly children?: ReactNode;
 }) {
+  const gt = useGT();
   return (
     <StandalonePage>
-      <StandalonePageHeader title={title} description={description} />
+      <StandalonePageHeader context={gt`Agent sign-in`} title={title} description={description} />
       {children}
     </StandalonePage>
   );

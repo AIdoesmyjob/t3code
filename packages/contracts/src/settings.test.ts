@@ -9,17 +9,14 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
-  DEFAULT_LAYOUT_SETTINGS,
-  DEFAULT_LAYOUT_TEMPLATE,
-  ProjectSettingsOverrides,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   ServerSettings,
   ServerSettingsPatch,
   withIdleCompaction,
@@ -27,7 +24,6 @@ import {
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -40,7 +36,6 @@ const decodeStringOnlyEnvironment = Schema.decodeUnknownSync(
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
-const decodeProjectSettingsOverrides = Schema.decodeUnknownSync(ProjectSettingsOverrides);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("storage cleanup settings", () => {
@@ -177,19 +172,6 @@ describe("resolveIdleCompaction", () => {
   });
 });
 
-describe("ClientSettings surface style", () => {
-  it("falls back to the gradient rim for a saved style that no longer exists", () => {
-    expect(decodeClientSettings({ surfaceStyle: "brutal" }).surfaceStyle).toBe("gradient-rim");
-    expect(decodeClientSettings({ surfaceStyle: "brushed-metal" }).surfaceStyle).toBe(
-      "gradient-rim",
-    );
-  });
-
-  it("rejects unsupported styles in a patch", () => {
-    expect(() => decodeClientSettingsPatch({ surfaceStyle: "brutal" })).toThrow();
-  });
-});
-
 describe("ClientSettings quit confirmation", () => {
   it.each([
     [true, "hold"],
@@ -291,6 +273,67 @@ describe("ServerSettings project overrides across versions", () => {
   });
 });
 
+describe("resolveReportedProviderEnabled", () => {
+  const instanceId = ProviderInstanceId.make("grok");
+  const projectId = ProjectId.make("project-a");
+  const grok = { driver: ProviderDriverKind.make("grok"), enabled: true };
+  const settings: ServerSettings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    providerInstances: { [instanceId]: grok },
+  };
+  // Older servers omit `availability`.
+  const live = {
+    instanceId,
+    driver: "grok",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+  };
+
+  it("keeps a legacy Grok an older server still runs selectable", () => {
+    expect(resolveReportedProviderEnabled(settings, null, live)).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, { ...live, auth: { status: "unknown" } }),
+    ).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        auth: { status: "unauthenticated" },
+      }),
+    ).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        installed: false,
+        availability: "unavailable",
+      }),
+    ).toBe(false);
+  });
+
+  it("still honors every off switch for a live legacy Grok", () => {
+    const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
+      resolveReportedProviderEnabled(
+        { ...settings, providerInstances: { [instanceId]: instance } },
+        null,
+        live,
+      );
+    expect(off({ ...grok, enabled: false })).toBe(false);
+    expect(off({ driver: grok.driver, config: { enabled: false } })).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(
+        {
+          ...settings,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+          },
+        },
+        projectId,
+        live,
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
   const instanceId = ProviderInstanceId.make("codex_work");
@@ -337,55 +380,6 @@ describe("server model preferences", () => {
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });
-});
-
-describe("client layout settings", () => {
-  it("preserves absence so old clients can migrate their primary environment's layout", () => {
-    expect(decodeClientSettings({}).layout).toBeUndefined();
-    expect(encodeClientSettings(decodeClientSettings({}))).not.toHaveProperty("layout");
-  });
-
-  it("defaults the remaining fields and round-trips a saved layout", () => {
-    const settings = decodeClientSettings({
-      layout: { terminalPlacement: "new-column" },
-      pinnedProjectKeys: ["project"],
-    });
-    expect(settings).not.toHaveProperty("pinnedProjectKeys");
-    expect(settings.layout).toEqual({
-      ...DEFAULT_LAYOUT_SETTINGS,
-      terminalPlacement: "new-column",
-    });
-    expect(decodeClientSettings(encodeClientSettings(settings))).toEqual(settings);
-    expect(
-      decodeClientSettingsPatch({
-        layout: { template: DEFAULT_LAYOUT_TEMPLATE },
-        pinnedProjectKeys: ["project"],
-      }),
-    ).toEqual({
-      layout: { template: DEFAULT_LAYOUT_TEMPLATE },
-    });
-  });
-
-  it.each([{ terminalPlacement: "new-tab" }, { template: "retired-shape" }])(
-    "strips server layout while retaining unknown project override keys: %j",
-    (layout) => {
-      const input = {
-        layout,
-        projectSettingsOverrides: { project: { layout, defaultAutoPull: true } },
-      };
-      const settings = decodeServerSettings(input);
-      expect(settings).not.toHaveProperty("layout");
-      expect(settings.projectSettingsOverrides).toEqual({
-        project: { layout, defaultAutoPull: true },
-      });
-      expect(decodeServerSettingsPatch(input)).toEqual({
-        projectSettingsOverrides: { project: { layout, defaultAutoPull: true } },
-      });
-      expect(decodeProjectSettingsOverrides({ layout, defaultAutoPull: true })).toEqual({
-        defaultAutoPull: true,
-      });
-    },
-  );
 });
 
 it.each(["chatgpt", "openai"])(

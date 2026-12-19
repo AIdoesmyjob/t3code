@@ -1,8 +1,8 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import * as Schema from "effect/Schema";
 import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useMessages, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import {
   captureDeviceScreenshot,
@@ -27,10 +27,11 @@ export function DeviceWorkspace(props: {
   viewOnly?: boolean;
   hostDiagnostics: string | undefined;
   visible: boolean;
-  onFloat?: (() => void) | undefined;
+  onFloat: () => void;
   onClose: () => void;
   onPowerOff: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [toolsOpen, setToolsOpen] = useState(false);
   const [axOverlay, setAxOverlay] = useState(false);
@@ -83,7 +84,7 @@ export function DeviceWorkspace(props: {
     <>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {screenshotError || (controls.error && !toolsOpen) ? (
-          <p role="alert" className="px-3 py-2 text-xs text-error-foreground">
+          <p role="alert" className="px-3 py-2 text-xs text-destructive">
             {screenshotError ?? controls.error}
           </p>
         ) : null}
@@ -92,12 +93,7 @@ export function DeviceWorkspace(props: {
             environmentId={props.environmentId}
             platform={props.device.platform}
             deviceName={props.device.name}
-            deviceDescription={
-              <span className="flex flex-col items-center gap-0.5">
-                <span>{props.hostLabel}</span>
-                <span>{props.device.version}</span>
-              </span>
-            }
+            deviceDescription={`${props.hostLabel} · ${props.device.version}`}
             deviceId={props.device.id}
             hostId={props.device.hostId}
             visible={props.visible}

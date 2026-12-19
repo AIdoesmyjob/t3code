@@ -2,11 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { mFallback, type M } from "gt-i18n";
+import { mSource, type M } from "gt-i18n";
 
 import {
-  formatMcpServerDisplayName,
-  formatSystemNoticeDisplayText,
+  contextCompactionTokenCounts,
   liveThoughtLine,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
@@ -16,6 +15,17 @@ import {
   workEntryDisplayIndicatesToolFailure,
   workEntriesViewedImages,
 } from "./presentation.js";
+
+describe("contextCompactionTokenCounts", () => {
+  it("formats both counts in the given locale", () => {
+    expect(
+      contextCompactionTokenCounts(
+        { status: "completed", beforeTokenCount: 45_600, afterTokenCount: 12_500 },
+        "de",
+      ),
+    ).toEqual({ before: "45,6K", after: "12,5K" });
+  });
+});
 
 describe("liveThoughtLine", () => {
   it.each([
@@ -248,32 +258,6 @@ describe("summarizeToolGroup read counts", () => {
   });
 });
 
-describe("MCP server display name formatting", () => {
-  it.each([
-    ["plugin:figma:figma", "figma"],
-    ["plugin:acme:linear-mcp", "linear-mcp"],
-    ["plugin:linear", "linear"],
-    ["github", "github"],
-    ["  plugin:figma:figma  ", "figma"],
-  ])("formats %j as %j", (raw, expected) => {
-    expect(formatMcpServerDisplayName(raw)).toBe(expected);
-  });
-
-  it("cleans plugin-prefixed MCP server names in system notice messages", () => {
-    expect(
-      formatSystemNoticeDisplayText('MCP server "plugin:figma:figma" requires authentication.', {
-        server: "plugin:figma:figma",
-      }),
-    ).toBe('MCP server "figma" requires authentication.');
-    expect(
-      formatSystemNoticeDisplayText("Failed to connect to plugin:acme:linear-mcp right now."),
-    ).toBe("Failed to connect to linear-mcp right now.");
-    expect(formatSystemNoticeDisplayText("Plain notice without plugins.")).toBe(
-      "Plain notice without plugins.",
-    );
-  });
-});
-
 describe("summarizeToolGroup follow-on clauses", () => {
   const entry = (id: string, itemType: "command_execution" | "file_search", title: string) =>
     ({
@@ -290,7 +274,7 @@ describe("summarizeToolGroup follow-on clauses", () => {
     "Searched code 1 time": "Code 1-mal durchsucht",
   };
   const resolve: M = (message, options) => {
-    const english = mFallback(message, options);
+    const english = mSource(message, options);
     return (german[String(english)] ?? english) as typeof english;
   };
   const entries = [

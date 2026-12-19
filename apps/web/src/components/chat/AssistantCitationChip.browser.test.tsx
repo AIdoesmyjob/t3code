@@ -49,6 +49,25 @@ vi.mock(import("../../state/environments"), async (importOriginal) => ({
   useEnvironment: ((environmentId: string | null) =>
     environmentId === environment.environmentId ? environment : null) as never,
 }));
+vi.mock(import("../../state/presentation"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const envPresentation = Atom.make({
+    entry: { target: { label: environment.environmentId } },
+    serverConfig: environment.serverConfig,
+  });
+  const emptyPresentation = Atom.make(null);
+  return {
+    ...actual,
+    environmentPresentations: {
+      ...actual.environmentPresentations,
+      presentationAtom: ((environmentId: string) =>
+        environmentId === environment.environmentId
+          ? envPresentation
+          : emptyPresentation) as typeof actual.environmentPresentations.presentationAtom,
+    },
+  };
+});
 vi.mock(import("../../speech/runEnvironmentSpeech"), () => ({
   runEnvironmentSpeech: Effect.runPromise as never,
 }));
@@ -178,14 +197,6 @@ async function clickButton(label: string) {
   await act(async () => button!.click());
 }
 
-function pressEscape(target: Element) {
-  return act(async () => {
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-    );
-  });
-}
-
 describe("citation comment source disappearance", () => {
   it("keeps a draft open and unsaved when the cited row unmounts mid-typing", async () => {
     using source = setup();
@@ -226,6 +237,13 @@ describe("citation comment Enter shortcuts", () => {
 });
 
 describe("citation comment discard confirmation", () => {
+  const pressEscape = (target: Element) =>
+    act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+
   it("asks before Escape or Cancel discards a typed comment", async () => {
     using source = setup();
     const onSave = vi.fn(() => true);
@@ -284,13 +302,13 @@ describe("citation comment voice persistence across thread switches", () => {
     expect(start).not.toBeNull();
     await act(async () => start!.click());
     await vi.waitFor(() =>
-      expect(document.querySelector('button[aria-label="Finish voice input"]')).not.toBeNull(),
+      expect(document.querySelector('button[aria-label="Stop voice input"]')).not.toBeNull(),
     );
   }
 
   async function stopDictation() {
     const finish = document.querySelector<HTMLButtonElement>(
-      'button[aria-label="Finish voice input"]',
+      'button[aria-label="Stop voice input"]',
     );
     expect(finish).not.toBeNull();
     await act(async () => finish!.click());
@@ -465,8 +483,7 @@ describe("citation comment voice persistence across thread switches", () => {
     expect(textarea()?.value).toBe("Prefix saved in background");
     await startDictation();
     await stopDictation();
-    await pressEscape(textarea()!);
-    await pressEscape(textarea()!);
+    await clickButton("Cancel");
     expect(textarea()).toBeNull();
     await finishCancelled("must not be written");
     expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved);

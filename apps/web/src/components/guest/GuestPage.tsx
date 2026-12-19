@@ -1,3 +1,5 @@
+import { APP_DISPLAY_NAME } from "~/branding";
+import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_HISTORY_ROUTE,
@@ -31,16 +33,14 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-
-import { m } from "~/i18n/messages";
+import { getMessages, msg, T, useGT, useMessages, type Msg } from "gt-react";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
-import { markdownProseDirection } from "~/textDirection";
+import { markdownProseDirection, textDirection } from "~/textDirection";
 import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { GuestMessageAttachments } from "../chat/GuestMessageAttachments";
@@ -49,13 +49,13 @@ import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import { GuestMessageName, guestBubbleClassName } from "../chat/guestMessageStyle";
 import type { MessagesTimelineHistoryControls } from "../chat/MessagesTimeline";
 import { ReadOnlyThreadTimeline } from "../chat/ReadOnlyThreadTimeline";
+import { OwnerMessageAuthorContext } from "../chat/TimelineRowParts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
 import {
   applyGuestStreamEvent,
   formatGuestExpiry,
@@ -141,10 +141,11 @@ async function fetchGuestHistoryPage(
   shareId: string,
   cursor: string,
 ): Promise<OrchestrationV2ThreadHistoryPage | string> {
+  const m = await getMessages();
   const failed = m(msg("Could not load earlier turns. Try again."));
   try {
     const response = await fetch(
-      `${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1`,
+      `${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1&compactItemBodies=1`,
     );
     const json: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -164,6 +165,7 @@ async function postGuest(
   path: "redeem" | `messages?${string}`,
   body: typeof GuestRedeemRequest.Encoded | FormData,
 ): Promise<string | null> {
+  const m = await getMessages();
   try {
     const response = await fetch(
       `${GUEST_ROUTE_PREFIX}/${path}`,
@@ -182,7 +184,7 @@ async function postGuest(
       onSome: ({ message }) => message,
     });
   } catch {
-    return m(msg("Could not reach the server."));
+    return (await getMessages())(msg("Could not reach the server."));
   }
 }
 
@@ -201,19 +203,19 @@ export function GuestPage() {
   const gt = useGT();
   const [{ credential, shareId }] = useState(takeGuestEntry);
   // A browser that already joined this share goes straight back in, even from the spent link.
-  // Sessions are per share, so one for another link never stands in for this one.
-  const [access, setAccess] = useState<GuestAccess>(shareId === null ? "none" : "checking");
+  // Without an invite credential in the hash, skip `/session` and let `/stream` validate directly.
+  const [access, setAccess] = useState<GuestAccess>(
+    shareId === null ? "none" : credential === null ? "session" : "checking",
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches whether this browser already has a guest session and ignores the answer after cleanup
   useEffect(() => {
-    if (shareId === null) return;
+    if (shareId === null || credential === null) return;
     let live = true;
     void fetch(`${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`)
       .then(
-        (response): GuestAccess =>
-          response.ok ? "session" : credential !== null ? "name" : "none",
-        // Offline: an invite still needs the name form; without one, the stream reports what
-        // it finds once the network is back.
-        (): GuestAccess => (credential !== null ? "name" : "session"),
+        (response): GuestAccess => (response.ok ? "session" : "name"),
+        // Offline: an invite still needs the name form.
+        (): GuestAccess => "name",
       )
       .then((next) => {
         if (live) setAccess(next);
@@ -259,6 +261,7 @@ export function GuestPage() {
 }
 
 function GuestSession({ shareId }: { readonly shareId: string }) {
+  const m = useMessages();
   const gt = useGT();
   const [stream, dispatch] = useReducer(applyGuestStreamEvent, null, () => ({
     ...initialGuestStreamState,
@@ -311,6 +314,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
       cursor = result.nextCursor;
     }
   };
+  const onLoadEarlier = useStableCallback(() => void loadEarlier());
   const historyControls: MessagesTimelineHistoryControls | undefined =
     historyCursor === null
       ? undefined
@@ -318,18 +322,19 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
           hasMoreHistory: true,
           loading: loadingHistory,
           error: historyError,
-          onLoadEarlier: () => void loadEarlier(),
+          onLoadEarlier,
         };
 
+  const broadcasting = useBroadcastModeEnabled();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets document.title to the shared thread's title
   useEffect(() => {
-    if (stream.view) document.title = stream.view.title;
-  }, [stream.view]);
+    if (stream.view) document.title = broadcasting ? APP_DISPLAY_NAME : stream.view.title;
+  }, [broadcasting, stream.view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
     const source = new EventSource(
-      `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1`,
+      `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
     );
     source.addEventListener("message", (message) => {
       const event = parseGuestStreamEvent(message.data);
@@ -378,8 +383,8 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
   return (
     <div className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center">
-      <p className="text-label">{title}</p>
-      {detail ? <p className="text-meta text-muted-foreground">{detail}</p> : null}
+      <p className="text-sm font-medium">{title}</p>
+      {detail ? <p className="text-xs text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }
@@ -407,10 +412,10 @@ function NameForm({
   };
   return (
     <form className="m-auto flex w-full max-w-xs flex-col gap-3 p-6" onSubmit={submit}>
-      <h1 className="text-title">
+      <h1 className="text-base font-medium">
         <T>Join a shared thread</T>
       </h1>
-      <label className="flex flex-col gap-1.5 text-body" htmlFor="guest-name">
+      <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
         {gt`Your name`}
         <Input
           id="guest-name"
@@ -423,14 +428,14 @@ function NameForm({
         />
       </label>
       {error !== null ? (
-        <p role="alert" className="text-body text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
       <Button type="submit" disabled={submitting || name.trim() === ""}>
         <T context="verb, join a shared thread">Join</T>
       </Button>
-      <p className="text-meta text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         <T>The owner sees your name and approves each message before the agent gets it.</T>
       </p>
     </form>
@@ -449,6 +454,7 @@ function GuestThread({
   readonly awaitingRowIds: GuestStreamState["awaitingRowIds"];
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
 }) {
+  const gt = useGT();
   // Files load through the guest route.
   const [attachmentUrls] = useState(() => createGuestAttachmentUrls(shareId));
   // Expanded rows read detail and command output through the guest routes.
@@ -463,9 +469,13 @@ function GuestThread({
     ),
   );
   return (
-    <>
+    <OwnerMessageAuthorContext
+      value={gt({ context: "author of the thread owner's messages, on the guest page" })`Owner`}
+    >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
-        <h1 className="min-w-0 flex-1 truncate text-label">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
+          {title}
+        </h1>
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
       <HostImageUrlContext value={hostImageUrl}>
@@ -499,7 +509,7 @@ function GuestThread({
           )}
         </ReadOnlyThreadTimeline>
       </HostImageUrlContext>
-    </>
+    </OwnerMessageAuthorContext>
   );
 }
 
@@ -508,14 +518,14 @@ function ExpiryLabel({ expiresAt }: { readonly expiresAt: string }) {
   const nowMinute = useNowMinute();
   const m = useMessages();
   return (
-    <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
+    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
       {expired ? m(msg("Expired")) : formatGuestExpiry(expiresAt, Date.parse(`${nowMinute}Z`), m)}
     </span>
   );
 }
 
 const BUBBLE =
-  "flex min-w-0 max-w-[80%] flex-col gap-2 rounded-pane p-3 text-body whitespace-pre-wrap [overflow-wrap:anywhere]";
+  "flex min-w-0 max-w-[80%] flex-col gap-2 rounded-2xl p-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 const openInNewTab = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
 /** Guests have no image viewer; the browser shows the picture in its own tab. */
@@ -555,7 +565,7 @@ function UnplacedGuestMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-caption text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
+      <p className="me-1 text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
     </div>
   );
 }
@@ -688,7 +698,7 @@ function GuestComposer({
   };
   return (
     <form
-      className="surface-composer flex flex-col gap-2 rounded-pane px-4 pt-3 pb-2.5 text-prompt"
+      className="flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer dark:shadow-composer-dark"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
@@ -714,10 +724,12 @@ function GuestComposer({
                   <StagedImage file={staged.file} />
                 </span>
               ) : (
-                <span className="flex min-w-0 items-center gap-2 ps-2 text-body">
+                <span className="flex min-w-0 items-center gap-2 ps-2 text-sm">
                   <PierreEntryIcon pathValue={staged.file.name} kind="file" theme={resolvedTheme} />
-                  <span className="max-w-40 truncate">{staged.file.name}</span>
-                  <span className="shrink-0 text-meta text-muted-foreground">
+                  <span className="max-w-40 truncate" dir={textDirection(staged.file.name)}>
+                    {staged.file.name}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {formatAttachmentSize(staged.file.size, m, locale)}
                   </span>
                 </span>
@@ -737,8 +749,7 @@ function GuestComposer({
           ))}
         </ul>
       ) : null}
-      <Textarea
-        unstyled
+      <textarea
         aria-label={gt({ context: "message input" })`Message`}
         placeholder={gt({ context: "message input" })`Message`}
         rows={2}
@@ -751,6 +762,7 @@ function GuestComposer({
         }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        className="max-h-60 min-h-12 w-full resize-none bg-transparent text-sm outline-none field-sizing-content placeholder:text-placeholder"
       />
       <div className="flex items-center gap-3">
         <input
@@ -773,23 +785,22 @@ function GuestComposer({
         </ComposerControl>
         <GuestModelLabel model={model} />
         {error !== null ? (
-          <p role="alert" className="min-w-0 flex-1 text-meta text-destructive">
+          <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
             {error}
           </p>
         ) : (
-          <p className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
+          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             <T>The owner approves each message</T>
           </p>
         )}
-        <Button
-          variant="pill"
-          size="icon"
+        <button
           type="submit"
           aria-label={gt({ context: "verb, sends the message" })`Send`}
           disabled={sending || (text.trim() === "" && files.length === 0)}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
         >
           <ArrowUpIcon aria-hidden className="size-4" />
-        </Button>
+        </button>
       </div>
     </form>
   );

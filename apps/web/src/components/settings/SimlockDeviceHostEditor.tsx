@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { useId, useState, type ReactNode } from "react";
 import {
@@ -12,7 +11,7 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { XIcon } from "lucide-react";
-import { T, useGT, useMessages } from "gt-react";
+import { type M, T, useGT, useMessages } from "gt-react";
 
 import { deviceSimlockIdentityCheck } from "../../state/device";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -37,7 +36,7 @@ import {
   type SimlockTokenEntry,
 } from "./simlockDeviceHostsSettings.logic";
 
-const failureMessage = (cause: Cause.Cause<unknown>) => {
+const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
@@ -94,7 +93,7 @@ export function SimlockDeviceHostEditor(props: {
     label: draft.label.trim(),
     gatewayUrl: gatewayUrl.trim(),
   };
-  const checkUrl = simlockDeviceHostProblem(next) === null ? next.gatewayUrl : null;
+  const checkUrl = simlockDeviceHostProblem(next, messages) === null ? next.gatewayUrl : null;
   // Environments whose token field holds a secret reference that cannot be saved yet.
   const [invalidTokens, setInvalidTokens] = useState<ReadonlySet<EnvironmentId>>(new Set());
   const plan = planSimlockDeviceHostSave(props.environments, next, tokens, messages);
@@ -112,7 +111,7 @@ export function SimlockDeviceHostEditor(props: {
     min: number,
     max: number,
   ) => (
-    <label className="block space-y-1.5 text-label">
+    <label className="block space-y-1.5">
       <span>{label}</span>
       <Input
         type="number"
@@ -152,7 +151,7 @@ export function SimlockDeviceHostEditor(props: {
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <label className="block space-y-1.5 text-label">
+            <label className="block space-y-1.5 text-sm">
               <span>
                 <T>Name</T>
               </span>
@@ -167,7 +166,7 @@ export function SimlockDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <label className="block space-y-1.5 text-label">
+            <label className="block space-y-1.5 text-sm">
               <span>
                 <T>Gateway URL</T>
               </span>
@@ -192,12 +191,7 @@ export function SimlockDeviceHostEditor(props: {
                   hostId={props.isNew ? null : props.host.id}
                   gatewayUrl={checkUrl}
                   label={
-                    <span className="grid gap-1">
-                      <span>{gt`Agent token`}</span>
-                      {several ? (
-                        <span className="text-meta text-muted-foreground">{environment.label}</span>
-                      ) : null}
-                    </span>
+                    several ? gt`Agent token · ${{ label: environment.label }}` : gt`Agent token`
                   }
                   token={tokens.get(environment.environmentId) ?? { kind: "cleared" }}
                   saved={savedValue(environment)}
@@ -215,7 +209,7 @@ export function SimlockDeviceHostEditor(props: {
                   }
                 />
               ))}
-              <p className="text-meta text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {several ? (
                   <T>
                     Leases, drives, and streams devices. Create one per environment with{" "}
@@ -235,17 +229,17 @@ export function SimlockDeviceHostEditor(props: {
                 )}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-body">
+            <div className="grid grid-cols-2 gap-3 text-sm">
               {limit("maxLeases", gt`Devices at once`, 1, 20)}
               {limit("maxLeaseMinutes", gt`Lease minutes`, 5, 240)}
             </div>
-            <p className="text-meta text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {props.isNew
                 ? gt`A lease ends after the lease minutes even while in use.`
                 : gt`A lease ends after the lease minutes even while in use. Saving restarts this host, which releases its devices.`}
             </p>
             {problem === null || !gatewayUrl ? null : (
-              <p className="text-meta text-destructive-foreground" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {problem}
               </p>
             )}
@@ -276,6 +270,7 @@ function SimlockTokenField(props: {
   onChange: (token: SimlockTokenEntry) => void;
   onValidityChange: (valid: boolean) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const id = useId();
   const sources = useSecretSources(props.environmentId);
@@ -318,16 +313,14 @@ function SimlockTokenField(props: {
       </span>
     ) : AsyncResult.isFailure(check) ? (
       <span
-        className={
-          props.token.kind === "cleared" ? "text-muted-foreground" : "text-destructive-foreground"
-        }
+        className={props.token.kind === "cleared" ? "text-muted-foreground" : "text-destructive"}
       >
-        {failureMessage(check.cause)}
+        {failureMessage(check.cause, m)}
       </span>
     ) : null;
   return (
-    <div className="space-y-1.5 text-body">
-      <label htmlFor={id} className="block text-label">
+    <div className="space-y-1.5 text-sm">
+      <label htmlFor={id} className="block">
         {props.label}
       </label>
       <div className="flex items-center gap-2">
@@ -386,7 +379,7 @@ function SimlockTokenField(props: {
           </Button>
         ) : null}
       </div>
-      {status ? <p className="text-meta">{status}</p> : null}
+      {status ? <p className="text-xs">{status}</p> : null}
     </div>
   );
 }

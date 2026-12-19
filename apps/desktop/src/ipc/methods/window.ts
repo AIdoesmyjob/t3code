@@ -200,22 +200,6 @@ export const getWindowFullscreenState = DesktopIpc.makeSyncIpcMethod({
   }),
 });
 
-// macOS traffic lights. The renderer hides them while the sidebar is collapsed
-// when the user opts in; other platforms keep their caption buttons.
-export const setWindowButtonsVisible = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.SET_WINDOW_BUTTONS_VISIBLE_CHANNEL,
-  payload: Schema.Boolean,
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.window.setWindowButtonsVisible")(function* (visible, event) {
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin" || event === undefined) return;
-    const contents = Electron.webContents.fromId(event.sender.id);
-    const window = contents ? Electron.BrowserWindow.fromWebContents(contents) : null;
-    if (!window || window.isDestroyed()) return;
-    window.setWindowButtonVisibility(visible);
-  }),
-});
-
 export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
   channel: IpcChannels.GET_LOCAL_ENVIRONMENT_BOOTSTRAPS_CHANNEL,
   result: Schema.Array(DesktopEnvironmentBootstrapSchema),
@@ -348,6 +332,10 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
       targetId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX);
     // Match the orchestrator's persisted distro fallback for wsl:default.
     const wslDistro = useWsl ? (wslDistroFromTarget ?? settings.wslDistro) : null;
+    // The target can outlive WSL itself; without WSL the lookups below run its install stub.
+    if (useWsl && !(yield* wslEnvironment.recheckAvailability)) {
+      return null;
+    }
     const defaultPath = useWsl
       ? Option.fromNullishOr(
           resolveWslPickFolderDefaultPath(
@@ -431,16 +419,6 @@ export const setTheme = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.window.setTheme")(function* (theme) {
     const electronTheme = yield* ElectronTheme.ElectronTheme;
     yield* electronTheme.setSource(theme);
-  }),
-});
-
-export const setBlackChrome = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.SET_BLACK_CHROME_CHANNEL,
-  payload: Schema.Boolean,
-  result: Schema.Void,
-  handler: Effect.fn("desktop.ipc.window.setBlackChrome")(function* (enabled) {
-    const electronTheme = yield* ElectronTheme.ElectronTheme;
-    yield* electronTheme.setBlackChrome(enabled);
   }),
 });
 

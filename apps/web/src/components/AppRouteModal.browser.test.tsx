@@ -1,5 +1,4 @@
 import { redirect, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -7,7 +6,7 @@ import "~/index.css";
 
 import { render } from "../../test/render";
 import { useCommitOnBlur } from "../hooks/useCommitOnBlur";
-import { AppRouteModal, AppRouteModalClose } from "./AppRouteModal";
+import { AppRouteModal } from "./AppRouteModal";
 
 vi.mock("./chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
@@ -57,32 +56,32 @@ describe("AppRouteModal", () => {
     await expect.element(page.getByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
     expect(onCommit).toHaveBeenCalledWith("Keep titles short");
   });
-});
 
-function ModalLauncher() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button onClick={() => setOpen(true)}>Settings launcher</button>
-      {open ? (
-        <AppRouteModal label="Settings">
-          <CommitOnBlurField onCommit={() => {}} />
-          <AppRouteModalClose />
-        </AppRouteModal>
-      ) : null}
-    </>
-  );
-}
+  // regression: #59813. The lg inset (40px) is shorter than the Linux and macOS titlebar (52px).
+  it("clears a 52px native titlebar at lg width", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1200, 900);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    Object.defineProperty(navigator, "windowControlsOverlay", {
+      configurable: true,
+      value: {
+        visible: true,
+        getTitlebarAreaRect: () => new DOMRect(0, 0, 1087, 52),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+    using _overlay = {
+      [Symbol.dispose]: () => Reflect.deleteProperty(navigator, "windowControlsOverlay"),
+    };
+    await using _screen = await render(<AppRouteModal label="Settings">Settings</AppRouteModal>, {
+      router: "/settings/general",
+    });
 
-it.each(["Escape", "Close"])("returns focus to the launcher on %s", async (method) => {
-  await using screen = await render(<ModalLauncher />);
-  const launcher = screen.getByRole("button", { name: "Settings launcher" });
-  await launcher.click();
-  await expect.element(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-  if (method === "Escape") await userEvent.keyboard("{Escape}");
-  else
-    (
-      page.getByRole("button", { name: "Close", exact: true }).element() as HTMLButtonElement
-    ).click();
-  await expect.element(launcher).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect.element(dialog).toBeVisible();
+    expect(dialog.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(52);
+  });
 });

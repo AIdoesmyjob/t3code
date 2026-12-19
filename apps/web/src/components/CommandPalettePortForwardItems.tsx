@@ -5,7 +5,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useGT } from "gt-react";
+import { useMessages, useGT } from "gt-react";
 import { CableIcon, ClipboardCopyIcon, ExternalLinkIcon, SquareIcon } from "lucide-react";
 
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
@@ -50,6 +50,7 @@ export function useCommandPalettePortForwardItem(input: {
   } | null;
   readonly query: string;
 }): CommandPaletteSubmenuItem | null {
+  const m = useMessages();
   const gt = useGT();
   const forwards = usePortForwards();
   const { environments } = useEnvironments();
@@ -79,7 +80,7 @@ export function useCommandPalettePortForwardItem(input: {
     environmentId;
 
   const start = async (environmentId: EnvironmentId, remotePort: number) => {
-    const forward = await forwardPort(environmentId, remotePort);
+    const forward = await forwardPort(environmentId, remotePort, m);
     toastManager.add({
       type: "success",
       title: gt`Forwarded port ${{ port: remotePort }}`,
@@ -146,7 +147,7 @@ export function useCommandPalettePortForwardItem(input: {
       kind: "action",
       value: `port-forward:start:${environmentId}:${server.port}`,
       title: gt`Forward localhost:${{ port: server.port }}`,
-      description: labelOf(environmentId),
+      description: [labelOf(environmentId), server.processName].filter(Boolean).join(" · "),
       searchTerms: [String(server.port), server.processName ?? "", "forward"],
       icon: <CableIcon className={ITEM_ICON_CLASS} />,
       run: () => start(environmentId, server.port),

@@ -262,16 +262,16 @@ function SignInPage({
       role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--background) surface-grain">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
         <WorkspacePageHeader electron />
         {/* Short windows tighten spacing so Skip stays in view at the minimum window size. */}
         <div className="flex min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both px-5 pt-3 pb-10 [@media(max-height:30rem)]:pt-1 [@media(max-height:30rem)]:pb-3">
           <div className="m-auto w-full max-w-98">
-            <h1 className="text-title [--type-title:1.875rem] tracking-tight text-foreground">
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
               <T>Welcome to T3 Code</T>
             </h1>
-            <p className="mt-2.5 text-body text-muted-foreground [@media(max-height:30rem)]:mt-1.5">
+            <p className="mt-2.5 text-sm text-muted-foreground [@media(max-height:30rem)]:mt-1.5">
               <T>Sign in below for the best experience</T>
             </p>
             <div
@@ -283,7 +283,8 @@ function SignInPage({
                 return (
                   <Button
                     key={method}
-                    variant="secondary"
+                    variant="outline"
+                    size="lg"
                     disabled={methods === undefined || busy}
                     onClick={() => signInWith(method)}
                   >
@@ -293,7 +294,7 @@ function SignInPage({
                 );
               })}
             </div>
-            <div className="mt-2 flex justify-center text-body [@media(max-height:30rem)]:mt-0.5">
+            <div className="mt-2 flex justify-center text-sm [@media(max-height:30rem)]:mt-0.5">
               <InlineButton
                 tone="muted"
                 onClick={() => {

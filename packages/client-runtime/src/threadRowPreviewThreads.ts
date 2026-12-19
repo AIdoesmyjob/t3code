@@ -11,7 +11,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 /** The states a sample thread can be in; each maps to the status the sidebar row derives. */
 export type PreviewStatus =
@@ -40,7 +40,6 @@ interface PreviewSpec {
   readonly remote: boolean;
   /** Running subagents; a thread waiting on them reads as Waiting, as in the sidebar. */
   readonly subagents: number;
-  readonly terminals?: number;
   readonly pinned?: boolean;
 }
 
@@ -50,7 +49,6 @@ export interface PreviewThread {
   readonly project: EnvironmentProject;
   readonly wokeAt: string | null;
   readonly remote: boolean;
-  readonly terminalIds: ReadonlyArray<string>;
 }
 
 const TITLES = [
@@ -74,20 +72,6 @@ const BRANCHES = [
   "fix/sidebar-jumps-when-the-window-is-resized-in-split-view",
 ] as const;
 
-/** The card the editor arranges: it has something for every item, so each one can be grabbed. */
-const STAGE: PreviewSpec = {
-  title: 1,
-  status: "input",
-  project: 0,
-  branch: BRANCHES[0],
-  pullRequest: { number: 18642, state: "open", draft: false },
-  issues: 2,
-  minutesAgo: 4,
-  remote: false,
-  subagents: 2,
-  terminals: 1,
-};
-
 /** A fixed set covering every status, so the first look at the preview shows each one. */
 const EXAMPLES: ReadonlyArray<PreviewSpec> = [
   {
@@ -100,7 +84,6 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 4,
     remote: false,
     subagents: 0,
-    terminals: 1,
     pinned: true,
   },
   {
@@ -208,8 +191,12 @@ export function seededPreviewRandom(seed: number): () => number {
 /** A new mix of sample threads, for checking a layout against threads it was not tuned for. */
 function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
   const pick = <T>(values: ReadonlyArray<T>) => values[Math.floor(random() * values.length)]!;
-  // Each title once, in a random order.
-  const titles = TITLES.map((_, index) => index).sort(() => random() - 0.5);
+  // Each title once, in a random order. A random sort comparator favors the original order.
+  const titles = TITLES.map((_, index) => index);
+  for (let index = titles.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [titles[index], titles[swap]] = [titles[swap]!, titles[index]!];
+  }
   return titles.map((title) => {
     const status = pick(STATUSES);
     const running =
@@ -232,7 +219,6 @@ function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
       minutesAgo: running ? 1 + Math.floor(random() * 45) : Math.floor(2 + random() * 4000),
       remote: random() < 0.4,
       subagents: status === "waiting" ? 1 + Math.floor(random() * 3) : 0,
-      terminals: running && random() < 0.4 ? 1 : 0,
       pinned: random() < 0.15,
     };
   });
@@ -376,38 +362,22 @@ function previewThread(
     wokeAt: spec.status === "woke" ? iso(now, 2) : null,
     pinned: spec.pinned === true,
     remote: spec.remote,
-    terminalIds: Array.from(
-      { length: spec.terminals ?? 0 },
-      (_, terminal) => `preview-${terminal}`,
-    ),
   };
 }
 
-interface PreviewInput {
+/** Sample threads for the layout editor: the fixed examples, or a random mix when given a seed. */
+export function previewThreads(input: {
   readonly environmentId: EnvironmentId;
   readonly providerInstanceId: ProviderInstanceId;
   readonly resolve?: M;
   readonly now: number;
-}
-
-/** Sample threads for the layout editor: the fixed examples, or a random mix when given a seed. */
-export function previewThreads(
-  input: PreviewInput & { readonly random: (() => number) | null },
-): ReadonlyArray<PreviewThread> {
+  readonly random: (() => number) | null;
+}): ReadonlyArray<PreviewThread> {
   const context = {
     ...input,
-    resolve: input.resolve ?? mFallback,
+    resolve: input.resolve ?? mSource,
     projects: previewProjects(input.environmentId),
   };
   const specs = input.random === null ? EXAMPLES : randomSpecs(input.random);
   return specs.map((spec, index) => previewThread(spec, index, context));
-}
-
-/** The thread whose card the layout editor arranges. */
-export function stageThread(input: PreviewInput): PreviewThread {
-  return previewThread(STAGE, EXAMPLES.length, {
-    ...input,
-    resolve: input.resolve ?? mFallback,
-    projects: previewProjects(input.environmentId),
-  });
 }

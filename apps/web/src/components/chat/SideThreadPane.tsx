@@ -20,14 +20,7 @@ import {
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";
-import {
-  ArrowLeftIcon,
-  ArrowUpRightIcon,
-  MessageSquarePlusIcon,
-  SquareIcon,
-  Trash2Icon,
-  XIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useClosedViewStore } from "../../closedViewStore";
@@ -44,7 +37,7 @@ import {
   useRightPanelStore,
 } from "../../rightPanelStore";
 import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
-import { useEnvironmentProviders } from "../../state/environments";
+import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentShellStatus } from "../../state/shell";
@@ -58,10 +51,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { textDirection } from "../../textDirection";
 import ChatView from "../ChatView";
-import { PanelTabActions, useInPanelTabBar } from "../PanelTabBreadcrumb";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Button } from "../ui/button";
-import { Separator } from "../ui/separator";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { AgentElapsed } from "./AgentElapsed";
@@ -85,60 +76,52 @@ export function SubagentPaneHeader(props: {
 }) {
   const gt = useGT();
   return (
-    <div className="flex shrink-0 flex-col">
-      <div className="flex h-9 items-center gap-1.5 pr-1.5 pl-2">
-        {props.onBackToSubagents ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost-muted"
-                size="icon-xs"
-                aria-label={gt`Back to subagents`}
-                onClick={props.onBackToSubagents}
-              >
-                <ArrowLeftIcon />
-              </Button>
-            }
-            label={gt`Back to subagents`}
-            side="bottom"
-          />
-        ) : null}
-        {props.leading}
-        <h2
-          className="min-w-0 flex-1 truncate text-label text-foreground"
-          dir={textDirection(props.title)}
-        >
-          {props.title}
-        </h2>
-        {props.trailing}
-        {props.onOpenInMainView ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost-muted"
-                size="icon-xs"
-                aria-label={gt`Open in main view`}
-                onClick={props.onOpenInMainView}
-              >
-                <ArrowUpRightIcon />
-              </Button>
-            }
-            label={gt`Open in main view`}
-            side="bottom"
-          />
-        ) : null}
-        {props.onClose ? (
-          <Button
-            variant="ghost-muted"
-            size="icon-xs"
-            aria-label={gt`Close`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
-        ) : null}
-      </div>
-      <Separator />
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
+      {props.onBackToSubagents ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label={gt`Back to subagents`}
+              onClick={props.onBackToSubagents}
+            >
+              <ArrowLeftIcon />
+            </Button>
+          }
+          label={gt`Back to subagents`}
+          side="bottom"
+        />
+      ) : null}
+      {props.leading}
+      <h2
+        className="min-w-0 flex-1 truncate text-xs font-medium text-foreground"
+        dir={textDirection(props.title)}
+      >
+        {props.title}
+      </h2>
+      {props.trailing}
+      {props.onOpenInMainView ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label={gt`Open in main view`}
+              onClick={props.onOpenInMainView}
+            >
+              <ArrowUpRightIcon />
+            </Button>
+          }
+          label={gt`Open in main view`}
+          side="bottom"
+        />
+      ) : null}
+      {props.onClose ? (
+        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close`} onClick={props.onClose}>
+          <XIcon />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -159,7 +142,6 @@ export default function SideThreadPane(props: {
   const { parentRef, surface } = props;
   const { threadId } = surface;
   const gt = useGT();
-  const inPanelTabBar = useInPanelTabBar();
   const m = useMessages();
   const threadRef = scopeThreadRef(parentRef.environmentId, threadId);
   const poppedOut = useThreadPopout(threadRef) !== undefined;
@@ -200,7 +182,7 @@ export default function SideThreadPane(props: {
     unlistedDetail.error,
   );
   const projection = useQuietThreadProjection(threadRef)?.projection;
-  const providers = useEnvironmentProviders().get(parentRef.environmentId);
+  const providers = useAtomValue(providersIgnoringCheckedAtAtom(parentRef.environmentId));
   const thread = shell ?? projection?.thread ?? null;
   // `EnvironmentThreadShell` omits `creationSource`; read the underlying wire shell or projection thread.
   const threadMeta = shell?.source ?? projection?.thread ?? null;
@@ -358,66 +340,6 @@ export default function SideThreadPane(props: {
         ? thread.title
         : formatSubagentDisplayTitle(thread.title);
 
-  const actions = isSideChat ? (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <SharedTooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={gt`Add to chat`}
-            aria-disabled={!canAddToChat || undefined}
-            onClick={addToChat}
-          >
-            <MessageSquarePlusIcon className="size-3.5" />
-          </Button>
-        }
-        label={
-          <>
-            <T>Add to chat</T>
-            <span className="block">
-              {canAddToChat
-                ? gt`Adds this side chat to the main thread's next message.`
-                : gt`Available after the first message.`}
-            </span>
-          </>
-        }
-        side="bottom"
-      />
-      <SharedTooltipTrigger
-        render={<span className="flex shrink-0" />}
-        label={<T>Delete side chat</T>}
-        side="bottom"
-      >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={gt`Delete side chat`}
-          disabled={!canOperate || shell === null || deleting}
-          onClick={() => void deleteSideChat()}
-        >
-          <Trash2Icon className="size-3.5" />
-        </Button>
-      </SharedTooltipTrigger>
-      {inPanelTabBar ? null : (
-        <SharedTooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={gt`Close side chat`}
-              onClick={props.onClose}
-            />
-          }
-          label={<T>Close side chat</T>}
-          side="bottom"
-        >
-          <XIcon className="size-3.5" />
-        </SharedTooltipTrigger>
-      )}
-    </div>
-  ) : null;
-
   return (
     <div
       data-side-chat-pane={threadId}
@@ -425,22 +347,52 @@ export default function SideThreadPane(props: {
       className="flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        actions === null ? null : inPanelTabBar ? (
-          <PanelTabActions>{actions}</PanelTabActions>
-        ) : (
-          <div className="flex h-9 shrink-0 items-center gap-1 pr-1 pl-3">
-            <h2 className="min-w-0 flex-1 truncate text-meta" dir={textDirection(title)}>
-              {title}
-            </h2>
-            {actions}
-          </div>
-        )
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+          <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
+            {title}
+          </h2>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="xs"
+                aria-disabled={!canAddToChat || undefined}
+                onClick={addToChat}
+              >
+                <T>Add to chat</T>
+              </Button>
+            }
+            label={
+              canAddToChat
+                ? gt`Adds this side chat to the main thread's next message.`
+                : gt`Available after the first message.`
+            }
+            side="bottom"
+          />
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Delete side chat`}
+            disabled={!canOperate || shell === null || deleting}
+            onClick={() => void deleteSideChat()}
+          >
+            <Trash2Icon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Close side chat`}
+            onClick={props.onClose}
+          >
+            <XIcon />
+          </Button>
+        </div>
       ) : (
         <SubagentPaneHeader
           title={title}
           onBackToSubagents={props.onBackToSubagents}
           onOpenInMainView={thread !== null ? props.onOpenInMainView : undefined}
-          onClose={inPanelTabBar ? undefined : props.onClose}
+          onClose={props.onClose}
           leading={
             <ThreadRelationshipIcon
               driver={subagentDriver}
@@ -451,7 +403,7 @@ export default function SideThreadPane(props: {
           trailing={
             <>
               {subagentStatus !== null ? (
-                <span className="flex shrink-0 items-center gap-1.5 text-meta tabular-nums text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1 text-2xs tabular-nums text-muted-foreground">
                   <span
                     className={
                       subagentRunning
@@ -464,7 +416,10 @@ export default function SideThreadPane(props: {
                     {threadRelationshipStatusLabel(subagentStatus, m)}
                   </span>
                   {showSubagentElapsed && subagentTiming !== null ? (
-                    <AgentElapsed agent={subagentTiming} compact />
+                    <>
+                      <span aria-hidden>·</span>
+                      <AgentElapsed agent={subagentTiming} compact />
+                    </>
                   ) : null}
                 </span>
               ) : null}
@@ -504,7 +459,7 @@ export default function SideThreadPane(props: {
         />
       )}
       {renderState === "missing" ? (
-        <p className="p-3 text-meta text-muted-foreground">
+        <p className="p-3 text-xs text-muted-foreground">
           {isSideChat ? (
             <T>This side chat was deleted.</T>
           ) : (
@@ -512,7 +467,7 @@ export default function SideThreadPane(props: {
           )}
         </p>
       ) : loadFailure !== null && thread === null ? (
-        <p className="p-3 text-meta text-muted-foreground">
+        <p className="p-3 text-xs text-muted-foreground">
           <T>Could not load this thread</T>
         </p>
       ) : (renderState === "loading" || renderState === "failed") &&

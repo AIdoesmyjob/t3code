@@ -3,20 +3,17 @@ import { redirect, type ParsedLocation, type SearchMiddleware } from "@tanstack/
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { movedSettingsPath } from "./settingsSearch";
 
-export function validateSettingsRouteSearch(
-  raw: Record<string, unknown>,
-): SettingsScopeSearch & { pane?: 1 | undefined } {
+export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
   const scope = validateSettingsScopeSearch(raw);
-  const pane = raw.pane === 1 || raw.pane === "1" ? { pane: 1 as const } : {};
   if (
     typeof raw.environmentId === "string" &&
     raw.environmentId.trim().length > 0 &&
     scope.machine === undefined &&
     scope.project === undefined
   ) {
-    return { ...scope, machine: raw.environmentId, ...pane };
+    return { ...scope, machine: raw.environmentId };
   }
-  return { ...scope, ...pane };
+  return scope;
 }
 
 const SCOPE_KEYS = [
@@ -26,16 +23,13 @@ const SCOPE_KEYS = [
 ] as const satisfies readonly (keyof SettingsScopeSearch)[];
 const TARGET_INPUT_KEYS = [...SCOPE_KEYS, "environmentId"];
 
-export const retainSettingsScope: SearchMiddleware<
-  SettingsScopeSearch & { pane?: 1 | undefined }
-> = ({ search, next }) => {
+export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ search, next }) => {
   const result = next(search);
-  const plane = Object.hasOwn(result, "pane") ? {} : search.pane === 1 ? { pane: 1 as const } : {};
-  if (TARGET_INPUT_KEYS.some((key) => Object.hasOwn(result, key))) return { ...plane, ...result };
+  if (TARGET_INPUT_KEYS.some((key) => Object.hasOwn(result, key))) return result;
   const previousScope = Object.fromEntries(
     SCOPE_KEYS.filter((key) => search[key] !== undefined).map((key) => [key, search[key]]),
   );
-  return { ...previousScope, ...plane, ...result };
+  return { ...previousScope, ...result };
 };
 
 export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {

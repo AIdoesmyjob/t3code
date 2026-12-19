@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isEditableFocused } from "./lib/editableFocus";
 
-export interface ShortcutModifierState {
+interface ShortcutModifierState {
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -35,6 +35,14 @@ function createShortcutModifierStore(ignoreEditable: boolean) {
 
   const updateState = (next: ShortcutModifierState) => {
     if (areShortcutModifierStatesEqual(state, next)) return;
+    if (ignoreEditable && next.shiftKey !== state.shiftKey) {
+      if (next.shiftKey) {
+        window.addEventListener("pointermove", onPointer, true);
+        window.addEventListener("pointerdown", onPointer, true);
+      } else {
+        stopTrackingPointer();
+      }
+    }
     state = next;
     for (const listener of listeners) listener();
   };
@@ -43,20 +51,38 @@ function createShortcutModifierStore(ignoreEditable: boolean) {
     heldModifierCodes.clear();
     updateState(EMPTY_SHORTCUT_MODIFIER_STATE);
   };
+  // A missed Shift release can leave immediate PR actions visible until the next key.
+  const onPointer = (event: PointerEvent) => {
+    if (!event.shiftKey) syncModifiers(event, null);
+  };
+  const stopTrackingPointer = () => {
+    window.removeEventListener("pointermove", onPointer, true);
+    window.removeEventListener("pointerdown", onPointer, true);
+  };
   const onKeyboardEvent = (event: KeyboardEvent) => {
-    if (ignoreEditable && isEditableFocused(event.target)) return onResetEvent();
     const modifier = normalizeModifierKey(event.key);
-    if (modifier && event.type === "keydown") heldModifierCodes.set(event.code, modifier);
-    if (modifier && event.type === "keyup") heldModifierCodes.delete(event.code);
-    const next = shortcutModifierStateAfterKeyboardEvent(state, event);
-    // Chromium reports the flag as released while the other side is still down, so trust tracked keys.
-    // A lost keyup is pruned below by the next event whose flags drop the modifier.
-    const otherSideHeld = modifier !== null && [...heldModifierCodes.values()].includes(modifier);
-    const nextState = otherSideHeld ? { ...next, [modifier]: true } : next;
-    for (const [code, held] of heldModifierCodes) {
-      if (!nextState[held]) heldModifierCodes.delete(code);
+    if (!modifier && heldModifierCodes.size === 0) return;
+    if (ignoreEditable && isEditableFocused(event.target)) return onResetEvent();
+
+    if (modifier) {
+      const code = event.code || modifier;
+      if (event.type === "keydown") heldModifierCodes.set(code, modifier);
+      else heldModifierCodes.delete(code);
     }
-    updateState(nextState);
+    syncModifiers(event, modifier);
+  };
+  const syncModifiers = (
+    event: KeyboardEvent | PointerEvent,
+    modifier: keyof ShortcutModifierState | null,
+  ) => {
+    // Releasing one Shift can report both up. Trust the physical keys for the
+    // modifier that changed, and use other flags only to clear missed releases.
+    const next = { ...EMPTY_SHORTCUT_MODIFIER_STATE };
+    for (const [code, held] of heldModifierCodes) {
+      if (held === modifier || event[held]) next[held] = true;
+      else heldModifierCodes.delete(code);
+    }
+    updateState(next);
   };
   const onFocus = (event: FocusEvent) => {
     if (ignoreEditable && isEditableFocused(event.target)) onResetEvent();
@@ -73,6 +99,7 @@ function createShortcutModifierStore(ignoreEditable: boolean) {
       window.removeEventListener("keyup", onKeyboardEvent, true);
       window.removeEventListener("paste", onResetEvent, true);
       window.removeEventListener("blur", onResetEvent);
+      stopTrackingPointer();
       heldModifierCodes.clear();
       state = EMPTY_SHORTCUT_MODIFIER_STATE;
     };
@@ -102,70 +129,6 @@ export function useShortcutModifierState(ignoreEditable = false): ShortcutModifi
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
 
-// Modifiers count as held once unchanged this long, so a quick chord never shows hints.
-const MODIFIERS_HELD_AFTER_MS = 200;
-
-let sharedModifiers = EMPTY_SHORTCUT_MODIFIER_STATE;
-let sharedModifiersHeld = false;
-let heldTimer: ReturnType<typeof setTimeout> | undefined;
-const modifierListeners = new Set<() => void>();
-
-function notifyModifierListeners(): void {
-  for (const listener of modifierListeners) listener();
-}
-
-function setSharedModifiers(next: ShortcutModifierState): void {
-  if (areShortcutModifierStatesEqual(sharedModifiers, next)) return;
-  sharedModifiers = next;
-  sharedModifiersHeld = false;
-  clearTimeout(heldTimer);
-  if (!areShortcutModifierStatesEqual(next, EMPTY_SHORTCUT_MODIFIER_STATE)) {
-    heldTimer = setTimeout(() => {
-      sharedModifiersHeld = true;
-      notifyModifierListeners();
-    }, MODIFIERS_HELD_AFTER_MS);
-  }
-  notifyModifierListeners();
-}
-
-const onSharedKeyboardEvent = (event: KeyboardEvent) =>
-  setSharedModifiers(shortcutModifierStateAfterKeyboardEvent(sharedModifiers, event));
-// Dictation tools can omit Meta keyup after synthetic paste, leaving jump hints stuck.
-const onSharedResetEvent = () => setSharedModifiers(EMPTY_SHORTCUT_MODIFIER_STATE);
-
-function subscribeToModifiers(listener: () => void): () => void {
-  if (modifierListeners.size === 0) {
-    window.addEventListener("keydown", onSharedKeyboardEvent, true);
-    window.addEventListener("keyup", onSharedKeyboardEvent, true);
-    window.addEventListener("paste", onSharedResetEvent, true);
-    window.addEventListener("blur", onSharedResetEvent);
-  }
-  modifierListeners.add(listener);
-  return () => {
-    modifierListeners.delete(listener);
-    if (modifierListeners.size > 0) return;
-    window.removeEventListener("keydown", onSharedKeyboardEvent, true);
-    window.removeEventListener("keyup", onSharedKeyboardEvent, true);
-    window.removeEventListener("paste", onSharedResetEvent, true);
-    window.removeEventListener("blur", onSharedResetEvent);
-    clearTimeout(heldTimer);
-    sharedModifiers = EMPTY_SHORTCUT_MODIFIER_STATE;
-    sharedModifiersHeld = false;
-  };
-}
-
-/**
- * A primitive derived from the pressed modifiers, re-rendering only when it changes.
- * `held` turns true once the modifiers have stayed unchanged for a moment.
- */
-export function useShortcutModifierSelector<T extends string | number | boolean | null>(
-  select: (modifiers: ShortcutModifierState, held: boolean) => T,
-): T {
-  return useSyncExternalStore(subscribeToModifiers, () =>
-    select(sharedModifiers, sharedModifiersHeld),
-  );
-}
-
 function normalizeModifierKey(key: string): keyof ShortcutModifierState | null {
   switch (key) {
     case "Meta":
@@ -182,28 +145,4 @@ function normalizeModifierKey(key: string): keyof ShortcutModifierState | null {
     default:
       return null;
   }
-}
-
-export function shortcutModifierStateAfterKeyboardEvent(
-  currentState: ShortcutModifierState,
-  event: KeyboardEvent,
-): ShortcutModifierState {
-  const normalizedModifierKey = normalizeModifierKey(event.key);
-  let nextState: ShortcutModifierState;
-  if (normalizedModifierKey) {
-    nextState = {
-      ...currentState,
-      [normalizedModifierKey]: event.type === "keydown",
-    };
-  } else {
-    // Dictation paste can poison real events with metaKey=true until a physical Meta press.
-    nextState = {
-      metaKey: currentState.metaKey && event.metaKey,
-      ctrlKey: currentState.ctrlKey && event.ctrlKey,
-      altKey: currentState.altKey && event.altKey,
-      shiftKey: currentState.shiftKey && event.shiftKey,
-    };
-  }
-
-  return areShortcutModifierStatesEqual(currentState, nextState) ? currentState : nextState;
 }

@@ -13,7 +13,11 @@ Configure the default for new threads in **Settings → Threads → New threads 
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
 
-Approval requests appear as a card in the conversation. Choose **Approve** or **Decline** to let the agent continue. For an actionable approval, press `Enter` with an empty message box to approve, or send a non-empty message to decline it and redirect the agent.
+## Built-in T3 Code tool approvals
+
+In the Skofo build, Codex approvals for built-in T3 Code tools apply to the current request or session. Starting a new thread can prompt you again, even in the same project.
+
+This build ignores project approvals saved by other builds. You can remove those entries under **Settings → Tools → T3 Code tools** or, on mobile, **Settings → Threads → T3 Code tools**.
 
 ## Git push hooks below Full access
 
@@ -30,6 +34,7 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity (account-dependent; falls back to Supervised if unavailable), Muse Code, and fx. Providers without an equivalent (including OpenCode) fall back to asking.
 - **Claude**: In **Auto**, asks about actions its review leaves open (unavailable if disabled in Claude settings or by the model). In **Full access**, Claude's own settings can still require approval or block dangerous removals. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
+  Codex offers only the modes your organization's `requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not approval-policy requirements, and when Codex can't report its requirements every mode stays offered.
 - **Grok Build**: Restricted modes enable the SDK sandbox where supported. See the [Windows permission limits](./providers-grok.md#capabilities-and-limits).
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).

@@ -118,8 +118,8 @@ export function AddCodexAccountDialog({
                 description={gt`Shown in the provider list and model picker.`}
                 control={
                   <Input
-                    size="settings"
                     aria-label={gt`Account name`}
+                    dir="auto"
                     value={name}
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}
@@ -133,12 +133,12 @@ export function AddCodexAccountDialog({
         </WizardPanel>
         <WizardFooter>
           {instanceId ? (
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               <T>Finish later</T>
             </Button>
           ) : (
             <>
-              <Button variant="secondary" disabled={pending} onClick={onClose}>
+              <Button variant="outline" disabled={pending} onClick={onClose}>
                 <T>Cancel</T>
               </Button>
               <Button

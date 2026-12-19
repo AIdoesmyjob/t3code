@@ -1,11 +1,18 @@
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import {
+  useEffectEvent,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
+
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { Spinner } from "~/components/ui/spinner";
-import { delimitedColumnKinds, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+import { parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useClientSettings } from "~/hooks/useSettings";
 import { FileSurfaceFailure, FileSurfaceLoading, FileSurfaceNotice } from "./fileSurfaceChrome";
@@ -17,7 +24,6 @@ import {
 } from "./largeTextProtocol";
 import { previewFailureText } from "./previewFailureMessages";
 import VirtualTablePreview from "./VirtualTablePreview";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const FIRST_SCREEN_BYTES = 16 * 1024;
 const PREFIX_WAIT_MS = 1_000;
@@ -92,6 +98,7 @@ export default function LargeTextViewer(props: {
   const locale = useFormattingLocale();
   const countFormat = new Intl.NumberFormat(locale);
   const messages = useMessages();
+  const readMessages = useEffectEvent(() => messages);
   const [initial] = useState(() => {
     const cached = props.src === undefined ? undefined : recentFirstScreens.get(props.src);
     return cached ? firstScreenState(cached.text, props.delimiter, cached.complete) : null;
@@ -146,7 +153,7 @@ export default function LargeTextViewer(props: {
           copyPending.current?.resolve(result.text);
           copyPending.current = null;
         } else if (result.type === "error") {
-          copyPending.current?.reject(new Error(previewFailureText(result)));
+          copyPending.current?.reject(new Error(previewFailureText(result, readMessages())));
           copyPending.current = null;
           if (result.operation !== "copy") setError(result);
         } else if (result.type === "meta") {
@@ -189,12 +196,14 @@ export default function LargeTextViewer(props: {
       });
       engine.addEventListener("error", () => {
         if (controller.signal.aborted) return;
-        copyPending.current?.reject(new Error(m(msg("The text viewer stopped."))));
+        copyPending.current?.reject(new Error(readMessages()(msg("The text viewer stopped."))));
         copyPending.current = null;
         setError({
           type: "error",
           operation: "open",
-          message: m(msg("Could not load the text viewer. Close the file and try again.")),
+          message: readMessages()(
+            msg("Could not load the text viewer. Close the file and try again."),
+          ),
         });
       });
       engine.postMessage(
@@ -267,7 +276,7 @@ export default function LargeTextViewer(props: {
     return () => {
       controller.abort();
       clearTimeout(prefixTimer);
-      copyPending.current?.reject(new Error(m(msg("Preview closed."))));
+      copyPending.current?.reject(new Error(readMessages()(msg("Preview closed."))));
       copyPending.current = null;
       worker.current?.terminate();
       worker.current = null;
@@ -279,11 +288,11 @@ export default function LargeTextViewer(props: {
   const readContents = (waitForIndex: boolean) =>
     new Promise<string>((resolve, reject) => {
       if (!worker.current && !waitForIndex) {
-        reject(new Error(m(msg("The file is unavailable."))));
+        reject(new Error(messages(msg("The file is unavailable."))));
         return;
       }
       if (copyPending.current) {
-        reject(new Error(m(msg("Another copy is in progress."))));
+        reject(new Error(messages(msg("Another copy is in progress."))));
         return;
       }
       const waitingForIndex = waitForIndex && !workerReady.current;
@@ -300,7 +309,7 @@ export default function LargeTextViewer(props: {
       return;
     }
     if (session.writing || copyPending.current) {
-      toastManager.add({ type: "info", title: m(msg("Another copy is in progress.")) });
+      toastManager.add({ type: "info", title: messages(msg("Another copy is in progress.")) });
       return;
     }
 
@@ -329,7 +338,7 @@ export default function LargeTextViewer(props: {
         toastManager.add({
           type: "error",
           title: gt`Could not copy file`,
-          description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
+          description: thrownErrorMessage(cause, messages) ?? gt`Try again.`,
         });
       }
     }
@@ -350,64 +359,41 @@ export default function LargeTextViewer(props: {
     );
   if (!meta || (meta.count > 0 && !pages.has(0))) return <FileSurfaceLoading />;
   const header = props.delimiter ? pages.get(0)?.[0] : undefined;
-  const columnKinds = props.delimiter
-    ? delimitedColumnKinds(pages.get(0)?.slice(1) ?? [], meta.columns)
-    : undefined;
   const rowCount = Math.max(0, meta.count - 1);
   const columnCount = meta.count ? meta.columns : 0;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        className="order-last flex shrink-0 flex-wrap items-center gap-x-1 px-4 py-1 text-caption text-dim-foreground tabular-nums"
+        className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
         role="status"
       >
         {/* Counts appear once indexing ends; the prefix count alone would understate the file. */}
-        {meta.complete ? (
-          <Tooltip>
-            <TooltipTrigger render={<span tabIndex={0} />}>
-              {props.delimiter
-                ? gt`${plural(
-                    { count: rowCount },
-                    {
-                      one: part`${{ formatted: countFormat.format(rowCount) }} row`,
-                      other: part`${{ formatted: countFormat.format(rowCount) }} rows`,
-                    },
-                  )}`
-                : gt`${plural(
-                    { count: meta.count },
-                    {
-                      one: part`${{ formatted: countFormat.format(meta.count) }} line`,
-                      other: part`${{ formatted: countFormat.format(meta.count) }} lines`,
-                    },
-                  )}`}
-            </TooltipTrigger>
-            <TooltipPopup>
-              {props.delimiter ? (
-                <>
-                  <span className="block">
-                    {gt`${plural(
-                      { count: columnCount },
-                      {
-                        one: part`${{ formatted: countFormat.format(columnCount) }} column`,
-                        other: part`${{ formatted: countFormat.format(columnCount) }} columns`,
-                      },
-                    )}`}
-                  </span>
-                  <span className="block">
-                    {props.delimiter === "," ? gt`Comma separated` : gt`Tab separated`}
-                  </span>
-                </>
-              ) : null}
-              {meta.sizeBytes !== undefined ? (
-                <span className="block">
-                  {meta.sizeBytes === 0
-                    ? gt`0 bytes`
-                    : formatAttachmentSize(meta.sizeBytes, messages, locale)}
-                </span>
-              ) : null}
-            </TooltipPopup>
-          </Tooltip>
-        ) : null}
+        {!meta.complete
+          ? null
+          : props.delimiter
+            ? `${gt`${plural(
+                { count: rowCount },
+                {
+                  one: part`${{ formatted: countFormat.format(rowCount) }} row`,
+                  other: part`${{ formatted: countFormat.format(rowCount) }} rows`,
+                },
+              )}`} · ${gt`${plural(
+                { count: columnCount },
+                {
+                  one: part`${{ formatted: countFormat.format(columnCount) }} column`,
+                  other: part`${{ formatted: countFormat.format(columnCount) }} columns`,
+                },
+              )}`}`
+            : gt`${plural(
+                { count: meta.count },
+                {
+                  one: part`${{ formatted: countFormat.format(meta.count) }} line`,
+                  other: part`${{ formatted: countFormat.format(meta.count) }} lines`,
+                },
+              )}`}
+        {meta.complete && meta.sizeBytes !== undefined
+          ? ` · ${meta.sizeBytes === 0 ? gt`0 bytes` : formatAttachmentSize(meta.sizeBytes, messages, locale)}`
+          : null}
       </div>
       {!meta.complete ? (
         <div className="pointer-events-none absolute right-4 bottom-3 z-20">
@@ -427,7 +413,6 @@ export default function LargeTextViewer(props: {
           onCopyAll={copyAll}
           columns={meta.columns}
           header={header}
-          columnKinds={columnKinds}
           source={!props.delimiter}
           wrap={wordWrap}
           revealLine={meta.complete ? (props.revealLine ?? null) : null}
@@ -440,7 +425,7 @@ export default function LargeTextViewer(props: {
           }}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center p-6 text-meta text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
           <T>This file is empty.</T>
         </div>
       )}

@@ -2,50 +2,21 @@ import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contra
 
 import { useThreadPopoutStore } from "./threadPopoutStore";
 
-/** What the host shows: the message, plus the caller's explicit title and action label. */
-type ConfirmDialogRequest = {
+type Confirmation = {
   readonly message: string;
   readonly variant: ConfirmDialogVariant;
-  readonly title?: string | undefined;
-  readonly confirmLabel?: string | undefined;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
-  readonly deleteIcon?: true | undefined;
 };
 
-export type ConfirmDialogState =
+type ConfirmDialogState =
   | { readonly status: "idle" }
-  | ({ readonly status: "confirming" } & ConfirmDialogRequest)
-  | ({ readonly status: "closing" } & ConfirmDialogRequest);
-
-type PendingConfirmation = ConfirmDialogRequest & {
-  readonly resolve: (confirmed: boolean) => void;
-};
-
-function requestOf(confirmation: ConfirmDialogRequest): ConfirmDialogRequest {
-  return {
-    message: confirmation.message,
-    variant: confirmation.variant,
-    title: confirmation.title,
-    confirmLabel: confirmation.confirmLabel,
-    initialFocus: confirmation.initialFocus,
-    deleteIcon: confirmation.deleteIcon,
-  };
-}
-
-// The options type is shared with desktop IPC, so a delete confirm is marked here instead.
-const deleteConfirmOptions = new WeakSet<ConfirmDialogOptions>();
-
-/** Marks a destructive confirm as a delete, so its button carries the trash icon. */
-export function deleteConfirm(options: ConfirmDialogOptions): ConfirmDialogOptions {
-  deleteConfirmOptions.add(options);
-  return options;
-}
+  | (Confirmation & { readonly status: "confirming" | "closing" });
 
 const idleState: ConfirmDialogState = { status: "idle" };
 
 function createConfirmDialogQueue() {
   let state: ConfirmDialogState = idleState;
-  const pending: Array<PendingConfirmation> = [];
+  const pending: Array<Confirmation & { resolve: (confirmed: boolean) => void }> = [];
   const listeners = new Set<() => void>();
 
   function publish(next: ConfirmDialogState) {
@@ -56,7 +27,8 @@ function createConfirmDialogQueue() {
   function showNext() {
     const next = pending[0];
     if (!next) return publish(idleState);
-    publish({ status: "confirming", ...requestOf(next) });
+    const { message, variant, initialFocus } = next;
+    publish({ status: "confirming", message, variant, initialFocus });
   }
 
   function reset() {
@@ -80,9 +52,6 @@ function createConfirmDialogQueue() {
           message,
           variant: options?.variant ?? "default",
           initialFocus: options?.initialFocus,
-          title: options?.title,
-          confirmLabel: options?.confirmLabel,
-          deleteIcon: options && deleteConfirmOptions.has(options) ? true : undefined,
           resolve,
         });
         if (state.status === "idle") showNext();

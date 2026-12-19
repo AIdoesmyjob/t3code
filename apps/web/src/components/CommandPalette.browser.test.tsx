@@ -45,7 +45,8 @@ vi.mock("../hooks/useHandleNewThread", async (original) => {
 vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => entities.projects,
-  useVisibleThreadShells: () => entities.threads,
+  usePaletteThreadShells: () => entities.threads,
+  readVisibleThreadShells: () => entities.threads,
 }));
 
 function setup(state: Partial<typeof entities> = {}) {
@@ -154,8 +155,7 @@ describe("CommandPalette open intents", () => {
     openCommandPalette({ open: "new-thread-in" });
     await userEvent.fill(page.getByPlaceholder("Search..."), "li");
     await expect.element(page.getByRole("option", { name: /server/ })).not.toBeInTheDocument();
-    // The redesign draws each key of the shortcut as its own badge, without the "+".
-    await expect.element(page.getByRole("option", { name: /lima/ })).toMatchTextContent(/Ctrl1$/);
+    await expect.element(page.getByRole("option", { name: /lima/ })).toMatchTextContent("Ctrl1");
     await userEvent.keyboard("{Control>}1{/Control}");
 
     await vi.waitFor(() =>
@@ -203,8 +203,8 @@ describe("CommandPalette open intents", () => {
 
     openCommandPalette({ query: "Scratchpad" });
 
-    // Skofo: the redesign's subtitle keeps the machine in its details, which name the row.
-    const option = page.getByRole("option", { name: /Scratchpad investigation.*Remote/ });
+    const option = page.getByRole("option", { name: /Scratchpad investigation/ });
     await expect.element(option).toBeVisible();
+    await expect.element(option.getByText("Remote")).toBeVisible();
   });
 });

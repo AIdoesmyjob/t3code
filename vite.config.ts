@@ -1,7 +1,5 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Config load checks the debt-ceiling files exist before any Effect runtime exists.
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
-import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
@@ -46,25 +44,6 @@ const ownedTestProjects = await (async () => {
 })();
 const includesTestProject = (project: string) => ownedTestProjects?.has(project) ?? true;
 const cachedInclude = await cachedTestInclude();
-
-/** Debt ceilings for files that still exist, so a branch deleting a file can't break the config. */
-const existingCeilings = <Entry>(ceilings: Record<string, Entry>) =>
-  Object.entries(ceilings).filter(([file]) =>
-    NodeFS.existsSync(NodeURL.fileURLToPath(new URL(file, import.meta.url))),
-  );
-
-/** Per-file debt ceilings for the design-system rules, generated into lint-ceilings.json. */
-const lintCeilings: Record<string, Record<string, number | Array<string>>> = JSON.parse(
-  NodeFS.readFileSync(new URL("./lint-ceilings.json", import.meta.url), "utf8"),
-);
-const generatedCeilings = (rule: string) =>
-  existingCeilings(lintCeilings[rule] ?? {}).map(([file, entry]) => {
-    const options: ["error", { maxOccurrences: number } | { allowed: Array<string> }] = [
-      "error",
-      typeof entry === "number" ? { maxOccurrences: entry } : { allowed: entry },
-    ];
-    return { files: [file], rules: { [rule]: options } };
-  });
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -295,11 +274,51 @@ const EFFECT_RULES = {
   "effecttsgo/yield-in-call-argument": "off",
 } as const;
 
+export const lintIgnorePatterns = [
+  ".repos",
+  ".repos/**",
+  "infra/task-cache/vendor/**",
+  "dist",
+  "dist-electron",
+  "node_modules",
+  "pnpm-lock.yaml",
+  "*.tsbuildinfo",
+  "**/routeTree.gen.ts",
+  "**/*.graphql.ts",
+  "packages/source-control-github/schema/**",
+  "apps/server/schema/**",
+  "apps/mobile/android/**",
+  "apps/mobile/ios/**",
+  "apps/mobile/uniwind-types.d.ts",
+  // These re-export nitrogen output, which exists only after a native prepare.
+  "apps/mobile-nitro/Modules/**/*.nitro.ts",
+];
+
+// Registered always so a disable comment for intentional English counts as used.
+// `vp run i18n:untranslated` runs it alone through vite.i18n-audit.config.ts.
+export const untranslatedCopy = {
+  files: [
+    "apps/web/src/**",
+    "apps/mobile/src/**",
+    "apps/mobile-nitro/src/**",
+    "packages/client-runtime/src/**",
+  ],
+  excludeFiles: [
+    "**/*.{test,spec,story,bench}.{ts,tsx}",
+    "**/{test,testkit,testing,fixtures}/**",
+    "**/*.test-fixtures.ts",
+    "**/{test-fixtures,*TestFixtures}.ts",
+    "apps/mobile/src/features/development/**",
+    "packages/client-runtime/src/rpc/**",
+  ],
+  rules: { "t3code/no-untranslated-copy": "error" as const },
+};
+
 export default defineConfig({
   run: {
     cache: taskCacheConfig,
     tasks: {
-      ...cachedTestTasks(process.env.T3_CACHED_TESTS),
+      ...cachedTestTasks(process.env.T3_CACHED_TESTS_FILE),
     },
   },
   resolve: {
@@ -342,6 +361,7 @@ export default defineConfig({
         new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
       ),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
+      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
     ],
     ...(isRepoRootTestRun
       ? {
@@ -408,25 +428,7 @@ export default defineConfig({
     ],
   },
   lint: {
-    ignorePatterns: [
-      ".repos",
-      ".repos/**",
-      "infra/task-cache/vendor/**",
-      "dist",
-      "dist-electron",
-      "node_modules",
-      "pnpm-lock.yaml",
-      "*.tsbuildinfo",
-      "**/routeTree.gen.ts",
-      "**/*.graphql.ts",
-      "packages/source-control-github/schema/**",
-      "apps/server/schema/**",
-      "apps/mobile/android/**",
-      "apps/mobile/ios/**",
-      "apps/mobile/uniwind-types.d.ts",
-      // These re-export nitrogen output, which exists only after a native prepare.
-      "apps/mobile-nitro/Modules/**/*.nitro.ts",
-    ],
+    ignorePatterns: lintIgnorePatterns,
     plugins: [
       "eslint",
       "oxc",
@@ -547,7 +549,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,story,testkit}.{ts,tsx}",
-          "**/{test,tests,testkit,testing,fixtures,integration}/**",
+          "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
         rules: { "t3code/prefer-effect-fn": "off" },
@@ -555,7 +557,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,testkit}.{ts,tsx}",
-          "**/{test,tests,testkit,testing,fixtures,integration}/**",
+          "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
         rules: { "effecttsgo/effect-fn-opportunity": "off" },
@@ -571,7 +573,12 @@ export default defineConfig({
       },
       {
         // The clients have no Effect platform layer to supply these.
-        files: ["apps/web/**", "apps/mobile/**", "apps/mobile-nitro/**"],
+        files: [
+          "apps/web/**",
+          "apps/mobile/**",
+          "apps/mobile-nitro/**",
+          "packages/terminal-ghostty/**",
+        ],
         rules: {
           "effecttsgo/global-console": "off",
           "effecttsgo/global-date": "off",
@@ -590,10 +597,10 @@ export default defineConfig({
         rules: { "effecttsgo/node-builtin-import": "off" },
       },
       {
-        // Ban vi.mock / vi.doMock / Layer.mock in all new tests and story helpers; ratchet down the legacy allowlist as suites migrate to Story / scenarios.
+        // Ban vi.mock / vi.doMock / Layer.mock / Proxy doubles / hand-rolled stub bags in tests and testkits; ratchet down the legacy allowlist as suites migrate to Story / scenarios.
         files: [
-          "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-          "apps/server/src/orchestration-v2/story/**/*.{ts,tsx}",
+          "**/*.{test,spec,story,testkit}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+          "**/testkit/**/*.{ts,tsx}",
         ],
         excludeFiles: legacyMockSoupAllowlist,
         rules: { "t3code/no-mock-soup-in-tests": "error" },
@@ -615,47 +622,6 @@ export default defineConfig({
       {
         files: ["apps/**/src/**", "packages/**/src/**"],
         rules: { "t3code/no-dom-test-environment": "error" },
-      },
-      {
-        files: ["apps/web/src/**", "apps/mobile/src/**"],
-        rules: { "t3code/no-spaced-caps": "error" },
-      },
-      {
-        files: ["apps/web/src/**"],
-        rules: { "t3code/no-dot-separated-text": "error" },
-      },
-      {
-        // A <button>, <a> or <input> with appearance classes is a hand-built control that
-        // skips the components/ui variants; shadcn/no-restyle cannot see it because it only
-        // checks ui components. components/ui builds the primitives from raw elements.
-        files: ["apps/web/src/**"],
-        excludeFiles: ["apps/web/src/components/ui/**"],
-        rules: { "t3code/no-styled-raw-controls": "error" },
-      },
-      {
-        // Type comes from the seven roles (text-title … text-micro, or <Text>), not
-        // Tailwind's size and weight scale. components/ui defines the roles' users,
-        // tests assert on markup, and the catalog demos raw classes on purpose.
-        files: ["apps/web/src/**"],
-        excludeFiles: [
-          "apps/web/src/components/ui/**",
-          "apps/web/src/components/design-system/**",
-          "apps/web/src/**/*.test.{ts,tsx}",
-        ],
-        rules: { "t3code/no-raw-type-classes": "error" },
-      },
-      {
-        // Surfaces come from the surface-* utilities and radius tokens, not hand-built
-        // bg, border, rounded and shadow classes that the surface styles cannot repaint.
-        // components/ui is included, so a feature look moved into a variant still counts.
-        files: ["apps/web/src/**"],
-        excludeFiles: ["apps/web/src/**/*.test.{ts,tsx}"],
-        rules: { "t3code/no-raw-surface": "error" },
-      },
-      {
-        files: ["apps/web/src/components/ui/**"],
-        excludeFiles: ["apps/web/src/**/*.test.{ts,tsx}"],
-        rules: { "t3code/no-new-ui-variants": "error" },
       },
       {
         files: ["packages/client-runtime/src/state/**", "apps/{web,mobile,desktop}/src/**"],
@@ -901,25 +867,7 @@ export default defineConfig({
           ],
         },
       },
-      // Registered always so a disable comment for intentional English counts as used.
-      // `vp run i18n:untranslated` counts what it flags.
-      {
-        files: [
-          "apps/web/src/**",
-          "apps/mobile/src/**",
-          "apps/mobile-nitro/src/**",
-          "packages/client-runtime/src/**",
-        ],
-        excludeFiles: [
-          "**/*.{test,spec,story,bench}.{ts,tsx}",
-          "**/{test,testkit,testing,fixtures}/**",
-          "**/*.test-fixtures.ts",
-          "**/{test-fixtures,*TestFixtures}.ts",
-          "apps/mobile/src/features/development/**",
-          "packages/client-runtime/src/rpc/**",
-        ],
-        rules: { "t3code/no-untranslated-copy": "error" },
-      },
+      untranslatedCopy,
       {
         // React Compiler owns memoization; upstream rules do not ban redundant useMemo/useCallback.
         files: ["apps/web/src/**/*.{ts,tsx}"],
@@ -988,7 +936,7 @@ export default defineConfig({
           "apps/mobile/src/features/threads/ThreadFeed.tsx",
           "apps/mobile/src/features/threads/ThreadQueueControl.tsx",
           "apps/mobile/src/features/review/ReviewCommentCard.tsx",
-          "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
+          "apps/mobile/src/features/threads/thread-list-items.tsx",
           "apps/mobile/src/components/ui/SecretTextInput.android.tsx",
           "apps/mobile/src/lib/useMobileNavigationTheme.ts",
           "apps/mobile/src/native/T3ComposerEditor.ios.tsx",
@@ -1000,12 +948,6 @@ export default defineConfig({
           "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
         },
       },
-      // Design-system debt: each file's count must equal its ceiling. `vp run lint:ceilings`
-      // lowers them after a fix; never raise one or add a file to pass lint.
-      ...generatedCeilings("t3code/no-styled-raw-controls"),
-      ...generatedCeilings("t3code/no-raw-type-classes"),
-      ...generatedCeilings("t3code/no-raw-surface"),
-      ...generatedCeilings("t3code/no-new-ui-variants"),
     ],
     options: {
       reportUnusedDisableDirectives: "error",

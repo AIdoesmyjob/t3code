@@ -159,7 +159,7 @@ export function AddUsageLimitSourceDialog({
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button
-            variant="secondary"
+            variant="outline"
             onClick={() => {
               reset();
               onOpenChange(false);

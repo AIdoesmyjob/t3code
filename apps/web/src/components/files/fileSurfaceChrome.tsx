@@ -1,4 +1,3 @@
-import { FileWarning, RotateCw } from "lucide-react";
 import {
   useEffect,
   useState,
@@ -7,44 +6,31 @@ import {
 } from "react";
 import { readFilePreviewSize } from "@t3tools/client-runtime/file-preview";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 
 import { T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/components/ui/empty";
-
 import { Spinner } from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
 import { Toggle } from "~/components/ui/toggle";
-import { Toggle as ToggleGroupItem, ToggleGroup } from "~/components/ui/toggle-group";
 import { DIFF_SURFACE_THEME_UNSAFE_CSS } from "~/lib/diffRendering";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export const FILE_SURFACE_SUBHEADER_CLASS =
-  "flex h-10 min-h-10 shrink-0 items-center gap-2 border-b border-divider bg-background ps-4 pe-3 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-divider";
+  "flex h-10 min-h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background px-3 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent";
 
 export const FILE_LINK_REVEAL_ATTRIBUTE = "data-file-link-reveal";
 
 export const FILE_LINK_REVEAL_UNSAFE_CSS = `
   ${DIFF_SURFACE_THEME_UNSAFE_CSS}
 
-  :host {
-    --code-background: var(--code-surface, var(--background));
-  }
-
   diffs-container {
-    --diffs-bg: var(--code-surface, var(--background)) !important;
-    --diffs-light-bg: var(--code-surface, var(--background)) !important;
-    --diffs-dark-bg: var(--code-surface, var(--background)) !important;
-    background-color: var(--code-surface, var(--background)) !important;
+    --diffs-bg: var(--code-background, var(--background)) !important;
+    --diffs-light-bg: var(--code-background, var(--background)) !important;
+    --diffs-dark-bg: var(--code-background, var(--background)) !important;
+    background-color: var(--code-background, var(--background)) !important;
     color: var(--code-foreground, var(--foreground)) !important;
   }
 
@@ -130,63 +116,6 @@ export function FileSurfaceAction(props: {
   );
 }
 
-export type FileRenderedMode = "markdown" | "mermaid" | "html" | "table";
-
-/**
- * The Preview/Source switch for files that have a rendered view. Workspace
- * files and attachments share it so both headers read the same.
- */
-export function FileRenderedViewToggle(props: {
-  readonly mode: FileRenderedMode;
-  readonly rendered: boolean;
-  readonly onRenderedChange: (rendered: boolean) => void;
-}) {
-  const gt = useGT();
-  const { mode } = props;
-  return (
-    <ToggleGroup
-      aria-label={gt`File view`}
-      className="shrink-0"
-      value={[props.rendered ? "rendered" : "source"]}
-      onValueChange={(value) => {
-        const next = value[0];
-        if (next === "rendered" || next === "source") props.onRenderedChange(next === "rendered");
-      }}
-    >
-      <ToggleGroupItem
-        aria-label={
-          mode === "mermaid"
-            ? gt`Show rendered diagram`
-            : mode === "markdown"
-              ? gt`Show rendered markdown`
-              : mode === "table"
-                ? gt`Show table`
-                : gt`Show rendered page`
-        }
-        value="rendered"
-      >
-        {mode === "table"
-          ? gt({ context: "view mode, rendered table" })`Table`
-          : gt({ context: "view mode, rendered file" })`Preview`}
-      </ToggleGroupItem>
-      <ToggleGroupItem
-        aria-label={
-          mode === "mermaid"
-            ? gt`Show Mermaid source`
-            : mode === "markdown"
-              ? gt`Show markdown source`
-              : mode === "table"
-                ? gt`Show source`
-                : gt`Show HTML source`
-        }
-        value="source"
-      >
-        {gt({ context: "view mode, file source" })`Source`}
-      </ToggleGroupItem>
-    </ToggleGroup>
-  );
-}
-
 export function FileSurfaceNotice(props: { readonly children: ReactNode }) {
   return (
     <div
@@ -214,32 +143,6 @@ export function FileSurfaceLoading(props: { readonly className?: string }) {
   );
 }
 
-/**
- * A centered state for a file surface with nothing to show: an empty tree, no
- * search matches, a file without a preview, or a failed read. Same icon disc and
- * title as the browser's empty and unreachable states.
- */
-export function FileSurfaceState(props: {
-  readonly icon: ReactNode;
-  readonly title: string;
-  readonly description?: ReactNode;
-  readonly action?: ReactNode;
-  readonly role?: "status" | "alert";
-}) {
-  return (
-    <Empty size="compact" role={props.role ?? "status"} className="min-h-0">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{props.icon}</EmptyMedia>
-        <EmptyTitle>{props.title}</EmptyTitle>
-        {props.description ? (
-          <EmptyDescription className="break-words">{props.description}</EmptyDescription>
-        ) : null}
-      </EmptyHeader>
-      {props.action ? <EmptyContent>{props.action}</EmptyContent> : null}
-    </Empty>
-  );
-}
-
 interface FileDownloadSize {
   readonly src?: string | undefined;
   readonly sizeBytes?: number | undefined;
@@ -260,55 +163,42 @@ function FilePreviewDownloadSize({ src, sizeBytes }: FileDownloadSize) {
   }, [src, sizeBytes]);
   const size = (sizeBytes || headerSize) ?? 0;
   return size > 0 ? (
-    <p className="mt-1 tabular-nums">{formatAttachmentSize(size, messages, locale)}</p>
+    <p className="text-muted-foreground tabular-nums">
+      {formatAttachmentSize(size, messages, locale)}
+    </p>
   ) : null;
 }
 
 export function FileSurfaceFailure(props: {
-  readonly message: ReactNode;
-  readonly title?: string;
+  readonly message: string;
   readonly onRetry?: (() => void) | undefined;
   readonly onLoadAnyway?: (() => void) | undefined;
   readonly downloadSize?: FileDownloadSize | undefined;
   readonly actions?: ReactNode;
 }) {
-  const gt = useGT();
   const action = props.onLoadAnyway ?? props.onRetry;
   return (
-    <FileSurfaceState
+    <div
       role="alert"
-      icon={<FileWarning />}
-      title={props.title ?? gt`Can't open this file`}
-      description={
-        props.onLoadAnyway && props.downloadSize ? (
-          <>
-            <p>{props.message}</p>
-            <FilePreviewDownloadSize key={props.downloadSize.src} {...props.downloadSize} />
-          </>
-        ) : (
-          props.message
-        )
-      }
-      action={
-        action || props.actions ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {action ? (
-              <Button type="button" variant="secondary" size="sm" onClick={action}>
-                {props.onLoadAnyway ? (
-                  <T>Load anyway</T>
-                ) : (
-                  <>
-                    <RotateCw />
-                    <T>Try again</T>
-                  </>
-                )}
-              </Button>
-            ) : null}
-            {props.actions}
-          </div>
-        ) : undefined
-      }
-    />
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-xs leading-relaxed"
+    >
+      <div className="space-y-1">
+        <p className="text-destructive">{props.message}</p>
+        {props.onLoadAnyway && props.downloadSize ? (
+          <FilePreviewDownloadSize key={props.downloadSize.src} {...props.downloadSize} />
+        ) : null}
+      </div>
+      {action || props.actions ? (
+        <div className="flex items-center gap-1">
+          {action ? (
+            <Button type="button" size="xs" variant="outline" onClick={action}>
+              {props.onLoadAnyway ? <T>Load anyway</T> : <T>Try again</T>}
+            </Button>
+          ) : null}
+          {props.actions}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -317,10 +207,10 @@ export function isScopedSelectAllEvent(event: ReactKeyboardEvent<HTMLElement>) {
   const mac = isMacPlatform(navigator.platform);
   // React bubbles keys from portaled children (the image dialog) through this surface.
   return (
-    event.key.toLowerCase() === "a" &&
     (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
     !event.shiftKey &&
     !event.altKey &&
+    resolveEventKeys(event).has("a") &&
     isElementOfAnyWindow(event.target) &&
     event.currentTarget.contains(event.target)
   );

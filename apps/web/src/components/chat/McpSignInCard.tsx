@@ -1,5 +1,4 @@
 import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts";
-import { formatMcpServerDisplayName } from "@t3tools/client-runtime/work-log/presentation";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -32,7 +31,7 @@ export function McpSignInCard({
   readonly noticeAt: number;
 }) {
   const gt = useGT();
-  const displayServer = formatMcpServerDisplayName(server);
+  const m = useMessages();
   const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
   const signedInHere = useAtomValue(
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
@@ -40,7 +39,7 @@ export function McpSignInCard({
   // The icon and address Settings → Tools shows; absent for a server only the agent configures.
   const gateway = useEnvironmentQuery(
     serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
-    useMessages(),
+    m,
   ).data;
   const listed = gateway?.servers.find((candidate) => candidate.name === server);
   // Another client may have signed T3 in. That grant serves this thread only through the gateway.
@@ -49,17 +48,17 @@ export function McpSignInCard({
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
   const input = { threadId, providerThreadId, server };
   const { begin, dialog } = useMcpSignInDialog({
-    server: displayServer,
+    server,
     start: async () => {
       const result = await start({ environmentId, input });
       return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
         : { ok: true, value: result.value.authorizationUrl };
     },
     complete: async (callbackUrl) => {
       const result = await complete({ environmentId, input: { ...input, callbackUrl } });
       return result._tag === "Failure"
-        ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
+        ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
         : { ok: true, value: result.value };
     },
   });
@@ -71,17 +70,11 @@ export function McpSignInCard({
         data-v2-item-type="system_notice"
         icon={icon}
         label={
-          <span
-            className={
-              signedIn
-                ? "flex min-w-0 items-center gap-1.5 text-body text-muted-foreground"
-                : "flex min-w-0 items-center gap-1.5 text-body text-foreground"
-            }
-          >
+          <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
             <span className="truncate">
               {signedIn
-                ? gt`Signed in to ${{ server: displayServer }}`
-                : gt`${{ server: displayServer }} needs a sign-in in T3 Code`}
+                ? gt`Signed in to ${{ server }}`
+                : gt`${{ server }} needs a sign-in in T3 Code`}
             </span>
             {signedIn ? (
               <CheckIcon aria-hidden className="size-3.5 shrink-0 text-success-foreground" />
@@ -97,25 +90,25 @@ export function McpSignInCard({
   return (
     <div
       data-v2-item-type="system_notice"
-      className="my-1.5 flex min-w-0 flex-col gap-2.5 rounded-card surface-panel p-3 text-meta"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
     >
-      <div className="flex min-w-0 items-start gap-2">
-        <McpServerIcon icon={listed?.icon} className="mt-0.5 size-4" />
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="min-w-0 text-label text-foreground wrap-break-word">
-            {gt`Sign in to ${{ server: displayServer }}`}
-          </span>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background">
+          <McpServerIcon icon={listed?.icon} className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="truncate text-sm font-medium text-foreground">
+            {gt`Sign in to ${{ server }}`}
+          </p>
           {listed?.summary ? (
-            <span className="min-w-0 truncate text-meta text-muted-foreground">
-              {listed.summary}
-            </span>
+            <p className="truncate text-xs text-muted-foreground">{listed.summary}</p>
           ) : null}
         </div>
-        <Button type="button" size="sm" className="ms-auto shrink-0" onClick={() => void begin()}>
+        <Button type="button" size="xs" className="shrink-0" onClick={() => void begin()}>
           <T>Sign in</T>
         </Button>
       </div>
-      <p className="text-body text-foreground">
+      <p className="text-sm text-muted-foreground">
         <T>The agent needs this sign-in to use the server. You'll finish it in your browser.</T>
       </p>
       {dialog}

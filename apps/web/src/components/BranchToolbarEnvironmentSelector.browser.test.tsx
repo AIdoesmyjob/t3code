@@ -7,11 +7,9 @@ const mocks = vi.hoisted(() => ({
   setPinnedSpy: vi.fn<(input: { environmentId: EnvironmentId; pinned: boolean }) => void>(),
 }));
 
-vi.mock(import("~/state/server"), async (importOriginal) => {
-  const actual = await importOriginal();
+vi.mock(import("~/state/server"), async () => {
   const { Atom } = await import("effect/reactivity");
   return {
-    ...actual,
     primaryServerKeybindingsAtom: Atom.make([
       {
         command: "thread.pin",
@@ -28,16 +26,13 @@ vi.mock(import("~/state/server"), async (importOriginal) => {
   } as never;
 });
 
-vi.mock(import("~/connection/catalog"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    environmentCatalog: {
-      ...actual.environmentCatalog,
-      setPinned: {},
-    },
-  } as never;
-});
+vi.mock(
+  import("~/connection/catalog"),
+  () =>
+    ({
+      environmentCatalog: { setPinned: {} },
+    }) as never,
+);
 
 vi.mock(import("~/state/use-atom-command"), () => ({
   useAtomCommand: (() => async (input: { environmentId: EnvironmentId; pinned: boolean }) => {
@@ -49,7 +44,7 @@ vi.mock(import("~/state/use-atom-command"), () => ({
 import "~/index.css";
 import { render } from "../../test/render";
 import type { EnvironmentOption } from "./BranchToolbar.logic";
-import { RunContextSelector } from "./BranchToolbar";
+import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 
 const PRIMARY = EnvironmentId.make("env-primary");
 const STUDIO = EnvironmentId.make("env-studio");
@@ -102,26 +97,11 @@ function SelectorHarness({
     });
 
   return (
-    <RunContextSelector
-      displayMode="panel"
-      workspaceRoot="/repo"
-      forceNewWorktree={false}
-      offersWorkspaceModes={false}
+    <BranchToolbarEnvironmentSelector
       envLocked={false}
-      envModeLocked={false}
       environmentId={PRIMARY}
       availableEnvironments={availableEnvironments}
-      showEnvironmentPicker
-      showEnvironmentIndicator
       onEnvironmentChange={onEnvironmentChange}
-      effectiveEnvMode="local"
-      activeWorktreePath={null}
-      onEnvModeChange={() => {}}
-      previousWorktreeLabel={null}
-      previousWorktreeBranch={null}
-      onUsePreviousWorktree={() => {}}
-      addTargets={[]}
-      onAddToMachine={() => {}}
     />
   );
 }
@@ -136,17 +116,17 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
     { router: false },
   );
 
-  const trigger = screen.getByRole("button");
+  const trigger = screen.getByRole("combobox", { name: "Run on" });
   await trigger.click();
 
   const optionLabels = () =>
     page
-      .getByRole("menuitemradio")
+      .getByRole("option")
       .elements()
       .map((element) => element.textContent?.trim());
 
   await expect.poll(optionLabels).toEqual(["VPS", "This machine", "Studio"]);
-  expect(document.querySelectorAll('[data-slot="menu-separator"]')).toHaveLength(1);
+  expect(document.querySelectorAll('[data-slot="select-separator"]')).toHaveLength(1);
 
   const pinStudio = document.querySelector<HTMLButtonElement>('button[title^="Pin Studio"]');
   expect(pinStudio).not.toBeNull();
@@ -160,16 +140,17 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
   await trigger.click();
 
   await expect.poll(optionLabels).toEqual(["Studio", "VPS", "This machine"]);
-  expect(document.querySelectorAll('[data-slot="menu-separator"]')).toHaveLength(1);
+  expect(document.querySelectorAll('[data-slot="select-separator"]')).toHaveLength(1);
 
   // Keyboard users can toggle pin on the highlighted row using the thread.pin shortcut.
-  await userEvent.keyboard("{ArrowDown}");
+  // Base UI focuses the highlighted row a moment after opening; keys sent before that only move focus.
+  await expect.element(page.getByRole("option", { name: "This machine" })).toHaveFocus();
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Studio" }))
+    .element(page.getByRole("option", { name: "This machine" }))
     .toHaveAttribute("data-highlighted", "");
-  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowUp}");
   await expect
-    .element(page.getByRole("menuitemradio", { name: "VPS" }))
+    .element(page.getByRole("option", { name: "VPS" }))
     .toHaveAttribute("data-highlighted", "");
   await userEvent.keyboard("{Alt>}{Shift>}p{/Shift}{/Alt}");
   expect(mocks.setPinnedSpy).toHaveBeenLastCalledWith({ environmentId: VPS, pinned: false });

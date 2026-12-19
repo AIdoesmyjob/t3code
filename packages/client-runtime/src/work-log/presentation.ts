@@ -17,14 +17,15 @@ import {
   type T3McpToolSummaryAction,
 } from "@t3tools/shared/t3McpToolPresentation";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
+import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { formatTokens } from "@t3tools/shared/usageFormat";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
   classifyToolActivity,
   collectToolFilePaths,
+  fileChangeOperation,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivity";
 import { toolOutputIndicatesFailure } from "@t3tools/shared/toolOutput";
@@ -35,7 +36,7 @@ import {
   t3ToolResultIndicatesFailure,
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import type { M } from "gt-i18n";
 
@@ -67,52 +68,31 @@ type CompactionLabelItem = Pick<
 
 export function contextCompactionTokenCounts(
   item: CompactionLabelItem,
+  locale?: string,
 ): { readonly before: string; readonly after: string } | null {
   if (
-    isOrchestrationV2WorkActive(item.status) ||
-    item.status === "failed" ||
-    item.status === "cancelled" ||
-    item.status === "interrupted" ||
+    item.status === "running" ||
     item.beforeTokenCount === undefined ||
     item.afterTokenCount === undefined
   ) {
     return null;
   }
-  return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
+  return {
+    before: formatTokens(item.beforeTokenCount, locale),
+    after: formatTokens(item.afterTokenCount, locale),
+  };
 }
 
-export function formatMcpServerDisplayName(server: string): string {
-  const trimmed = server.trim();
-  const pluginScoped = /^plugin:[^:]+:([^:\s].*)$/.exec(trimmed);
-  if (pluginScoped?.[1]) return pluginScoped[1].trim();
-  const pluginBare = /^plugin:([^:\s][^:]*)$/.exec(trimmed);
-  if (pluginBare?.[1]) return pluginBare[1].trim();
-  return trimmed;
-}
-
-const INLINE_PLUGIN_MCP_SERVER_RE = /\bplugin:[^\s:"'`,;()[\]{}]+:([^\s:"'`,;()[\]{}]+)/g;
-
-export function formatSystemNoticeDisplayText(
-  message: string,
-  mcpSignIn?: { readonly server: string } | undefined,
+export function contextCompactionLabel(
+  item: CompactionLabelItem,
+  resolve: M = mSource,
+  locale?: string,
 ): string {
-  let formatted = message;
-  const server = mcpSignIn?.server;
-  if (server) {
-    const displayName = formatMcpServerDisplayName(server);
-    if (displayName && displayName !== server) {
-      formatted = formatted.replaceAll(server, displayName);
-    }
-  }
-  return formatted.replace(INLINE_PLUGIN_MCP_SERVER_RE, "$1");
-}
-
-export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
   if (item.status === "cancelled" || item.status === "interrupted")
     return resolve(msg("Context compaction stopped"));
   if (isOrchestrationV2WorkActive(item.status)) return resolve(msg("Compacting context"));
-  const tokens = contextCompactionTokenCounts(item);
+  const tokens = contextCompactionTokenCounts(item, locale);
   return tokens
     ? resolve(
         msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
@@ -285,16 +265,35 @@ function resolveT3McpToolPresentation(
 }
 
 export function liveActivityToolStatus(status: string | undefined, presentTense: boolean) {
-  if (status === "failed" || status === "declined" || status === "stopped" || status === "idle") {
+  if (
+    status === "completed" ||
+    status === "failed" ||
+    status === "declined" ||
+    status === "stopped" ||
+    status === "idle"
+  ) {
     return status;
   }
   if (presentTense || status === "inProgress") return "inProgress";
   return "completed";
 }
 
+export function workEntryCommandDescription(entry: WorkLogPresentationEntry, resolve: M) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "command_execution") return undefined;
+  const label = item.description?.trim();
+  if (!label) return undefined;
+  const status = entry.toolLifecycleStatus;
+  if (status === "declined") return resolve(msg`Declined · ${{ label }}`);
+  if (status === "stopped") return resolve(msg`Stopped · ${{ label }}`);
+  if (status === "inProgress") return resolve(msg`Running · ${{ label }}`);
+  if (workEntryDisplayIndicatesToolFailure(entry)) return resolve(msg`Failed · ${{ label }}`);
+  return label;
+}
+
 export function genericCommandStatusLabel(
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return resolve(
     status === "inProgress"
@@ -317,7 +316,7 @@ export function commandlessCommandLabel(
     "itemType" | "command" | "toolTitle" | "label" | "structuredPayload"
   >,
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (entry.itemType !== "command_execution" || entry.command?.trim()) return null;
   // The provider's own title, before a client substitutes its translated fallback.
@@ -335,7 +334,7 @@ export function resolveWorkEntryToolPresentation(
     "label" | "toolTitle" | "toolData" | "toolLifecycleStatus" | "structuredPayload"
   >,
   fallbackStatus?: "inProgress" | "completed",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const definition = resolveT3McpToolDefinition(
     workEntryToolName(entry),
@@ -437,6 +436,12 @@ export function workEntryDisplayIndicatesToolFailure(entry: WorkLogPresentationE
   ));
 }
 
+export function isCommandCompletion(item: OrchestrationV2TurnItem | undefined): boolean {
+  return (
+    item?.type === "notification" && item.source.kind === "command" && item.outcome === "completed"
+  );
+}
+
 export function workEntryIsFoldableTrailingActivity(entry: WorkLogPresentationEntry): boolean {
   return entry.toolLifecycleStatus !== "inProgress" && !workEntryDisplayIndicatesToolFailure(entry);
 }
@@ -464,6 +469,38 @@ function workLogEntryIsLocalCodeSearch(entry: WorkLogPresentationEntry): boolean
     (entry.itemType === "web_search" &&
       /\bgrep\b/i.test(normalizeCompactToolLabel(entry.toolTitle ?? entry.label)))
   );
+}
+
+export function workEntryFileAction(entry: WorkLogPresentationEntry) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "file_change") return undefined;
+  const action = fileChangeOperation(item);
+  return action === "create" || action === "edit" ? action : undefined;
+}
+
+export function workEntryFileLabel(
+  entry: WorkLogPresentationEntry,
+  resolve: M,
+  label = entry.changedFiles?.[0],
+): string | undefined {
+  const action = workEntryFileAction(entry);
+  if (!action || !label) return undefined;
+  const status = entry.toolLifecycleStatus;
+  if (status === "declined") return resolve(msg`Declined · ${{ path: label }}`);
+  if (status === "stopped") return resolve(msg`Stopped · ${{ path: label }}`);
+  if (status === "failed")
+    return action === "create"
+      ? resolve(msg`Failed to create ${{ label }}`)
+      : resolve(msg`Failed to edit ${{ label }}`);
+  if (status === "inProgress")
+    return action === "create"
+      ? resolve(msg`Creating ${{ label }}`)
+      : resolve(msg`Editing ${{ label }}`);
+  if (status === "completed")
+    return action === "create"
+      ? resolve(msg`Created ${{ label }}`)
+      : resolve(msg`Edited ${{ label }}`);
+  return undefined;
 }
 
 export function toolGroupAction(entry: WorkLogPresentationEntry): ToolGroupAction {
@@ -793,12 +830,11 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
   }
 }
 
-function joinClauses(items: ReadonlyArray<string>, resolve: M): string {
-  if (items.length < 2) return items[0] ?? "";
+function joinClauses(items: ReadonlyArray<string>, resolve: M, locale = "en"): string {
   if (items.length === 2) {
     return resolve(msg`${{ first: items[0]! }} and ${{ second: items[1]! }}`);
   }
-  return resolve(msg`${{ items: items.slice(0, -1).join(", ") }}, and ${{ last: items.at(-1)! }}`);
+  return formatConjunctionList(items, locale, resolve);
 }
 
 function t3ToolSummaryCall(entry: WorkLogPresentationEntry): T3ToolSummaryCall {
@@ -848,6 +884,8 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-clone":
     case "environment-update":
     case "theme-set":
+    case "widget-set":
+    case "widget-delete":
     case "mcp-server-update":
     case "mcp-server-remove":
     case "attachment-prepare":
@@ -856,23 +894,26 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
       return 0;
     case "other":
     case "update":
+    case "tool-search":
       return 2;
     default:
       return 1;
   }
 }
 
-// An approval answers another step in the group; counting it would add a phantom "used 1 tool".
+// Approvals and completion notices report on other steps, so counting them inflates the total.
 function summarizedSteps(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
 ): ReadonlyArray<WorkLogPresentationEntry> {
-  const steps = entries.filter((entry) => entry.itemType !== "approval_request");
+  const steps = entries.filter(
+    (entry) => entry.itemType !== "approval_request" && entry.itemType !== "notification",
+  );
   return steps.length > 0 ? steps : entries;
 }
 
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   locale?: string,
 ): {
   summary: string;
@@ -936,7 +977,7 @@ export function summarizeToolGroup(
   if (sources.size > 0) {
     const sourceValues = [...sources.values()];
     const sourceNames = [...new Set(sourceValues.map((source) => source.name))];
-    const names = joinClauses(sourceNames, resolve);
+    const names = joinClauses(sourceNames, resolve, locale);
     const allIntegrations = sourceValues.every((source) => source.kind === "integration");
     labels.unshift(
       allIntegrations
@@ -982,7 +1023,7 @@ export function summarizeToolGroup(
       ? label
       : label.charAt(0).toLowerCase() + label.slice(1),
   );
-  const summary = joinClauses(sentenceLabels, resolve);
+  const summary = joinClauses(sentenceLabels, resolve, locale);
   return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
 }
 
@@ -1110,221 +1151,4 @@ export function liveThoughtLine(markdown: string): string {
   // CJK sentences end in full-width marks with no space after them.
   const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
   return end ? text.slice(0, end.index + end[0].length) : text;
-}
-
-/** A running command's time so far, in whole seconds so the ticking label never shows tenths. */
-export function formatRunningFor(elapsedMs: number, resolve: M = mFallback): string {
-  const seconds = Math.max(0, Math.floor(elapsedMs / 1_000));
-  const duration =
-    seconds < 60 ? resolve(msg`${{ seconds }}s`) : formatDuration(seconds * 1_000, resolve);
-  return resolve(
-    msg({ context: "how long a running command has run so far" })`for ${{ duration }}`,
-  );
-}
-
-function normalizeFailureComparisonText(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[\s"'`()[\]{}.,;:!?—–-]+/gu, " ")
-    .trim();
-}
-
-/**
- * Providers such as Claude Code emit a synthetic assistant reply carrying the same
- * error text as the failed turn result (sometimes differing by a redaction bracket or
- * 500-char truncation). Match conservatively so real partial replies are never hidden.
- */
-export function isDuplicateFailureMessage(failureMessage: string, candidateText: string): boolean {
-  const normFailure = normalizeFailureComparisonText(failureMessage);
-  const normCandidate = normalizeFailureComparisonText(candidateText);
-  if (normFailure.length === 0 || normCandidate.length === 0) return false;
-  if (normFailure === normCandidate) return true;
-  const shorterNorm = Math.min(normFailure.length, normCandidate.length);
-  const longerNorm = Math.max(normFailure.length, normCandidate.length);
-  if (shorterNorm < 40) return false;
-  if (!normFailure.startsWith(normCandidate) && !normCandidate.startsWith(normFailure)) {
-    return false;
-  }
-  const shorterRaw = Math.min(failureMessage.trim().length, candidateText.trim().length);
-  return shorterNorm / longerNorm >= 0.75 || shorterRaw >= 400;
-}
-
-export interface ReadableErrorParts {
-  readonly summary: string;
-  readonly guidance: string | null;
-  readonly details: string | null;
-}
-
-const EMBEDDED_ERROR_STATUS = /^(?:API Error|Error|HTTP)\s*:?\s*(\d{3})\b/iu;
-const DIAGNOSTIC_PAREN_MARKER =
-  /\b(?:providers?=|model=|last (?:upstream )?error:|error_description|request_id=|trace_id=|cf-ray|upstream\s+error)|\[REDACTED\]/iu;
-const GUIDANCE_SENTENCE_BREAK =
-  /\.\s+(?=(?:This |If |Please |Try |Check |Retry |Wait |Contact |Start |Run |You ))/u;
-const LONG_ERROR_CHAR_THRESHOLD = 260;
-const LONG_ERROR_LINE_THRESHOLD = 4;
-const LONG_ERROR_SUMMARY_MAX_CHARS = 180;
-
-function extractJsonErrorFields(payload: unknown): {
-  readonly message: string | null;
-  readonly type: string | null;
-} | null {
-  if (typeof payload !== "object" || payload === null) return null;
-  const record = payload as Record<string, unknown>;
-  const nested =
-    typeof record.error === "object" && record.error !== null
-      ? (record.error as Record<string, unknown>)
-      : null;
-  const rawMessage =
-    nested && typeof nested.message === "string" && nested.message.trim().length > 0
-      ? nested.message
-      : typeof record.message === "string" && record.message.trim().length > 0
-        ? record.message
-        : null;
-  const rawType =
-    nested && typeof nested.type === "string" && nested.type.trim().length > 0
-      ? nested.type.trim()
-      : nested && typeof nested.code === "string" && nested.code.trim().length > 0
-        ? nested.code.trim()
-        : typeof record.type === "string" &&
-            record.type.trim().length > 0 &&
-            record.type.trim().toLowerCase() !== "error"
-          ? record.type.trim()
-          : null;
-  return rawMessage !== null || rawType !== null ? { message: rawMessage, type: rawType } : null;
-}
-
-function findMatchingParen(text: string, openIndex: number): number {
-  let depth = 0;
-  for (let index = openIndex; index < text.length; index += 1) {
-    const ch = text[index];
-    if (ch === "(") depth += 1;
-    else if (ch === ")") {
-      depth -= 1;
-      if (depth === 0) return index;
-    }
-  }
-  return -1;
-}
-
-function compactSummaryLine(trimmed: string): string {
-  const firstLine = trimmed
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0);
-  const candidate = firstLine ?? trimmed;
-  if (candidate.length <= LONG_ERROR_SUMMARY_MAX_CHARS) return candidate;
-  const sentenceEnd = /[.?!](?=\s)/u.exec(candidate.slice(0, LONG_ERROR_SUMMARY_MAX_CHARS));
-  if (sentenceEnd && sentenceEnd.index >= 24) {
-    return candidate.slice(0, sentenceEnd.index + 1);
-  }
-  const cut = candidate.slice(0, LONG_ERROR_SUMMARY_MAX_CHARS);
-  const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace >= 40 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
-}
-
-/**
- * Separates raw API, gateway, and JSON errors into a scannable summary, optional
- * human guidance, and full raw diagnostics. Short plain errors stay single-part
- * (`details: null`) so callers render them with zero extra chrome.
- */
-export function parseReadableError(raw: string): ReadableErrorParts {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return { summary: raw, guidance: null, details: null };
-  }
-
-  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-    try {
-      const fields = extractJsonErrorFields(JSON.parse(trimmed));
-      if (fields?.message !== null && fields?.message !== undefined) {
-        return {
-          summary: fields.message,
-          guidance: null,
-          details: trimmed !== fields.message.trim() ? trimmed : null,
-        };
-      }
-      if (fields?.type) {
-        return { summary: fields.type, guidance: null, details: trimmed };
-      }
-    } catch {
-      // Fall through to non-JSON parsing.
-    }
-  }
-
-  const jsonStart = trimmed.indexOf("{");
-  const jsonEnd = trimmed.lastIndexOf("}");
-  if (jsonStart > 0 && jsonEnd > jsonStart) {
-    try {
-      const fields = extractJsonErrorFields(JSON.parse(trimmed.slice(jsonStart, jsonEnd + 1)));
-      if (fields !== null) {
-        const prefix = trimmed.slice(0, jsonStart).trim();
-        const status = EMBEDDED_ERROR_STATUS.exec(prefix)?.[1] ?? null;
-        const core = fields.message?.trim() || fields.type;
-        if (core) {
-          const after = trimmed
-            .slice(jsonEnd + 1)
-            .replace(/^[\s.;:]+/u, "")
-            .trim();
-          const summaryBase = status ? `API Error ${status}: ${core}` : core;
-          const shortParentheticalAfter = after.startsWith("(") && after.length <= 48;
-          return {
-            summary: shortParentheticalAfter ? `${summaryBase} ${after}` : summaryBase,
-            guidance: !shortParentheticalAfter && after.length > 0 ? after : null,
-            details: trimmed,
-          };
-        }
-      }
-    } catch {
-      // Embedded braces were not valid JSON; continue.
-    }
-  }
-
-  let searchFrom = 0;
-  while (searchFrom < trimmed.length) {
-    const openIndex = trimmed.indexOf(" (", searchFrom);
-    if (openIndex < 0) break;
-    const parenStart = openIndex + 1;
-    const closeIndex = findMatchingParen(trimmed, parenStart);
-    const segment =
-      closeIndex > parenStart
-        ? trimmed.slice(parenStart, closeIndex + 1)
-        : trimmed.slice(parenStart);
-    if (!DIAGNOSTIC_PAREN_MARKER.test(segment)) {
-      searchFrom = parenStart + 1;
-      continue;
-    }
-    const head = trimmed.slice(0, openIndex).trimEnd();
-    if (head.length < 8) {
-      searchFrom = parenStart + 1;
-      continue;
-    }
-    let after = "";
-    if (closeIndex > parenStart) {
-      after = trimmed
-        .slice(closeIndex + 1)
-        .replace(/^[\s.;:]+/u, "")
-        .trim();
-    } else {
-      const guidanceBreak = GUIDANCE_SENTENCE_BREAK.exec(segment);
-      if (guidanceBreak) {
-        after = segment.slice(guidanceBreak.index + guidanceBreak[0].length).trim();
-      }
-    }
-    const shortParentheticalAfter = after.startsWith("(") && after.length <= 48;
-    return {
-      summary: shortParentheticalAfter ? `${head} ${after}` : head,
-      guidance: !shortParentheticalAfter && after.length > 0 ? after : null,
-      details: trimmed,
-    };
-  }
-
-  const lines = trimmed.split(/\r?\n/u);
-  if (trimmed.length > LONG_ERROR_CHAR_THRESHOLD || lines.length > LONG_ERROR_LINE_THRESHOLD) {
-    const summary = compactSummaryLine(trimmed);
-    if (summary !== trimmed) {
-      return { summary, guidance: null, details: trimmed };
-    }
-  }
-
-  return { summary: raw, guidance: null, details: null };
 }

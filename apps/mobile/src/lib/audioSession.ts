@@ -66,6 +66,7 @@ export function activateAudioSession(
     readonly nativePlayback?: boolean;
     readonly allowBluetoothRecording?: boolean;
     readonly backgroundPlayback?: boolean;
+    readonly mixWithOthers?: boolean;
   } = {},
 ): Promise<boolean> {
   return enqueue(async () => {
@@ -77,7 +78,7 @@ export function activateAudioSession(
       ...(token.kind === "recording" && options.allowBluetoothRecording === false
         ? { allowBluetoothRecording: false }
         : {}),
-      interruptionMode: "doNotMix",
+      interruptionMode: options.mixWithOthers ? "mixWithOthers" : "doNotMix",
       playsInSilentMode: true,
       shouldPlayInBackground: options.backgroundPlayback ?? false,
     });
@@ -95,16 +96,13 @@ export function releaseAudioSession(token: AudioSessionToken): Promise<void> {
       if (token.kind === "recording") await setAudioModeAsync({ allowsRecording: false });
     } finally {
       if (owner === token) {
-        try {
-          if (token.kind === "recording") await setIsAudioActiveAsync(false);
-          // Expo pause releases the native session without disabling its global playback gate.
-          // Repeat it after any pending activation, even if playback never started.
-          token.onRelease?.();
-        } finally {
-          if (owner === token) {
-            owner = null;
-            AudioModule.setAudioSessionOwner?.(false);
-          }
+        if (token.kind === "recording") await setIsAudioActiveAsync(false);
+        // Expo pause releases the native session without disabling its global playback gate.
+        // Repeat it after any pending activation, even if playback never started.
+        token.onRelease?.();
+        if (owner === token) {
+          AudioModule.setAudioSessionOwner?.(false);
+          owner = null;
         }
       }
     }

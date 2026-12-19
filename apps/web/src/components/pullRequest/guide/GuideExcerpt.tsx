@@ -7,7 +7,7 @@ import type {
 import { FileDiff } from "@pierre/diffs/react";
 import type { PullRequestReviewGuideExcerpt, PullRequestReviewPosition } from "@t3tools/contracts";
 import { ArrowUpRightIcon } from "lucide-react";
-import { T, useGT, Var, plural, part } from "gt-react";
+import { type M, useMessages, T, useGT, Var, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { useRenderedAppearance } from "~/hooks/useTheme";
@@ -25,7 +25,6 @@ import {
 } from "~/reviewCommentContext";
 
 import { DiffCommentAnnotation } from "../../diffs/DiffCommentAnnotation";
-import { DiffFileBasename } from "../../diffs/DiffFileHeaderParts";
 import { DIFF_VIEW_UNSAFE_CSS } from "../../diffs/StyledDiffCodeView";
 import { Button } from "../../ui/button";
 import {
@@ -83,7 +82,7 @@ export interface CommentDraft {
 
 type ExcerptSlice = NonNullable<ReturnType<typeof excerptSlice>>;
 
-function excerptSlice(file: FileDiffMetadata | null, excerpt: PullRequestReviewGuideExcerpt) {
+function excerptSlice(file: FileDiffMetadata | null, excerpt: PullRequestReviewGuideExcerpt, m: M) {
   if (file === null) return null;
   const rows = fileDiffRows(file);
   const shown = excerptRows(rows, excerpt);
@@ -91,6 +90,8 @@ function excerptSlice(file: FileDiffMetadata | null, excerpt: PullRequestReviewG
   const parsed = getRenderablePatch(
     rowsToPatch(excerpt.path, resolveFileDiffPreviousPath(file), shown),
     `pull-request-guide-excerpt:${excerpt.path}:${excerpt.side}:${excerpt.start}-${excerpt.end}`,
+    undefined,
+    m,
   );
   const fileDiff = parsed?.kind === "files" ? parsed.files[0] : undefined;
   if (fileDiff === undefined) return null;
@@ -118,14 +119,15 @@ export function GuideExcerpt({
   loadDiffFiles: FileDiffContentsLoader;
   onOpenFile: (path: string) => void;
 }) {
+  const m = useMessages();
   // Keep selections outside ExcerptDiff to survive head reloads.
   const [draft, setDraft] = useState<CommentDraft | null>(null);
-  const slice = excerptSlice(file, excerpt);
+  const slice = excerptSlice(file, excerpt, m);
 
   return (
     <figure className="flex min-w-0 flex-col gap-1.5">
       {excerpt.caption.trim() !== "" ? (
-        <figcaption className="text-meta text-muted-foreground">
+        <figcaption className="text-xs text-muted-foreground">
           <GuideProse text={excerpt.caption} plain />
         </figcaption>
       ) : null}
@@ -142,13 +144,13 @@ export function GuideExcerpt({
           onOpenFile={onOpenFile}
         />
       ) : loading ? (
-        <p className="rounded-lg border border-border/60 px-3 py-2 text-meta text-muted-foreground">
+        <p className="rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
           <T>
             Loading <Var>{excerpt.path}</Var>...
           </T>
         </p>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2 text-meta text-muted-foreground">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">
             <T>
               <span className="font-mono text-foreground">
@@ -157,7 +159,7 @@ export function GuideExcerpt({
               lines <Var>{excerpt.start}</Var>-<Var>{excerpt.end}</Var> are not in the loaded diff.
             </T>
           </span>
-          <Button size="xs" variant="secondary" onClick={() => onOpenFile(excerpt.path)}>
+          <Button size="xs" variant="outline" onClick={() => onOpenFile(excerpt.path)}>
             <T>Open in Code</T>
           </Button>
         </div>
@@ -187,6 +189,7 @@ function ExcerptDiff({
   commenting: ExcerptCommenting | null;
   onOpenFile: (path: string) => void;
 }) {
+  const m = useMessages();
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const loadExcerptFiles = excerptLoader(excerpt, file, slice.rows, loadDiffFiles);
@@ -240,7 +243,7 @@ function ExcerptDiff({
   const beginComment = (range: SelectedLineRange | null, explainInvalidSelection = false) => {
     const next = commentDraftFor(file, range, commenting);
     if (next !== null) setDraft(next);
-    else if (explainInvalidSelection && range !== null) explainUnanchoredReviewSelection();
+    else if (explainInvalidSelection && range !== null) explainUnanchoredReviewSelection(m);
   };
   const gt = useGT();
   const interactive = commenting !== null && draft === null;
@@ -269,11 +272,10 @@ function ExcerptDiff({
         options={options}
         lineAnnotations={annotations}
         selectedLines={draft?.range ?? null}
-        renderHeaderPrefix={() => <DiffFileBasename path={excerpt.path} />}
         renderAnnotation={(annotation) => (
           <div className="font-sans">
             {annotation.metadata.markers.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-meta">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-xs">
                 {annotation.metadata.markers.map((entry) => (
                   <span key={entry.marker} className="inline-flex items-center gap-1.5">
                     <GuideNoteMarker marker={entry.marker} />
@@ -301,7 +303,7 @@ function ExcerptDiff({
           </div>
         )}
         renderHeaderMetadata={() => (
-          <span className="flex items-center gap-2 text-meta text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
               {excerpt.side === "old"
                 ? gt`${plural(

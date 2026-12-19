@@ -1,10 +1,10 @@
 import { T3CHAT_PLAN_TUNNEL_LIMITS } from "@t3tools/contracts/relay";
 import { TriangleAlertIcon } from "lucide-react";
-import { msg, T, useGT } from "gt-react";
+import { mSource, msg, T, useGT } from "gt-react";
 import type { ReactNode } from "react";
 
 import type { ManagedTunnelUpgrade } from "../../cloud/managedRelayState";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -18,7 +18,7 @@ export const T3CHAT_SUBSCRIPTION_URL = "https://t3.chat/settings/subscription";
 /** Components pass `useMessages()` so the copy follows a language switch. */
 export function tunnelUpgradeCopy(
   upgrade: Exclude<ManagedTunnelUpgrade, null>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const { pro, premier } = T3CHAT_PLAN_TUNNEL_LIMITS;
   switch (upgrade) {
@@ -64,7 +64,7 @@ export function TunnelUsageMeter({
   const fill = full ? "bg-warning" : "bg-foreground/72";
   return (
     <div className={cn("flex max-w-sm flex-col gap-1.5", className)}>
-      <div className="flex items-baseline justify-between gap-3 text-meta">
+      <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className={cn("tabular-nums", full ? "text-warning-foreground" : "text-foreground")}>
           {gt`${{ used }} of ${{ limit }} tunnels in use`}
         </span>
@@ -122,7 +122,7 @@ export function TunnelLimitAlert({
         <T>Upgrade on T3 Chat</T>
       </Button>
     ) : onManageTunnels ? (
-      <Button size="sm" variant="secondary" onClick={onManageTunnels}>
+      <Button size="sm" variant="outline" onClick={onManageTunnels}>
         <T>Manage tunnels</T>
       </Button>
     ) : null;

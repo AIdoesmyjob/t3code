@@ -164,15 +164,9 @@ function setup() {
 async function renderShortcut() {
   await using stack = new AsyncDisposableStack();
   stack.use(vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64"));
-  let menuAction: ((action: string) => void) | undefined;
   window.desktopBridge = {
     preview: { setForwardedShortcuts: state.setShortcuts },
-    onMenuAction: (listener: (action: string) => void) => {
-      menuAction = listener;
-      return () => {
-        menuAction = undefined;
-      };
-    },
+    onMenuAction: () => () => {},
   } as unknown as NonNullable<typeof window.desktopBridge>;
   stack.defer(() => {
     delete window.desktopBridge;
@@ -181,7 +175,6 @@ async function renderShortcut() {
   const environment = stack.move();
   return {
     router: screen.router!,
-    dispatchMenu: (action: string) => menuAction?.(action),
     /** Attaches an element to the document until the test ends. */
     append(element: HTMLElement) {
       document.body.append(element);
@@ -205,33 +198,6 @@ function press(target: Element = document.body) {
 }
 
 describe("root reopen shortcut", () => {
-  it.each(["dialog", "alert-dialog", "app"])("yields to an open %s modal", async (kind) => {
-    setup();
-    const entry = useClosedViewStore
-      .getState()
-      .remember({ kind: "browser", threadRef: ref, snapshot });
-    state.openPreview.mockResolvedValue(AsyncResult.success({ ...snapshot, tabId: "new-tab" }));
-    await using view = await renderShortcut();
-    const modal = view.append(document.createElement("div"));
-    if (kind === "app") modal.setAttribute("data-app-modal", "");
-    else {
-      modal.setAttribute("data-slot", `${kind}-popup`);
-      modal.setAttribute("data-open", "");
-    }
-    await act(() => {
-      press(modal);
-      view.dispatchMenu("view.reopenClosed");
-    });
-    expect(state.openPreview).not.toHaveBeenCalled();
-    expect(useClosedViewStore.getState().entries.map((item) => item.id)).toEqual([entry]);
-    modal.remove();
-    await act(() => {
-      press();
-    });
-    expect(state.openPreview).toHaveBeenCalledOnce();
-    expect(useClosedViewStore.getState().entries).toEqual([]);
-  });
-
   it("serializes deliberate presses while a browser restore waits for RPC", async () => {
     setup();
     useClosedViewStore
@@ -319,13 +285,11 @@ describe("root reopen shortcut", () => {
     });
   });
 
-  it("leaves thread.copyReference to the layout's forwarded key chords", async () => {
+  it("forwards thread.copyReference to the desktop preview bridge", async () => {
     setup();
     await using _view = await renderShortcut();
 
-    // A forwarded menu command would win over the layout's key chord, which the panes answer.
-    expect(state.setShortcuts).toHaveBeenCalled();
-    expect(state.setShortcuts).not.toHaveBeenCalledWith(
+    expect(state.setShortcuts).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ command: "thread.copyReference" })]),
     );
   });

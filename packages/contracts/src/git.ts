@@ -90,8 +90,6 @@ export const VcsRef = Schema.Struct({
   upstreamRef: Schema.optional(GitRefName),
   current: Schema.Boolean,
   isDefault: Schema.Boolean,
-  /** Unix seconds of the ref's last commit, for the picker's age column. */
-  lastCommitAt: Schema.optional(NonNegativeInt),
   worktreePath: NonBlankString.pipe(Schema.NullOr),
 });
 export type VcsRef = typeof VcsRef.Type;
@@ -228,22 +226,13 @@ const VcsStatusChangeRequest = Schema.Struct({
   updatedAt: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-/** How a working-tree file differs from HEAD; the files tree labels rows with it. */
-export const VcsWorkingTreeFileStatus = Schema.Literals([
-  "added",
-  "modified",
-  "deleted",
-  "renamed",
-  "untracked",
-]);
-export type VcsWorkingTreeFileStatus = typeof VcsWorkingTreeFileStatus.Type;
-
 const VcsStatusLocalShape = {
   isRepo: Schema.Boolean,
   sourceControlProvider: Schema.optional(SourceControlProviderInfo),
   hasPrimaryRemote: Schema.Boolean,
   isDefaultRef: Schema.Boolean,
   refName: Schema.NullOr(GitRefName),
+  headSha: Schema.optional(TrimmedNonEmptyString),
   hasWorkingTreeChanges: Schema.Boolean,
   workingTree: Schema.Struct({
     // Absolute worktree root on the environment that every files[].path is
@@ -254,8 +243,6 @@ const VcsStatusLocalShape = {
         path: GitFilePath,
         insertions: NonNegativeInt,
         deletions: NonNegativeInt,
-        /** Optional for compatibility with older servers. */
-        status: Schema.optional(VcsWorkingTreeFileStatus),
       }),
     ),
     filesOmitted: Schema.optional(Schema.Boolean),
@@ -408,6 +395,7 @@ export const GitCommandFailureReason = Schema.Literals([
   "host_key_unverified",
   "not_a_repository",
   "path_already_exists",
+  "push_hook_failed",
   "push_rejected_by_remote",
   "push_rejected_non_fast_forward",
   "ref_name_conflict",
@@ -520,6 +508,7 @@ const GitActionPhaseStartedEvent = Schema.Struct({
   kind: Schema.Literal("phase_started"),
   phase: GitActionProgressPhase,
   label: TrimmedNonEmptyStringSchema,
+  createdBranch: Schema.optional(GitRefName),
 });
 const GitActionHookStartedEvent = Schema.Struct({
   ...GitActionProgressBase.fields,

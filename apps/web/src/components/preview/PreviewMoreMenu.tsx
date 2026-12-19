@@ -151,7 +151,7 @@ export function PreviewMoreMenu({
           </span>
           <span className="flex items-center gap-1">
             <Button
-              variant="secondary"
+              variant="outline"
               size="icon-xs"
               type="button"
               onClick={actions.zoomOut}
@@ -164,7 +164,7 @@ export function PreviewMoreMenu({
               {zoomLabel}
             </span>
             <Button
-              variant="secondary"
+              variant="outline"
               size="icon-xs"
               type="button"
               onClick={actions.zoomIn}

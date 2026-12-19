@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { scopedSettingsTargetMember } from "./scopedSettings";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
@@ -9,10 +9,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { FileDownIcon, PlusIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { useMessages, T, useGT } from "gt-react";
 import { useState } from "react";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
+import { textDirection } from "../../textDirection";
 import { useEnvironments } from "../../state/environments";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
@@ -45,6 +46,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 const ACTION_SETTING_KEYS = ["defaultProjectScripts"] as const;
 
 export function ProjectActionsSettings() {
+  const m = useMessages();
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
@@ -135,21 +137,21 @@ export function ProjectActionsSettings() {
             <Button
               id="import-scripts"
               size="xs"
-              variant="secondary"
+              variant="ghost"
               disabled={saving || !canWriteSettings}
               type="button"
             />
           }
         >
-          <FileDownIcon />
-          <T>Import from t3.json</T>
+          <T>Import scripts</T>
+          <ChevronDownIcon className="size-3.5" />
         </MenuTrigger>
         <MenuPopup align="end">
           <MenuGroup>
             <MenuGroupLabel>
               <T>Import from t3.json</T>
             </MenuGroupLabel>
-            <p className="px-2 pb-2 text-pretty text-body text-muted-foreground">
+            <p className="px-2 pb-2 text-pretty text-sm text-muted-foreground">
               <T>Add actions declared by this checkout without editing them first.</T>
             </p>
           </MenuGroup>
@@ -161,7 +163,12 @@ export function ProjectActionsSettings() {
             >
               <ScriptIcon icon={fileScript.icon ?? "play"} className="size-4 shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{fileScript.name}</div>
+                <div
+                  dir={textDirection(fileScript.name)}
+                  className="w-fit max-w-full truncate font-medium"
+                >
+                  {fileScript.name}
+                </div>
                 <div className="truncate font-mono text-muted-foreground">{fileScript.command}</div>
               </div>
             </MenuItem>
@@ -189,22 +196,14 @@ export function ProjectActionsSettings() {
     >
       {mixed ? (
         <SettingsRow
-          title={
-            isEnvironmentScope
-              ? gt`Different default actions across environments`
-              : gt`Different actions across checkouts`
-          }
-          description={
-            isEnvironmentScope
-              ? gt`Narrow the selection above to one environment to edit its list. Adding an action here adds it to every selected environment.`
-              : gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`
-          }
+          title={gt`Different actions across checkouts`}
+          description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
         />
       ) : (
         <ProjectActionsList
           scripts={scripts}
           keybindings={keybindings}
-          disabled={saving || !canWriteSettings || !actionsLock.writable}
+          disabled={saving || !canWriteSettings}
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings))}
         />
       )}
@@ -212,8 +211,12 @@ export function ProjectActionsSettings() {
         serverScoped
         settingKeys={ACTION_SETTING_KEYS}
         mixed={mixed}
-        leading={<PlusIcon />}
-        title={gt`Add action`}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <PlusIcon className="size-3.5 text-muted-foreground" />
+            {gt`Add action`}
+          </span>
+        }
         description={
           isEnvironmentScope
             ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
@@ -223,11 +226,11 @@ export function ProjectActionsSettings() {
         control={
           <Button
             size="sm"
-            variant="secondary"
+            variant="outline"
             disabled={saving || !canWriteSettings || targets.length === 0}
             onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
           >
-            <PlusIcon />
+            <PlusIcon className="size-3.5" />
             {gt({ context: "verb, adds a project action" })`Add`}
           </Button>
         }

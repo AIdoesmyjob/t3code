@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ProjectIconColor } from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS, type SurfaceStyle } from "@t3tools/contracts/settings";
-import { resolveMobileSurfaceStyleTokens } from "@t3tools/shared/mobileSurfaceStyle";
 import {
   DEFAULT_MOBILE_THEME_ID,
+  PROJECT_ICON_COLORS,
   flattenThemeColor,
   getMobileThemeVariables,
-  isDarkThemeColor,
   type MobileThemeAppearance,
   type MobileThemeVariables,
   themeColorWithAlpha,
@@ -160,11 +158,7 @@ function withVisibleSelection(variables: MobileThemeVariables): MobileThemeVaria
 }
 
 /** apps/mobile's theme tokens for a color theme, under the names Nitro's components use. */
-function buildTheme(
-  themeId: ThemeId,
-  appearance: MobileThemeAppearance,
-  surfaceStyle: SurfaceStyle,
-) {
+function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
   const baseVariables = getMobileThemeVariables(
     themeId === "material-you" ? DEFAULT_MOBILE_THEME_ID : themeId,
     appearance,
@@ -195,7 +189,6 @@ function buildTheme(
     clerkForegroundMuted: clerk["--color-foreground-muted"],
     clerkBorder: clerk["--color-border"],
     appearance,
-    surfaceTokens: resolveMobileSurfaceStyleTokens(surfaceStyle, v, appearance === "dark"),
     header: flattenThemeColor(v["--color-header"], v["--color-screen"]),
     headerForeground: v["--color-header-foreground"],
     composerSurface: v["--color-composer-surface"],
@@ -210,6 +203,7 @@ function buildTheme(
     threadSelectedForegroundMuted: v["--color-thread-selected-foreground-muted"],
     screenClear: themeColorWithAlpha(v["--color-screen"], 0),
     sheet: v["--color-sheet"],
+    sheetSolid: v["--color-sheet-solid"],
     card: v["--color-card"],
     groupedCard: v["--color-grouped-card"],
     foreground: v["--color-foreground"],
@@ -236,6 +230,7 @@ function buildTheme(
     prominentActionForeground: v["--color-prominent-action-foreground"],
     userBubble: v["--color-user-bubble"],
     userBubbleForeground: v["--color-user-bubble-foreground"],
+    userBubbleForegroundMuted: v["--color-user-bubble-foreground-muted"],
     codeBackground: v["--color-md-code-bg"],
     placeholder: v["--color-placeholder"],
     icon: v["--color-icon"],
@@ -263,15 +258,11 @@ export type Theme = ReturnType<typeof buildTheme>;
 
 const cache = new Map<string, Theme>();
 
-export function themeFor(
-  themeId: ThemeId,
-  appearance: MobileThemeAppearance,
-  surfaceStyle = DEFAULT_CLIENT_SETTINGS.surfaceStyle,
-): Theme {
-  const key = `${themeId}:${appearance}:${surfaceStyle}`;
+export function themeFor(themeId: ThemeId, appearance: MobileThemeAppearance): Theme {
+  const key = `${themeId}:${appearance}`;
   let theme = cache.get(key);
   if (theme === undefined) {
-    theme = buildTheme(themeId, appearance, surfaceStyle);
+    theme = buildTheme(themeId, appearance);
     cache.set(key, theme);
   }
   return theme;
@@ -314,31 +305,8 @@ export function useTheme(): Theme {
   const themeId = useAtomValue(preferencesAtom, (preferences) =>
     appearance === "dark" ? preferences.darkThemeId : preferences.lightThemeId,
   );
-  const surfaceStyle = useAtomValue(preferencesAtom, (preferences) => preferences.surfaceStyle);
-  return themeFor(themeId, appearance, surfaceStyle);
+  return themeFor(themeId, appearance);
 }
-
-// apps/mobile's project monogram colors: Tailwind 500, on a 15% tint of itself.
-const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
-  gray: "#6b7280",
-  red: "#ef4444",
-  orange: "#f97316",
-  amber: "#f59e0b",
-  yellow: "#eab308",
-  lime: "#84cc16",
-  green: "#22c55e",
-  emerald: "#10b981",
-  teal: "#14b8a6",
-  cyan: "#06b6d4",
-  sky: "#0ea5e9",
-  blue: "#3b82f6",
-  indigo: "#6366f1",
-  violet: "#8b5cf6",
-  purple: "#a855f7",
-  fuchsia: "#d946ef",
-  pink: "#ec4899",
-  rose: "#f43f5e",
-};
 
 /** apps/mobile's projectMonogramColor: a stable hue from the project's name. */
 function projectMonogramColor(title: string): ProjectIconColor {
@@ -359,55 +327,51 @@ export function projectChipColors(
   return { background: `${foreground}26`, foreground };
 }
 
-function floatingNavigationContainerColor(colors: MobileThemeVariables): string {
-  const screen = colors["--color-screen"];
-  const fill = flattenThemeColor(colors["--color-secondary"], screen);
-  if (!isDarkThemeColor(screen)) return fill;
-  return themeColorWithContrast(
-    fill,
-    [screen, flattenThemeColor(colors["--color-grouped-card"], screen)],
-    1.25,
-  );
-}
-
-function androidNavColors(colors: MobileThemeVariables, rail: boolean, floating: boolean) {
-  const screen = colors["--color-screen"];
-  const header = flattenThemeColor(colors["--color-header"], screen);
-  const containerColor = rail
-    ? header
-    : floating
-      ? floatingNavigationContainerColor(colors)
-      : flattenThemeColor(themeColorWithAlpha(colors["--color-header-foreground"], 0.05), header);
+/** Short icon-only bar on the screen surface: a quiet tonal pill, muted icons, full-contrast selection. */
+function androidDockedNavColors(colors: MobileThemeVariables) {
+  const containerColor = colors["--color-screen"];
   const indicatorColor = themeColorWithContrast(
-    floating && isDarkThemeColor(screen)
-      ? containerColor
-      : flattenThemeColor(colors["--color-secondary"], containerColor),
+    flattenThemeColor(colors["--color-secondary"], containerColor),
     containerColor,
-    1.5,
+    1.2,
   );
   return {
     containerColor,
     indicatorColor,
-    selectedColor: themeColorWithContrast(
-      flattenThemeColor(colors["--color-secondary-foreground"], indicatorColor),
-      [indicatorColor, containerColor],
+    selectedColor: flattenThemeColor(colors["--color-foreground"], indicatorColor),
+    unselectedColor: themeColorWithContrast(
+      flattenThemeColor(colors["--color-foreground-muted"], containerColor),
+      containerColor,
+      3,
     ),
-    unselectedColor: floating
-      ? themeColorWithContrast(
-          flattenThemeColor(colors["--color-secondary-foreground"], containerColor),
-          containerColor,
-        )
-      : flattenThemeColor(colors["--color-header-foreground"], containerColor),
+  };
+}
+
+/** Native popup menus: a grouped card over the page, with the selected row in the accent color. */
+function androidMenuColors(v: MobileThemeVariables) {
+  const screen = v["--color-screen"];
+  const menuBg = flattenThemeColor(v["--color-grouped-card"], screen);
+  return {
+    menuBg,
+    menuFg: flattenThemeColor(v["--color-foreground"], menuBg),
+    menuMuted: flattenThemeColor(v["--color-foreground-muted"], menuBg),
+    menuAccent: flattenThemeColor(v["--color-primary-text"], menuBg),
+    menuAccentBg: flattenThemeColor(themeColorWithAlpha(v["--color-primary"], 0.16), menuBg),
+    menuDanger: flattenThemeColor(v["--color-danger-foreground"], menuBg),
+    menuBorder: flattenThemeColor(v["--color-border-subtle"], menuBg),
+    menuPressed: flattenThemeColor(themeColorWithAlpha(v["--color-foreground"], 0.1), menuBg),
   };
 }
 
 /** Encodes Android native chrome & navigation colors matching apps/mobile's exact contrast math. */
 export function buildAndroidChromeConfigJson(input: {
   readonly theme: Theme;
-  readonly style: "one-ui" | "material";
   readonly hasConnections: boolean;
+  /** The app font's bundled assets, for native text such as menus; the system face when omitted. */
+  readonly uiFont?: string | undefined;
+  readonly uiFontMedium?: string | undefined;
 }): string {
-  const { theme, style, hasConnections } = input;
+  const { theme, hasConnections } = input;
   const v = theme.variables;
   const screen = v["--color-screen"];
   const headerBg = flattenThemeColor(v["--color-header"], screen);
@@ -415,11 +379,8 @@ export function buildAndroidChromeConfigJson(input: {
   const headerMuted = flattenThemeColor(v["--color-foreground-muted"], headerBg);
   const subtleBg = flattenThemeColor(v["--color-subtle"], headerBg);
   const borderColor = flattenThemeColor(v["--color-border"], headerBg);
-  const floating = androidNavColors(v, false, true);
-  const docked = androidNavColors(v, false, false);
-  const rail = androidNavColors(v, true, false);
+  const docked = androidDockedNavColors(v);
   return JSON.stringify({
-    style,
     dark: theme.appearance === "dark",
     headerBg,
     headerFg,
@@ -427,18 +388,10 @@ export function buildAndroidChromeConfigJson(input: {
     screenBg: screen,
     subtleBg,
     borderColor,
-    floatingContainer: floating.containerColor,
-    floatingIndicator: floating.indicatorColor,
-    floatingSelected: floating.selectedColor,
-    floatingUnselected: floating.unselectedColor,
     dockedContainer: docked.containerColor,
     dockedIndicator: docked.indicatorColor,
     dockedSelected: docked.selectedColor,
     dockedUnselected: docked.unselectedColor,
-    railContainer: rail.containerColor,
-    railIndicator: rail.indicatorColor,
-    railSelected: rail.selectedColor,
-    railUnselected: rail.unselectedColor,
     actionBg: v["--color-primary"],
     actionFg: v["--color-primary-foreground"],
     inputText: flattenThemeColor(v["--color-foreground"], screen),
@@ -447,6 +400,9 @@ export function buildAndroidChromeConfigJson(input: {
     searchCursor: flattenThemeColor(v["--color-primary-text"], screen),
     prominentAction: v["--color-prominent-action"],
     prominentActionFg: v["--color-prominent-action-foreground"],
+    ...androidMenuColors(v),
+    uiFont: input.uiFont ?? "",
+    uiFontMedium: input.uiFontMedium ?? "",
     hasConnections,
   });
 }

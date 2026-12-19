@@ -1,9 +1,11 @@
+import { APP_DISPLAY_NAME } from "~/branding";
+import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
 import { type NavigateOptions, RouterContextProvider, useRouter } from "@tanstack/react-router";
 import { T } from "gt-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ComposerHandleContext } from "../composerHandleContext";
@@ -31,7 +33,9 @@ import {
   useThreadPopoutStore,
   type ThreadPopout,
 } from "../threadPopoutStore";
+import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { ConfirmDialogHost } from "./ConfirmDialogHost";
+import { QuitHoldOverlay } from "./QuitHoldOverlay";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -141,22 +145,24 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
   useEffect(() => startPopoutWindow(popout.window), [popout.window]);
   const panelAnimations = usePanelAnimationSettings();
+  const broadcasting = useBroadcastMode(popout.window);
+  const composerRef = useRef<ChatComposerHandle | null>(null);
 
   if (gone) return null;
   return createPortal(
     <div
-      className="flex h-dvh min-h-0 flex-col bg-(--background) surface-grain text-foreground"
+      className="flex h-dvh min-h-0 flex-col bg-background text-foreground"
       data-panel-animations={panelAnimations.active ? "true" : "false"}
       style={{ "--panel-animation-duration": `${panelAnimations.durationMs}ms` } as CSSProperties}
     >
       {/* React moves a title to the head of the document it is drawn in: the native window's name. */}
-      <title>{shell?.title}</title>
+      <title>{broadcasting ? APP_DISPLAY_NAME : shell?.title}</title>
       <RouterContextProvider router={popoutRouter}>
         <OwnerWindowContext value={popout.window}>
           <PortalContainerContext value={popout.popups}>
             <ConfirmDialogHost />
             <SharedTooltipProvider>
-              <ComposerHandleContext value={null}>
+              <ComposerHandleContext value={composerRef}>
                 <ChatView
                   environmentId={threadRef.environmentId}
                   threadId={threadRef.threadId}
@@ -167,6 +173,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
           </PortalContainerContext>
         </OwnerWindowContext>
       </RouterContextProvider>
+      <QuitHoldOverlay />
     </div>,
     popout.chat,
   );
@@ -193,7 +200,7 @@ export function PoppedOutThreadState({ threadRef }: { readonly threadRef: Scoped
         <Button size="sm" onClick={() => closeThreadPopout(threadRef)}>
           <T>Bring back here</T>
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => revealThreadPopout(threadRef)}>
+        <Button size="sm" variant="outline" onClick={() => revealThreadPopout(threadRef)}>
           <T>Show window</T>
         </Button>
       </EmptyContent>

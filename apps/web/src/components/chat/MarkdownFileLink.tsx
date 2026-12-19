@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { useAssetUrlState } from "../../assets/assetUrls";
@@ -8,21 +9,13 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import {
-  memo,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from "react";
-import { useGT } from "gt-react";
+import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
-import { beginLayoutContentDrag } from "../../layout/layoutDrag";
 import { readLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
-import { fileSurface } from "../../rightPanelStore";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
 import { documentChipKindForFileName } from "../../pierre-icons";
@@ -61,7 +54,6 @@ interface MarkdownFileLinkProps {
   /** Opens the file in the thread's diff, or null when no turn changed it. */
   resolveOpenInDiff?: (() => (() => void) | null) | undefined;
   resolveDragPath: () => Promise<string>;
-  resolvePanelPath: (panelPath: string) => string | Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
@@ -91,7 +83,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   threadRef,
   onOpen,
   onOpenInPanel,
-  resolvePanelPath,
   resolveOpenInDiff,
   openInEditorMenuLabel,
   onOpenInBrowser,
@@ -103,6 +94,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   resolveDragPath,
   children,
 }: MarkdownFileLinkProps) {
+  const m = useMessages();
   const gt = useGT();
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
@@ -256,7 +248,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         stackedThreadToast({
           type: "error",
           title: failureTitle,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : gt`An error occurred.`,
         }),
       );
     });
@@ -270,39 +265,23 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     if (!api) return;
 
     try {
-      const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath });
+      const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath }, m);
       const openInDiff = resolveOpenInDiff?.() ?? null;
       const clicked = await api.contextMenu.show(
         [
+          ...(onOpenMedia ? ([{ id: "preview-media", label: gt`Preview media` }] as const) : []),
           ...(openInDiff ? ([{ id: "open-in-diff", label: gt`Open diff` }] as const) : []),
-          ...(onOpenMedia
-            ? ([{ id: "preview-media", label: gt`Preview media`, icon: "eye" }] as const)
-            : []),
-          ...(onOpen
-            ? ([{ id: "open", label: openInEditorMenuLabel, icon: "pencil" }] as const)
-            : []),
+          ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
           ...(onOpenInBrowser
-            ? ([
-                {
-                  id: "open-in-browser",
-                  label: gt`Open in integrated browser`,
-                  icon: "globe",
-                },
-              ] as const)
+            ? ([{ id: "open-in-browser", label: gt`Open in integrated browser` }] as const)
             : []),
-          ...(onReveal && revealLabel
-            ? ([{ id: "reveal", label: revealLabel, icon: "folder-tree" }] as const)
-            : []),
+          ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
           ...(onDownload && !isDirectory
             ? ([
-                {
-                  id: "download",
-                  label: gt({ context: "verb, saves a file" })`Download`,
-                  icon: "download",
-                },
+                { id: "download", label: gt({ context: "verb, saves a file" })`Download` },
               ] as const)
             : []),
-          ...copyItems.map(({ id, label }) => ({ id, label, icon: "copy" })),
+          ...copyItems.map(({ id, label }) => ({ id, label })),
         ] as const,
         position,
         source,
@@ -377,8 +356,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     canOpenInPanel,
   });
   const chipKind = documentChipKindForFileName(iconPath) ?? "mention";
-  const layoutDragThreadRef =
-    threadRef && panelPath && !useBrowserPrimaryAction && !nativeDrag.draggable ? threadRef : null;
   const handlePrimaryClick = (event: ReactMouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -405,22 +382,12 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     contentKey: `${iconPath}\u0000${targetPath}`,
     variant: "path",
   });
-  // Chips and descriptive-label links both drag their file into the layout.
-  const beginFileDrag = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!layoutDragThreadRef || !panelPath) return;
-    beginLayoutContentDrag(event, {
-      kind: "surface",
-      threadRef: layoutDragThreadRef,
-      surface: fileSurface(panelPath, line ?? null, 0),
-      resolve: async () => fileSurface(await resolvePanelPath(panelPath), line ?? null, 0),
-    });
-  };
   const chip = hasPrimaryAction ? (
     <ContextChip
       {...nativeDrag}
       kind={chipKind}
       dir="ltr"
-      render={<a href={href} {...(layoutDragThreadRef ? { draggable: false } : {})} />}
+      render={<a href={href} />}
       className={MARKDOWN_FILE_LINK_CLASS_NAME}
       data-markdown-copy={copyMarkdown}
       data-spoken-file={spoken ? "" : undefined}
@@ -428,7 +395,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       onAuxClick={preventMiddleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={openContextMenuFromKeyboard}
-      onPointerDown={beginFileDrag}
     >
       <FileTagChipContent
         icon={
@@ -481,7 +447,6 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         onAuxClick={preventMiddleClick}
         onContextMenu={handleContextMenu}
         onKeyDown={openContextMenuFromKeyboard}
-        onPointerDown={beginFileDrag}
       >
         <MarkdownLinkContext value>{children}</MarkdownLinkContext>
       </a>
@@ -517,7 +482,6 @@ function areMarkdownFileLinkPropsEqual(
     previous.isAppBundle === next.isAppBundle &&
     previous.onOpen === next.onOpen &&
     previous.onOpenInPanel === next.onOpenInPanel &&
-    previous.resolvePanelPath === next.resolvePanelPath &&
     previous.resolveOpenInDiff === next.resolveOpenInDiff &&
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&
     previous.onOpenInBrowser === next.onOpenInBrowser &&

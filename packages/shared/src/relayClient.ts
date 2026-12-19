@@ -12,6 +12,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Data from "effect/Data";
 import * as Duration from "effect/Duration";
+import { resolveEntryType } from "./directoryEntries.ts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Hex from "effect/encoding/Hex";
@@ -161,14 +162,6 @@ const trimmedString = (name: string) =>
 const CloudflaredConfig = Config.all({
   executableOverride: trimmedString(CLOUDFLARED_PATH_ENV_NAME),
 });
-
-type InstallStageReporter = (
-  stage: RelayClientInstallProgressStage,
-  facts?: {
-    readonly downloadedBytes?: number;
-    readonly checksumVerified?: boolean;
-  },
-) => Effect.Effect<void>;
 
 export interface CloudflaredRelayClientOptions {
   readonly baseDir: string;
@@ -370,21 +363,22 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
   // Newer managed folders may belong to another server; never use or prune them.
   const olderManagedVersions = Effect.gen(function* () {
     const entries = yield* fileSystem
-      .readDirectory(managedRoot)
+      .readDirectoryEntries(managedRoot)
       .pipe(Effect.orElseSucceed(() => []));
-    const candidates = entries
-      .filter(
-        (entry) =>
-          MANAGED_VERSION_PATTERN.test(entry) &&
-          compareCloudflaredVersions(entry, CLOUDFLARED_VERSION) < 0,
-      )
-      .sort((left, right) => compareCloudflaredVersions(right, left));
-    return yield* Effect.filter(candidates, (entry) =>
-      fileSystem.stat(path.join(managedRoot, entry)).pipe(
-        Effect.map((info) => info.type === "Directory"),
+    const candidates = entries.filter(
+      ({ name }) =>
+        MANAGED_VERSION_PATTERN.test(name) &&
+        compareCloudflaredVersions(name, CLOUDFLARED_VERSION) < 0,
+    );
+    const directories = yield* Effect.filter(candidates, ({ name, type }) =>
+      resolveEntryType(fileSystem, path.join(managedRoot, name), type).pipe(
+        Effect.map((kind) => kind === "Directory"),
         Effect.orElseSucceed(() => false),
       ),
     );
+    return directories
+      .map(({ name }) => name)
+      .sort((left, right) => compareCloudflaredVersions(right, left));
   });
 
   const resolvePathExecutable = Effect.gen(function* () {
@@ -488,7 +482,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
 
   const downloadAsset = Effect.fn("cloudflared.downloadAsset")(function* (
     asset: CloudflaredReleaseAsset,
-    report: InstallStageReporter,
+    report: (stage: RelayClientInstallProgressStage) => Effect.Effect<void>,
   ) {
     yield* report("downloading");
     const response = yield* httpClient.execute(HttpClientRequest.get(asset.url)).pipe(
@@ -516,7 +510,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
         ),
       ),
     );
-    yield* report("verifying", { downloadedBytes: bytes.byteLength });
+    yield* report("verifying");
     const checksum = yield* digest.digest(Digest.sha256, bytes).pipe(
       Effect.mapError(
         (cause) =>
@@ -608,7 +602,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
   });
 
   const installUnlocked = Effect.fn("cloudflared.installUnlocked")(function* (
-    report: InstallStageReporter,
+    report: (stage: RelayClientInstallProgressStage) => Effect.Effect<void>,
   ) {
     yield* report("checking");
     const config = yield* loadCloudflaredConfig;
@@ -662,7 +656,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
         releaseAsset.archive === "tgz" ? "cloudflared.tgz" : executableFileName(platform),
       );
       const download = yield* downloadAsset(releaseAsset, report);
-      yield* report("installing", { checksumVerified: true });
+      yield* report("installing");
       yield* fileSystem
         .writeFile(archivePath, download)
         .pipe(wrapInstallFailure("write_failed", "Could not write the relay client download."));
@@ -725,11 +719,10 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
   });
   const installWithProgress: RelayClientShape["installWithProgress"] = (report) =>
     installSemaphore.withPermit(
-      installUnlocked((stage, facts) =>
+      installUnlocked((stage) =>
         report({
           type: "progress",
           stage,
-          ...facts,
         }),
       ).pipe(Effect.scoped),
     );

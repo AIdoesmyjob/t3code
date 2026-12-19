@@ -1,4 +1,3 @@
-import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -10,6 +9,7 @@ import {
   type MediaReference,
 } from "@t3tools/client-runtime/media-reference";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import { previewFileMimeType } from "@t3tools/client-runtime/state/attachments";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
@@ -21,7 +21,7 @@ import {
   type ContextMenuSource,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { useRef, useState, type ReactElement } from "react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -30,7 +30,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, readPreparedConnection } from "../../state/session";
-import { m } from "../../i18n/messages";
+
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -64,6 +64,7 @@ function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
 }
 
 export function useMediaActions(source: MediaActionSource) {
+  const m = useMessages();
   const hostEnvironmentId =
     source.asset &&
     (source.asset.resource._tag === "workspace-file" || source.asset.resource._tag === "media-file")
@@ -126,51 +127,14 @@ export function useMediaActions(source: MediaActionSource) {
   };
   const readAttachmentFile = async () => {
     const blob = await readMediaBlob(await actionUrl());
-    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
-    const sniffedType =
-      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
-        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
-        : null;
-    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+    const type = previewFileMimeType({
+      kind: source.kind,
+      reportedType: blob.type,
+      head: new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
+    });
+    return new File([blob], mediaFileName(source), { type });
   };
   return { save, copyImage, readAttachmentFile, canReadMedia, assertCanReadMedia };
-}
-
-export type MediaByteAction = "save" | "copy-image";
-
-/** Saves or copies media with the same progress and failure toasts as the media menu. */
-export function useMediaByteAction(source: MediaActionSource) {
-  const { save, copyImage } = useMediaActions(source);
-  return async (action: MediaByteAction) => {
-    const isImage = source.kind === "image";
-    const progressToast = toastManager.add({
-      type: "loading",
-      title:
-        action === "save"
-          ? isImage
-            ? m(msg("Preparing image download…"))
-            : m(msg("Preparing video download…"))
-          : m(msg("Copying image…")),
-    });
-    try {
-      await (action === "save" ? save() : copyImage());
-      toastManager.close(progressToast);
-    } catch (error) {
-      toastManager.update(
-        progressToast,
-        stackedThreadToast({
-          type: "error",
-          title:
-            action === "save"
-              ? isImage
-                ? m(msg("Could not save image"))
-                : m(msg("Could not save video"))
-              : m(msg("Could not copy image")),
-          description: thrownErrorMessage(error, m) ?? m(msg("The media action failed.")),
-        }),
-      );
-    }
-  };
 }
 
 export function MediaActions({
@@ -182,6 +146,7 @@ export function MediaActions({
   children: ReactElement;
   showTooltip?: boolean;
 }) {
+  const m = useMessages();
   const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);
@@ -204,34 +169,27 @@ export function MediaActions({
         typeof ClipboardItem !== "undefined";
       const items: ContextMenuItem<MediaActionId>[] = [];
       if (reference?.kind === "file") {
-        items.push({ id: "copy-full-path", label: m(msg("Copy full path")), icon: "copy" });
+        items.push({ id: "copy-full-path", label: m(msg("Copy full path")) });
         if (reference.relativePath)
-          items.push({
-            id: "copy-relative-path",
-            label: m(msg("Copy relative path")),
-            icon: "copy",
-          });
+          items.push({ id: "copy-relative-path", label: m(msg("Copy relative path")) });
       } else if (reference?.kind === "url") {
-        items.push({ id: "copy-url", label: m(msg("Copy URL")), icon: "link" });
+        items.push({ id: "copy-url", label: m(msg("Copy URL")) });
       }
       if (source.onOpenFile)
         items.push({
           id: "open-file",
           label: m(msg("Open in file viewer")),
-          icon: "eye",
           disabled: !canReadMedia,
         });
       items.push({
         id: "save",
         label: isImage ? m(msg("Save image")) : m(msg("Save video")),
-        icon: "download",
         disabled: unavailable,
       });
       if (source.kind === "image") {
         items.push({
           id: "copy-image",
           label: m(msg("Copy image")),
-          icon: "image",
           disabled: unavailable || !canCopyImage,
         });
       }

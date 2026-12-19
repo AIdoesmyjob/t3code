@@ -5,6 +5,7 @@ import type { BROWSER_IMPORT_FAILURE_COPY, BrowserImportSource } from "@t3tools/
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon, HardDriveIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 
 import { cn, randomUUID } from "~/lib/utils";
@@ -21,7 +22,6 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { Text } from "../ui/text";
 import { Spinner } from "../ui/spinner";
 import {
   initialWizardStep,
@@ -212,7 +212,7 @@ function QuitStep({
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <DialogAction onClick={onRechecked}>
@@ -223,15 +223,19 @@ function QuitStep({
   );
 }
 
-function cookieCountLabel(count: number | undefined, resolve: MessageResolver): string | undefined {
+function cookieCountLabel(
+  count: number | undefined,
+  resolve: MessageResolver,
+  formatCount: (value: number) => string,
+): string | undefined {
   if (count === undefined) return undefined;
   if (count === 0) return resolve(msg("no cookies"));
   return resolve(
     msg`${plural(
       { count },
       {
-        one: part`${{ formatted: count.toLocaleString() }} cookie`,
-        other: part`${{ formatted: count.toLocaleString() }} cookies`,
+        one: part`${{ formatted: formatCount(count) }} cookie`,
+        other: part`${{ formatted: formatCount(count) }} cookies`,
       },
     )}`,
   );
@@ -330,7 +334,7 @@ function FullDiskAccessStep({
         ) : null}
       </DialogPanel>
       <DialogFooter>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <PermissionContinueButton
@@ -359,6 +363,7 @@ function ConfigureStep({
 }: ConfigureStepProps) {
   const gt = useGT();
   const m = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const targetMissing =
     target.kind === "existing" &&
     !targetProfiles.some((profile) => profile.id === target.profileId);
@@ -387,15 +392,15 @@ function ConfigureStep({
       <DialogPanel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           <section className="flex-1 space-y-2">
-            <Text variant="meta" tone="dim" render={<h3 />}>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {gt({ context: "source browser profile" })`From`}
-            </Text>
+            </p>
             {source.profiles.map((profile) => (
               <SelectableTile
                 key={profile.directory}
                 selected={sourceProfileDirectory === profile.directory}
                 title={profile.name}
-                subtitle={cookieCountLabel(profile.cookieCount, m)}
+                subtitle={cookieCountLabel(profile.cookieCount, m, formatCount)}
                 onSelect={() => onSourceProfileChange(profile.directory)}
               />
             ))}
@@ -405,9 +410,9 @@ function ConfigureStep({
             <ArrowRightIcon className="hidden size-4 sm:block" />
           </div>
           <section className="flex-1 space-y-2">
-            <Text variant="meta" tone="dim" render={<h3 />}>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {gt({ context: "destination profile" })`Into`}
-            </Text>
+            </p>
             {canCreateProfile ? (
               <SelectableTile
                 selected={target.kind === "new"}
@@ -434,7 +439,7 @@ function ConfigureStep({
         ) : null}
       </DialogPanel>
       <DialogFooter>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <Button
@@ -465,14 +470,14 @@ function SelectableTile({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "flex w-full cursor-pointer items-center justify-between gap-3 rounded-control border px-3 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        "flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
         selected
-          ? "border-border surface-selected-soft"
-          : "border-border/60 hover:border-border hover:surface-ghost-hover",
+          ? "border-primary bg-primary/8"
+          : "border-border/60 hover:border-border hover:bg-muted/40",
       )}
     >
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium text-strong-foreground">{title}</span>
+        <span className="block truncate text-sm font-medium text-foreground">{title}</span>
         {subtitle ? (
           <span className="block truncate text-xs tabular-nums text-muted-foreground">
             {subtitle}
@@ -565,6 +570,7 @@ function DoneStep({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const environment = destinationEnvironmentName;
   return (
     <>
@@ -574,16 +580,16 @@ function DoneStep({
             ? gt`${plural(
                 { count: imported },
                 {
-                  one: part`Imported ${{ formatted: imported.toLocaleString() }} cookie`,
-                  other: part`Imported ${{ formatted: imported.toLocaleString() }} cookies`,
+                  one: part`Imported ${{ formatted: formatCount(imported) }} cookie`,
+                  other: part`Imported ${{ formatted: formatCount(imported) }} cookies`,
                 },
               )}`
             : skipped > 0
               ? gt`${plural(
                   { count: skipped },
                   {
-                    one: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookie`,
-                    other: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookies`,
+                    one: part`Skipped ${{ formatted: formatCount(skipped) }} cookie`,
+                    other: part`Skipped ${{ formatted: formatCount(skipped) }} cookies`,
                   },
                 )}`
               : gt`No cookies found`}
@@ -594,8 +600,8 @@ function DoneStep({
               ? gt`${plural(
                   { count: skipped },
                   {
-                    one: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: skipped.toLocaleString() }} cookie skipped.`,
-                    other: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: skipped.toLocaleString() }} cookies skipped.`,
+                    one: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: formatCount(skipped) }} cookie skipped.`,
+                    other: part`Added to ${{ target: targetName }} for ${{ environment }}. ${{ formatted: formatCount(skipped) }} cookies skipped.`,
                   },
                 )}`
               : gt`Added to ${{ target: targetName }} for ${{ environment }}.`
@@ -606,9 +612,9 @@ function DoneStep({
       </DialogHeader>
       {skippedDomains.length > 0 ? (
         <DialogPanel>
-          <Text variant="meta" tone="dim" render={<h3 />}>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {gt({ context: "heading, cookie domains that were skipped" })`Skipped`}
-          </Text>
+          </p>
           <p className="mt-1 text-sm text-foreground">{formatSkippedDomains(skippedDomains, m)}</p>
         </DialogPanel>
       ) : null}
@@ -648,7 +654,7 @@ function BlockedStep({
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           <T>Close</T>
         </Button>
         {onRetry ? (

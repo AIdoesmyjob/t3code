@@ -1,7 +1,7 @@
 import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent, page } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 
@@ -125,26 +125,64 @@ describe("AddProjectToMachineDialog", () => {
     clone.mockImplementationOnce(() => ready.promise);
     const onReady = vi.fn();
     const targetEnvironmentId = EnvironmentId.make("environment-2");
-    await using _screen = await render(<AddProjectToMachineDialogHost />);
+    await using screen = await render(<AddProjectToMachineDialogHost />);
 
     await act(() => openAddProjectToMachine({ projectRef, targetEnvironmentId, onReady }));
-    await page.getByRole("textbox", { name: /^Folder on/ }).fill("/checkout");
+    await screen.getByRole("textbox", { name: /^Folder on/ }).fill("/checkout");
     await userEvent.keyboard("{Enter}");
-    await expect.element(page.getByRole("button", { name: "Starting…" })).toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Starting…" })).toBeDisabled();
     expect(onReady).not.toHaveBeenCalled();
     const projectId = ProjectId.make("cloned-project");
     await act(() => ready.resolve(projectId));
-    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
     expect(onReady).toHaveBeenCalledWith(scopeProjectRef(targetEnvironmentId, projectId));
+  });
+
+  it("never starts setup on a fallback machine when the selected one is missing", async () => {
+    project.setup(PROJECT);
+    clone.mockClear();
+    await using screen = await render(<AddProjectToMachineDialogHost />);
+    await act(() =>
+      openAddProjectToMachine({
+        projectRef,
+        targetEnvironmentId: EnvironmentId.make("offline-machine"),
+        auto: true,
+      }),
+    );
+    await expect.element(screen.getByText(/selected machine is unavailable/)).toBeVisible();
+    expect(clone).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("starts setup only once on the machine chosen from Run on", async () => {
+    project.setup(PROJECT);
+    clone.mockClear();
+    const ready = Promise.withResolvers<ProjectId>();
+    clone.mockReturnValueOnce(ready.promise);
+    const targetEnvironmentId = EnvironmentId.make("environment-2");
+    const onReady = vi.fn();
+    await using screen = await render(<AddProjectToMachineDialogHost />);
+    await act(() =>
+      openAddProjectToMachine({ projectRef, targetEnvironmentId, auto: true, onReady }),
+    );
+    await vi.waitFor(() => expect(clone).toHaveBeenCalledTimes(1));
+    expect(clone.mock.calls[0]?.[0].target.environmentId).toBe(targetEnvironmentId);
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+    const id = ProjectId.make("auto-project");
+    await act(() => ready.resolve(id));
+    await vi.waitFor(() =>
+      expect(onReady).toHaveBeenCalledWith(scopeProjectRef(targetEnvironmentId, id)),
+    );
+    expect(clone).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the replacement open after a dismissed local folder copy finishes", async () => {
     project.setup({ ...PROJECT, repositoryIdentity: null });
     const reply = Promise.withResolvers<ProjectId>();
     copyFolder.mockReturnValueOnce(reply.promise);
-    await using _screen = await render(<AddProjectToMachineDialogHost />);
+    await using screen = await render(<AddProjectToMachineDialogHost />);
     await act(() => openAddProjectToMachine({ projectRef, targetEnvironmentId: null }));
-    await page.getByRole("textbox", { name: /^Folder on/ }).fill("/copied");
+    await screen.getByRole("textbox", { name: /^Folder on/ }).fill("/copied");
     await userEvent.keyboard("{Enter}");
     expect(copyFolder).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -161,10 +199,10 @@ describe("AddProjectToMachineDialog", () => {
       reply.resolve(ProjectId.make("copied"));
       await reply.promise;
     });
-    await expect.element(page.getByText(/Clone Next repo/)).toBeVisible();
+    await expect.element(screen.getByText(/Clone Next repo/)).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect
-      .element(page.getByRole("dialog", { name: "Add to another machine" }))
+      .element(screen.getByRole("dialog", { name: "Add to another machine" }))
       .not.toBeInTheDocument();
   });
 });

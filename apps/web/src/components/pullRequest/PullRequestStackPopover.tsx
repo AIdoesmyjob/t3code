@@ -1,13 +1,11 @@
-import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentId, PullRequestRef, PullRequestStackMembership } from "@t3tools/contracts";
-import { T, useGT, Var, select } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { usePullRequestStack } from "~/state/usePullRequestStack";
 import { Menu, MenuTrigger, MenuPopup, MenuGroup, MenuGroupLabel, MenuItem } from "../ui/menu";
 import { PullRequestStackLayers } from "./PullRequestStackLayers";
 import { PullRequestStackHeader } from "./PullRequestStackHeader";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Mount only on open to avoid per-row stack fetches.
@@ -16,13 +14,11 @@ function StackBody({
   reference,
   onSelect,
   stackNumber,
-  terminology,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   onSelect: (reference: PullRequestRef) => void;
   stackNumber: number;
-  terminology: ChangeRequestTerminology;
 }) {
   const gt = useGT();
   const query = usePullRequestStack(environmentId, reference);
@@ -31,8 +27,6 @@ function StackBody({
       <>
         <PullRequestStackHeader
           number={query.data.number}
-          terminology={terminology}
-          size={query.data.layers.length}
           notice={query.notice}
           stale={!!query.error}
         />
@@ -41,31 +35,16 @@ function StackBody({
             <T>Retry stack refresh</T>
           </MenuItem>
         ) : null}
-        <PullRequestStackLayers
-          stack={query.data}
-          terminology={terminology}
-          reference={reference}
-          onSelect={onSelect}
-          syncedAt={query.dataUpdatedAt}
-        />
+        <PullRequestStackLayers stack={query.data} reference={reference} onSelect={onSelect} />
       </>
     );
   }
   return (
     <>
-      <PullRequestStackHeader number={stackNumber} terminology={terminology} />
+      <PullRequestStackHeader number={stackNumber} />
       <MenuGroupLabel>
         {query.error ??
-          (query.isPending
-            ? gt`Loading stack…`
-            : gt`This ${select(
-                { term: changeRequestTermKind(terminology) },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )} is no longer in a stack.`)}
+          (query.isPending ? gt`Loading stack…` : gt`This pull request is no longer in a stack.`)}
       </MenuGroupLabel>
     </>
   );
@@ -75,13 +54,11 @@ export function PullRequestStackPopover({
   environmentId,
   reference,
   membership,
-  terminology,
   onSelect,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   membership: PullRequestStackMembership;
-  terminology: ChangeRequestTerminology;
   onSelect: (reference: PullRequestRef) => void;
 }) {
   const gt = useGT();
@@ -96,7 +73,7 @@ export function PullRequestStackPopover({
               <span
                 role="button"
                 tabIndex={0}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta text-muted-foreground"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-normal text-muted-foreground"
               />
             }
             aria-label={gt`Stack ${{ number: membership.number }}, layer ${{ position: membership.position }} of ${{ size: membership.size }}`}
@@ -127,7 +104,6 @@ export function PullRequestStackPopover({
               environmentId={environmentId}
               reference={reference}
               stackNumber={membership.number}
-              terminology={terminology}
               onSelect={(target) => {
                 setOpen(false);
                 onSelect(target);

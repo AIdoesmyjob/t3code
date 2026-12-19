@@ -8,8 +8,6 @@ import {
 } from "../../../lib/androidNavigationStyle";
 
 import { useAtomValue } from "@effect/atom-react";
-import { DEFAULT_CLIENT_SETTINGS, type SurfaceStyle } from "@t3tools/contracts/settings";
-import { resolveMobileSurfaceStyleTokens } from "@t3tools/shared/mobileSurfaceStyle";
 import { Atom, AsyncResult } from "effect/reactivity";
 
 import { ScopedTheme, ScopedVariables, Uniwind } from "uniwind";
@@ -61,9 +59,6 @@ interface AppearancePreferencesContextValue {
   readonly themeId: MobileThemeId;
   readonly themeIds: MobileThemeIds;
   readonly themeMode: MobileThemeMode;
-  readonly surfaceStyle: SurfaceStyle;
-  readonly surfaceTokens: ReturnType<typeof resolveMobileSurfaceStyleTokens>;
-  readonly setSurfaceStyle: (value: SurfaceStyle) => void;
   readonly androidNavigationStyle: AndroidNavigationStyle;
   readonly setAndroidNavigationStyle: (value: AndroidNavigationStyle) => void;
   readonly themeAppearance: MobileThemeAppearance;
@@ -236,17 +231,11 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
   const themeId = themeIds[themeAppearance];
   const systemColorsActive = themeId === "material-you" && isSystemColorsAvailable;
   const systemColorPalettes = useAtomValue(systemColorPalettesAtom);
-  const themeVariablesByAppearance = useMemo(
-    () => resolveThemeVariablesByAppearance(themeIds, systemColorPalettes),
-    [themeIds, systemColorPalettes],
+  const themeVariablesByAppearance = resolveThemeVariablesByAppearance(
+    themeIds,
+    systemColorPalettes,
   );
   const themeVariables = themeVariablesByAppearance[themeAppearance];
-  const surfaceStyle = storedPreferences?.surfaceStyle ?? DEFAULT_CLIENT_SETTINGS.surfaceStyle;
-  const surfaceTokens = resolveMobileSurfaceStyleTokens(
-    surfaceStyle,
-    themeVariables,
-    themeAppearance === "dark",
-  );
   const activeThemeName = getMobileUniwindThemeName(themeId, themeAppearance);
   const { baseFontSize, codeFontSize, codeWordBreak, terminalFontSize } = preferences;
   const appearance = useMemo(
@@ -263,8 +252,6 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
   const updateThemePreferences = (patch: Partial<Preferences>) => {
     void savePreferences(patch);
   };
-
-  const setSurfaceStyle = (value: SurfaceStyle) => updateThemePreferences({ surfaceStyle: value });
 
   const setThemeIdForAppearance = (appearance: MobileThemeAppearance, value: MobileThemeId) => {
     // Read at call time: a second pick before the next render must build on
@@ -346,9 +333,6 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       themeId,
       themeIds,
       themeMode,
-      surfaceStyle,
-      surfaceTokens,
-      setSurfaceStyle,
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,
@@ -379,9 +363,6 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       themeId,
       themeIds,
       themeMode,
-      surfaceStyle,
-      surfaceTokens,
-      setSurfaceStyle,
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,

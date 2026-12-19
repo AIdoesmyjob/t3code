@@ -1,14 +1,15 @@
 import type { ClientSettings } from "@t3tools/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
-import { msg, type Msg } from "gt-react";
+import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
+  { id: "environment", label: msg("Environment"), defaultVisible: true },
+  { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: true },
   { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
   { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
+  { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
   { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "changes",
@@ -28,8 +29,8 @@ export const THREAD_DETAILS_ITEMS = [
   },
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
   { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
-  { id: "usage", label: msg("Usage limits"), defaultVisible: true },
-  { id: "context", label: msg("Context window"), defaultVisible: true },
+  { id: "usage", label: msg("Usage limits"), defaultVisible: false },
+  { id: "context", label: msg("Context window"), defaultVisible: false },
   {
     id: "machineLoad",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
@@ -46,8 +47,14 @@ type ThreadDetailsItemSettings = Pick<
   "threadDetailsItems" | "threadDetailsUsageEnabled"
 >;
 
+// Items split out of an older one start as that one was set, until changed here.
+const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as const;
+
+// People who turned on the retired Labs toggle keep Usage and Context until they change them here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
-  if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
+  if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
+  if (item.id === "repositories" || item.id === "workspace")
+    return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
   return item.defaultVisible;
 }
 
@@ -70,8 +77,10 @@ export function setThreadDetailsItem(
 ): ClientSettings["threadDetailsItems"] {
   const { [item.id]: _previous, ...rest } = settings.threadDetailsItems;
   const next = visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
-  return item.id === "gitActions" && rest.repositories === undefined
-    ? { ...next, repositories: settings.threadDetailsItems.gitActions ?? true }
+  // Changing the older item would otherwise change the split one's default with it.
+  const split = Object.entries(SPLIT_FROM).find(([, from]) => from === item.id)?.[0];
+  return split !== undefined && rest[split] === undefined
+    ? { ...next, [split]: settings.threadDetailsItems[item.id] ?? true }
     : next;
 }
 
@@ -79,23 +88,16 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
   return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
 }
 
-// The card's movable blocks, in the redesign's default order: the workspace tray's rows, then its
-// meters, then the cards.
+// The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
-  { id: "environment", group: "workspace", label: msg("Environment and worktree") },
+  { id: "environment", group: "workspace", label: msg("Environment") },
+  { id: "workspace", group: "workspace", label: msg("Local checkout or worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
+  { id: "scripts", group: "workspace", label: msg("Project scripts") },
   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
   { id: "git", group: "versionControl", label: msg("Git actions") },
   { id: "repositories", group: "versionControl", label: msg("Repositories") },
-  { id: "scripts", group: "workspace", label: msg("Project scripts") },
-  { id: "usage", group: null, label: msg("Usage limits") },
-  { id: "context", group: null, label: msg("Context window") },
-  {
-    id: "machineLoad",
-    group: null,
-    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
-  },
   {
     id: "servers",
     group: null,
@@ -104,6 +106,13 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
+  { id: "usage", group: null, label: msg("Usage limits") },
+  { id: "context", group: null, label: msg("Context window") },
+  {
+    id: "machineLoad",
+    group: null,
+    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
+  },
 ] as const;
 
 export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];
@@ -143,68 +152,9 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Where the redesign kept its card order before the order became a client setting. */
-export const LEGACY_THREAD_DETAILS_ORDER_KEY = "thread-details:card-order";
-
-// That order named cards by their titles, in the language the user had then.
-const LEGACY_CARD_TITLES = [
-  {
-    block: "servers",
-    english: "Servers",
-    title: msg({ context: "thread details section: running dev servers" })`Servers`,
-  },
-  { block: "automations", english: "Automations", title: msg("Automations") },
-  {
-    block: "relationships",
-    english: "Lineage",
-    title: msg({ context: "thread details section: parent and child agents" })`Lineage`,
-  },
-  { block: "relationships", english: "Side chats", title: msg("Side chats") },
-] as const;
-
-/**
- * The legacy order as a block order: the cards it names take the places cards hold today, in its
- * sequence. Null when it names no card it knows.
- */
-export function legacyThreadDetailsOrder(
-  saved: unknown,
-  translate: (message: string | Msg) => string,
-): ClientSettings["threadDetailsOrder"] | null {
-  if (!Array.isArray(saved)) return null;
-  const named = [
-    ...new Set(
-      saved.flatMap((entry): ThreadDetailsBlockId[] => {
-        const card = LEGACY_CARD_TITLES.find(
-          (candidate) => entry === candidate.english || entry === translate(candidate.title),
-        );
-        return card ? [card.block] : [];
-      }),
-    ),
-  ];
-  if (named.length === 0) return null;
-  const order: ThreadDetailsBlockId[] = [...DEFAULT_BLOCK_ORDER];
-  const slots = order.flatMap((id, index) => (named.includes(id) ? [index] : []));
-  slots.forEach((slot, index) => {
-    order[slot] = named[index]!;
-  });
-  return isDefaultThreadDetailsOrder(order) ? [] : order;
-}
-
-/** Restore the canvas defaults and clear the retired Labs flag. */
+/** Also clears the retired Labs flag, so Usage and Context return to off. */
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;
-
-export function shouldShowComposerWorkspace({
-  isServerThread,
-  embedded,
-  visibility,
-}: {
-  isServerThread: boolean;
-  embedded: boolean;
-  visibility: ThreadDetailsVisibility;
-}) {
-  return !isServerThread || embedded || !visibility.branch || !visibility.environment;
-}

@@ -5,12 +5,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as DateTime from "effect/DateTime";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import type { ServerPairingLinkRecord } from "~/environments/primary";
 import { authEnvironment } from "~/state/auth";
-import { m } from "~/i18n/messages";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
@@ -23,7 +22,11 @@ import {
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { SettingsSection } from "./settingsLayout";
 
-function reportFailure(title: string, result: Parameters<typeof isAtomCommandInterrupted>[0]) {
+function reportFailure(
+  title: string,
+  result: Parameters<typeof isAtomCommandInterrupted>[0],
+  m: M,
+) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
   const error = squashAtomCommandFailure(result);
   toastManager.add(
@@ -76,13 +79,15 @@ export function ConnectDeviceApprovalSettings({
           <div key={request.id} className={ITEM_ROW_CLASSNAME}>
             <div className={ITEM_ROW_INNER_CLASSNAME}>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 text-label text-foreground">
-                  <span>
-                    <T>Waiting for approval</T>
-                  </span>
-                  <span className="font-mono tabular-nums">{connectRequest.verificationCode}</span>
+                <p className="text-sm font-medium text-foreground">
+                  <T>
+                    Waiting for approval ·{" "}
+                    <span className="font-mono tabular-nums">
+                      <Var>{connectRequest.verificationCode}</Var>
+                    </span>
+                  </T>
                 </p>
-                <p className="text-meta text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   <T>
                     <Var>{describeConnectDeviceClient(connectRequest, resolve)}</Var>. Approve only
                     if the device in front of you shows this code.
@@ -95,12 +100,13 @@ export function ConnectDeviceApprovalSettings({
                   variant="destructive-outline"
                   disabled={!canWrite || busy}
                   onClick={() =>
-                    void run(request.id, async () =>
-                      reportFailure(
+                    void run(request.id, async () => {
+                      return reportFailure(
                         gt`Could not deny the device`,
                         await deny({ environmentId, input: { id: request.id } }),
-                      ),
-                    )
+                        resolve,
+                      );
+                    })
                   }
                 >
                   <T>Deny</T>
@@ -109,12 +115,13 @@ export function ConnectDeviceApprovalSettings({
                   size="xs"
                   disabled={!canWrite || busy}
                   onClick={() =>
-                    void run(request.id, async () =>
-                      reportFailure(
+                    void run(request.id, async () => {
+                      return reportFailure(
                         gt`Could not approve the device`,
                         await approve({ environmentId, input: { pairingLinkId: request.id } }),
-                      ),
-                    )
+                        resolve,
+                      );
+                    })
                   }
                 >
                   {busy ? gt`Saving…` : gt`Approve`}
@@ -130,22 +137,21 @@ export function ConnectDeviceApprovalSettings({
           <div key={device.proofKeyThumbprint} className={ITEM_ROW_CLASSNAME}>
             <div className={ITEM_ROW_INNER_CLASSNAME}>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-label text-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {describeConnectDeviceClient(device, resolve)}
                 </p>
-                <p className="flex flex-wrap gap-x-2 text-meta text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   <span className="font-mono tabular-nums">{device.verificationCode}</span>
-                  <span>
-                    <T>
-                      Trusted since{" "}
-                      <Var>
-                        {formatAccessTimestamp(
-                          DateTime.formatIso(device.approvedAt),
-                          timestampFormat,
-                        )}
-                      </Var>
-                    </T>
-                  </span>
+                  <span aria-hidden> · </span>
+                  <T>
+                    Trusted since{" "}
+                    <Var>
+                      {formatAccessTimestamp(
+                        DateTime.formatIso(device.approvedAt),
+                        timestampFormat,
+                      )}
+                    </Var>
+                  </T>
                 </p>
               </div>
               <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
@@ -155,15 +161,16 @@ export function ConnectDeviceApprovalSettings({
                   disabled={!canWrite || busy}
                   onClick={() =>
                     requestRevoke(gt`Revoke ${{ name: connectDeviceName(device, resolve) }}?`, () =>
-                      run(device.proofKeyThumbprint, async () =>
-                        reportFailure(
+                      run(device.proofKeyThumbprint, async () => {
+                        return reportFailure(
                           gt`Could not revoke the device`,
                           await revoke({
                             environmentId,
                             input: { proofKeyThumbprint: device.proofKeyThumbprint },
                           }),
-                        ),
-                      ),
+                          resolve,
+                        );
+                      }),
                     )
                   }
                 >
@@ -176,7 +183,7 @@ export function ConnectDeviceApprovalSettings({
       })}
       {devices.length === 0 && requests.length === 0 ? (
         <div className={ITEM_ROW_CLASSNAME}>
-          <p className="text-meta text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground/60">
             <T>No device has connected through T3 Connect yet.</T>
           </p>
         </div>

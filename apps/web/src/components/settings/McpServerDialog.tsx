@@ -133,7 +133,15 @@ function McpServerForm({
     setAttempted(true);
     if (removed || draftProblem(draft, taken) !== undefined) return;
     const name = draft.name.trim();
-    const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
+    // An import is off only when every agent that names it has it switched off.
+    const config = configOf(
+      draft,
+      mode.kind === "edit"
+        ? mode.config
+        : mode.kind === "import"
+          ? { enabled: mode.server.sources.some((source) => source.disabled !== true) }
+          : undefined,
+    );
     setSaving(true);
     setFailure(null);
     // T3's sign-in belongs to the server's address: a new one would strand the old grant, out of
@@ -257,14 +265,14 @@ function McpServerForm({
             </>
           )}
           <div className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label render={<span />}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label render={<span />} className="grow basis-0">
                 {http ? <T>Headers</T> : <T>Environment variables</T>}
               </Label>
               <Button
                 type="button"
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 onClick={() => update({ variables: [...draft.variables, newVariableDraft()] })}
               >
                 <PlusIcon aria-hidden />
@@ -285,7 +293,7 @@ function McpServerForm({
                 }
               />
             ))}
-            <p className="text-meta text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               <T>
                 Write <code>{"${NAME}"}</code> to read a value from the environment's variables
                 instead of saving it here.
@@ -316,7 +324,7 @@ function McpServerForm({
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
-              <p className="text-meta text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {draft.oauth.manual ? (
                   <T>
                     Use a client you registered with the server, for servers such as Google's that
@@ -398,24 +406,24 @@ function McpServerForm({
             </div>
           ) : null}
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
-            <p className="text-meta text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
             </p>
           ) : null}
           {removed ? (
-            <p role="alert" className="text-body text-destructive-foreground">
+            <p role="alert" className="text-sm text-destructive-foreground">
               <T>This MCP server no longer exists.</T>
             </p>
           ) : null}
           {failure !== null ? (
-            <p role="alert" className="text-body text-destructive-foreground">
+            <p role="alert" className="text-sm text-destructive-foreground">
               {failure}
             </p>
           ) : null}
         </form>
       </DialogPanel>
       <DialogFooter variant="bare">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button type="submit" form={formId} disabled={saving || removed} aria-busy={saving}>
@@ -436,8 +444,8 @@ function Field({
   readonly children: React.ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5 text-body">
-      <span className="text-label">{label}</span>
+    <label className="grid gap-1.5 text-sm">
+      <span className="font-medium">{label}</span>
       {children}
       {problem === undefined ? null : <ProblemText problem={problem} />}
     </label>
@@ -477,7 +485,7 @@ function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
     }
   })();
   return (
-    <span role="alert" className="text-meta text-destructive-foreground">
+    <span role="alert" className="text-xs text-destructive-foreground">
       {message}
     </span>
   );
@@ -529,7 +537,7 @@ function VariableRow({
           aria-invalid={problem?.reason === "value"}
           onChange={(event) => onChange({ value: event.target.value })}
         />
-        <label className="flex shrink-0 items-center gap-2 text-body">
+        <label className="flex shrink-0 items-center gap-2 text-sm">
           <Checkbox
             checked={variable.sensitive}
             // A saved secret becomes plain text only once its value is typed again.

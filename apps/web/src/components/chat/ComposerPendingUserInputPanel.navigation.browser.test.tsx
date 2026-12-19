@@ -21,12 +21,12 @@ import { act, fakeTimers, render } from "../../../test/render";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { threadContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
-import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
-import { BackgroundThreadContext } from "./backgroundThread";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import { pendingDraftWork } from "./pendingDraftWork";
+import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 
@@ -43,102 +43,6 @@ const prompt = {
     multiSelect: false,
   })),
 };
-
-it("suspends question Enter and number shortcuts under an app modal and resumes them afterward", async () => {
-  const onSubmit = vi.fn();
-  const onWriteAnswer = vi.fn();
-  const onToggleOption = vi.fn();
-  const panel = (
-    <ComposerPendingUserInputPanel
-      pendingUserInputs={[prompt]}
-      cwd={undefined}
-      threadRef={threadRef}
-      respondingRequestIds={[]}
-      answers={{}}
-      questionIndex={0}
-      onToggleOption={onToggleOption}
-      onAdvance={vi.fn()}
-      onDismiss={vi.fn()}
-      onSubmit={onSubmit}
-      onWriteAnswer={onWriteAnswer}
-      primaryAction={{
-        questionIndex: 0,
-        isLastQuestion: false,
-        canAdvance: true,
-        isResponding: false,
-        isComplete: false,
-      }}
-    />
-  );
-  await using screen = await render(
-    <BackgroundThreadContext value={true}>{panel}</BackgroundThreadContext>,
-  );
-  for (const key of ["Enter", "1", "2"]) {
-    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-    await act(() => {
-      document.body.dispatchEvent(event);
-    });
-    expect(event.defaultPrevented).toBe(false);
-  }
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(onWriteAnswer).not.toHaveBeenCalled();
-  expect(onToggleOption).not.toHaveBeenCalled();
-
-  await screen.rerender(<BackgroundThreadContext value={false}>{panel}</BackgroundThreadContext>);
-  for (const key of ["Enter", "2"]) {
-    await act(() => {
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-    });
-  }
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  expect(onWriteAnswer).toHaveBeenCalledTimes(1);
-  expect(onToggleOption).not.toHaveBeenCalled();
-});
-
-it.each(["click", "shortcut"])(
-  "cancels option auto-advance when switching to a written answer by %s",
-  async (method) => {
-    const onAdvance = vi.fn();
-    const onWriteAnswer = vi.fn();
-    const onToggleOption = vi.fn();
-    await using screen = await render(
-      <ComposerPendingUserInputPanel
-        pendingUserInputs={[prompt]}
-        cwd={undefined}
-        threadRef={threadRef}
-        respondingRequestIds={[]}
-        answers={{}}
-        questionIndex={0}
-        onToggleOption={onToggleOption}
-        onAdvance={onAdvance}
-        onDismiss={vi.fn()}
-        onWriteAnswer={onWriteAnswer}
-      />,
-    );
-    using _timers = fakeTimers();
-    await act(() => {
-      screen
-        .getByRole("radio", { name: /Incremental/ })
-        .element()
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    await act(() => {
-      if (method === "click") {
-        screen
-          .getByRole("radio", { name: /Let me write an answer/ })
-          .element()
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      } else {
-        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
-      }
-    });
-    await act(() => vi.advanceTimersByTimeAsync(200));
-
-    expect(onToggleOption).toHaveBeenCalledExactlyOnceWith("question-0", "Incremental");
-    expect(onWriteAnswer).toHaveBeenCalledOnce();
-    expect(onAdvance).not.toHaveBeenCalled();
-  },
-);
 
 function questionProjection(threadId: ThreadId, requestIds = ["first", "second"]) {
   const projection = makeThreadProjectionFixture();
@@ -272,10 +176,11 @@ function QuestionPositionProbe(props: ProbeProps) {
   );
 }
 
-it("stays on an unanswered question when the composer submits", async () => {
+it("stays on an unanswered question or one with pending draft work when the composer submits", async () => {
+  const environmentId = EnvironmentId.make("unanswered-environment");
   await using screen = await render(
     <QuestionPositionProbe
-      environmentId={EnvironmentId.make("unanswered-environment")}
+      environmentId={environmentId}
       projection={questionProjection(threadRef.threadId)}
     />,
   );
@@ -284,8 +189,68 @@ it("stays on an unanswered question when the composer submits", async () => {
   await expect.element(screen.getByRole("status")).toHaveTextContent("Question 1");
 
   await userEvent.click(screen.getByRole("button", { name: "Choose Incremental" }));
+  const questionKey = questionAttachmentDraftId(
+    environmentId,
+    threadRef.threadId,
+    "first",
+    "question-0",
+  );
+  pendingDraftWork.begin(questionKey);
+  try {
+    await userEvent.click(submit);
+    await expect.element(screen.getByRole("status")).toHaveTextContent("Question 1");
+  } finally {
+    pendingDraftWork.end(questionKey);
+  }
+
   await userEvent.click(submit);
   await expect.element(screen.getByRole("status")).toHaveTextContent("Question 2");
+});
+
+function PanelProbe(props: ProbeProps) {
+  const state = useProbeRequests(props);
+  return (
+    <>
+      <button type="button">Elsewhere</button>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={state.pendingUserInputs}
+        cwd={undefined}
+        threadRef={threadRef}
+        respondingRequestIds={[]}
+        answers={state.activePendingDraftAnswers}
+        questionIndex={state.activePendingQuestionIndex}
+        onToggleOption={state.onSelectActivePendingUserInputOption}
+        onAdvance={state.onAdvanceActivePendingUserInput}
+        onDismiss={() => {}}
+      />
+    </>
+  );
+}
+
+it("keeps keyboard focus on the options when an answer moves to the next question", async () => {
+  await using screen = await render(
+    <PanelProbe
+      environmentId={EnvironmentId.make("focus-environment")}
+      projection={questionProjection(threadRef.threadId)}
+    />,
+  );
+  using _timers = fakeTimers();
+  const option = screen.getByRole("button", { name: /Incremental/ });
+  option.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(screen.getByText("Choose for question 2")).toBeVisible();
+  await expect.element(option).toHaveFocus();
+  await expect
+    .element(screen.getByRole("group", { name: "Choose for question 2" }))
+    .toContainElement(option.element() as HTMLElement);
+
+  const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+  elsewhere.element().focus();
+  await userEvent.keyboard("1");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(screen.getByText("Choose for question 3")).toBeVisible();
+  await expect.element(elsewhere).toHaveFocus();
 });
 
 it("isolates drafts by environment, thread and request and discards only resolved requests", async () => {

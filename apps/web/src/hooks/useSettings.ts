@@ -4,8 +4,6 @@ import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-s
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   DEFAULT_SERVER_SETTINGS,
-  DEFAULT_LAYOUT_SETTINGS,
-  type LayoutSettings,
   AuthSettingsWriteScope,
   requiredScopesForServerSettingsPatch,
   type EnvironmentId,
@@ -13,7 +11,6 @@ import {
   type ProviderInstanceId,
   ServerSettings,
   type ServerSettingsPatch,
-  sessionGrantsScope,
 } from "@t3tools/contracts";
 import {
   type ClientSettingsPatch,
@@ -28,11 +25,6 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  filterSharedServerPatch,
-  splitSharedServerPatch,
-  supportsSharedSettingsSync,
-} from "@t3tools/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
@@ -53,28 +45,13 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { toastManager } from "~/components/ui/toast";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { environmentCatalog } from "~/connection/catalog";
-import {
-  primaryServerConfigAtom,
-  primaryServerSettingsAtom,
-  serverEnvironment,
-} from "~/state/server";
+import { primaryServerSettingsAtom, serverEnvironment } from "~/state/server";
 import { useEnvironments, usePrimaryEnvironment } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useTheme } from "./useTheme";
-import { msg, type Msg } from "gt-react";
-import { m } from "~/i18n/messages";
-import {
-  environmentSession,
-  environmentSessionStatesAtom,
-  readEnvironmentScope,
-  useEnvironmentScope,
-} from "~/state/session";
-import { environmentIdsKey } from "~/state/environmentAtomList";
+import { type M, useMessages, msg } from "gt-react";
+import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import {
-  LEGACY_THREAD_DETAILS_ORDER_KEY,
-  legacyThreadDetailsOrder,
-} from "~/components/chat/threadDetailsItems";
 
 const CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE = "[CLIENT_SETTINGS]";
 
@@ -219,20 +196,6 @@ function enqueueClientSettingsPersistence<A>(work: () => Promise<A>): Promise<A>
   return result;
 }
 
-function applyClientSettingsPatch(
-  current: ClientSettings,
-  patch: ClientSettingsPatch,
-): ClientSettings {
-  const { layout, ...scalarPatch } = patch;
-  return {
-    ...current,
-    ...scalarPatch,
-    ...(layout === undefined
-      ? {}
-      : { layout: { ...(current.layout ?? DEFAULT_LAYOUT_SETTINGS), ...layout } }),
-  };
-}
-
 export function persistClientSettingsPatch(
   patch: ClientSettingsPatch,
   persist: (settings: ClientSettings) => Promise<void> = defaultClientSettingsPersistence,
@@ -243,7 +206,7 @@ export function persistClientSettingsPatch(
   if (deferPatch) {
     deferredClientSettingsPatchCount += 1;
   } else {
-    replaceClientSettingsSnapshot(applyClientSettingsPatch(getClientSettingsSnapshot(), patch));
+    replaceClientSettingsSnapshot({ ...getClientSettingsSnapshot(), ...patch });
   }
   return enqueueClientSettingsPersistence(async () => {
     if (deferPatch) {
@@ -260,7 +223,7 @@ export function persistClientSettingsPatch(
     if (
       !Object.entries(patch).every(([key, value]) => current[key as keyof ClientSettings] === value)
     ) {
-      replaceClientSettingsSnapshot(applyClientSettingsPatch(current, patch));
+      replaceClientSettingsSnapshot({ ...current, ...patch });
     }
     await persist(getClientSettingsSnapshot());
   }).catch((error) => {
@@ -273,7 +236,7 @@ export function persistClientSettingsPatch(
 
 /** Reapply to newer snapshots after pending writes to avoid losing concurrent changes. */
 export async function persistClientSettingsUpdate(
-  update: (current: ClientSettings) => ClientSettings | null,
+  update: (current: ClientSettings) => ClientSettings,
   persist: (settings: ClientSettings) => Promise<void> = defaultClientSettingsPersistence,
 ): Promise<ClientSettings> {
   return enqueueClientSettingsPersistence(async () => {
@@ -283,7 +246,6 @@ export async function persistClientSettingsUpdate(
     for (;;) {
       const current = getClientSettingsSnapshot();
       const next = update(current);
-      if (next === null) return current;
       await persist(next);
       if (getClientSettingsSnapshot() === current) {
         replaceClientSettingsSnapshot(next);
@@ -291,13 +253,6 @@ export async function persistClientSettingsUpdate(
       }
     }
   });
-}
-
-/** Copy the primary environment's old preference only while this client has no saved layout. */
-export async function migrateLegacyLayoutSettings(legacyLayout: LayoutSettings): Promise<void> {
-  await persistClientSettingsUpdate((current) =>
-    current.layout === undefined ? { ...current, layout: legacyLayout } : null,
-  );
 }
 
 const SERVER_SETTINGS_KEYS = new Set<string>(Struct.keys(ServerSettings.fields));
@@ -367,14 +322,13 @@ export function useClientSettings<T = ClientSettings>(
 }
 
 export function mergeEnvironmentSettings(
-  serverSettings: ServerSettings & { readonly layout?: LayoutSettings },
+  serverSettings: ServerSettings,
   clientSettings: ClientSettings,
 ): UnifiedSettings {
   // Older untyped adapters can return retired client keys; server values must win.
-  const { layout: _legacyLayout, ...serverOwnedSettings } = serverSettings;
   return {
     ...clientSettings,
-    ...serverOwnedSettings,
+    ...serverSettings,
     ...resolveModelPreferences(serverSettings, clientSettings),
   };
 }
@@ -444,87 +398,6 @@ export function useMergedSettings<T = UnifiedSettings>(
   });
 }
 
-/** Copies the primary server's retired layout after client preferences hydrate. */
-export function startLegacyLayoutSettingsMigration(): () => void {
-  const migrate = () => {
-    if (clientSettingsHydrationStatus !== "ready" || clientSettingsSnapshot.layout !== undefined)
-      return;
-    const legacyLayout = appAtomRegistry.get(primaryServerConfigAtom)?.settings.layout;
-    if (legacyLayout === undefined) return;
-    void migrateLegacyLayoutSettings(legacyLayout).catch((error) => {
-      console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} layout migration failed`, {
-        operation: "migrate-layout",
-        ...safeErrorLogAttributes(error),
-      });
-    });
-  };
-  const unsubscribes = [
-    appAtomRegistry.subscribe(primaryServerConfigAtom, migrate),
-    subscribeClientSettings(migrate),
-    subscribeClientSettingsHydration(migrate),
-  ];
-  migrate();
-  return () => {
-    for (const unsubscribe of unsubscribes) unsubscribe();
-  };
-}
-
-/**
- * Carries the details card order the redesign kept in this browser into `threadDetailsOrder` once,
- * while that setting is still empty, then drops the old key.
- */
-export function startLegacyThreadDetailsOrderMigration(i18n: {
-  readonly whenLocaleReady: () => Promise<void>;
-  readonly translate: (message: string | Msg) => string;
-}): () => void {
-  let started = false;
-  const removeLegacyKey = () => {
-    try {
-      localStorage.removeItem(LEGACY_THREAD_DETAILS_ORDER_KEY);
-    } catch {}
-  };
-  const migrate = async () => {
-    if (started || clientSettingsHydrationStatus !== "ready") return;
-    started = true;
-    let saved: unknown = null;
-    try {
-      const raw = localStorage.getItem(LEGACY_THREAD_DETAILS_ORDER_KEY);
-      if (raw === null) return;
-      saved = JSON.parse(raw);
-    } catch {}
-    // The old order named cards by their translated titles.
-    await i18n.whenLocaleReady();
-    const order = legacyThreadDetailsOrder(saved, i18n.translate);
-    if (order !== null && order.length > 0) {
-      await persistClientSettingsUpdate((current) =>
-        current.threadDetailsOrder.length === 0 ? { ...current, threadDetailsOrder: order } : null,
-      );
-    }
-    removeLegacyKey();
-  };
-  const run = () => {
-    void migrate().catch((error) => {
-      console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} details order migration failed`, {
-        operation: "migrate-thread-details-order",
-        ...safeErrorLogAttributes(error),
-      });
-    });
-  };
-  const unsubscribe = subscribeClientSettingsHydration(run);
-  run();
-  return unsubscribe;
-}
-
-/** The device-local layout; legacy values come only from the primary environment. */
-export function useClientLayoutSettings(): LayoutSettings {
-  return useClientSettings((settings) => settings.layout) ?? DEFAULT_LAYOUT_SETTINGS;
-}
-
-/** Labs › Scrolling workspaces: the niri parts of the layout. Off for everyone until turned on. */
-export function useScrollingWorkspacesEnabled(): boolean {
-  return useClientSettings((settings) => settings.scrollingWorkspacesEnabled);
-}
-
 function resolveEnvironmentIdentificationMode(input: {
   mode: EnvironmentIdentificationMode;
   settingsHydrated: boolean;
@@ -568,6 +441,7 @@ export async function prepareModelPreferencesPatch(
 }
 
 export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironmentSettingsAtom,
   );
@@ -591,6 +465,7 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
 
 /** Send the desired state so two clients adding a favorite do not cancel each other. */
 export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const registry = use(RegistryContext);
   const pendingFavorites = useRef(
     new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
@@ -662,9 +537,11 @@ export function useEnvironmentModelPreferences(environmentId: EnvironmentId | nu
   return resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, legacy);
 }
 
-/** Whether macOS hides the traffic lights while the sidebar is collapsed. */
-export function useHideWindowControlsWhenSidebarCollapsed(): boolean {
-  return useClientSettings((settings) => settings.hideWindowControlsWhenSidebarCollapsed);
+export function readEnvironmentSettings(environmentId: EnvironmentId): UnifiedSettings {
+  const serverSettings =
+    appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId)) ??
+    DEFAULT_SERVER_SETTINGS;
+  return mergeEnvironmentSettings(serverSettings, getClientSettings());
 }
 
 export function useEnvironmentSettings<T = UnifiedSettings>(
@@ -703,26 +580,7 @@ export function usePrimarySettingsAvailable(): boolean {
   return primaryEnvironment !== null || !isHostedStaticApp();
 }
 
-function useSharedSettingsSyncTargetIds(includePending = false): ReadonlyArray<EnvironmentId> {
-  const { environments } = useEnvironments();
-  const targetIds = environments
-    .filter(supportsSharedSettingsSync)
-    .map(({ environmentId }) => environmentId);
-  const results = useAtomValue(environmentSessionStatesAtom(environmentIdsKey(targetIds)));
-  return targetIds.flatMap((environmentId, index) => {
-    const result = results[index]!;
-    // Let the server authorize shared edits with cold grants; suggestions still need confirmed grants.
-    if (includePending && result._tag === "Initial") {
-      return [environmentId];
-    }
-    const session = result._tag === "Failure" ? null : AsyncResult.getOrElse(result, () => null);
-    return session !== null && sessionGrantsScope(session, AuthSettingsWriteScope)
-      ? [environmentId]
-      : [];
-  });
-}
-
-function deniedSettingsDescription(environmentLabel: string | null | undefined): string {
+function deniedSettingsDescription(environmentLabel: string | null | undefined, m: M): string {
   return environmentLabel == null
     ? m(msg("This connection lacks permission to change settings on the selected environment."))
     : m(
@@ -731,6 +589,7 @@ function deniedSettingsDescription(environmentLabel: string | null | undefined):
 }
 
 function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const persist = useAtomCommand(serverEnvironment.updateSettings, {
     label: "server settings update",
@@ -762,7 +621,6 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
     }
     return result;
   };
-  const sharedSettingsSyncTargetIds = useSharedSettingsSyncTargetIds(true);
   const updateSettings = (
     patch: UnifiedSettingsPatch,
     options?: { readonly onFailed?: () => void; readonly onSaved?: () => void },
@@ -781,128 +639,26 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         title: m(msg("Setting not saved")),
         description: deniedSettingsDescription(
           environments.find((target) => target.environmentId === environmentId)?.label,
+          m,
         ),
       });
     }
     if (Object.keys(serverPatch).length > 0 && canWriteServerPatch) {
-      const { sharedPatch, localPatch } = splitSharedServerPatch(serverPatch);
-      // Dropping the write silently leaves the control looking saved.
-      const warnUnsaved = (description = m(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE)) => {
+      if (environmentId) {
+        void persistServerSettings(
+          { environmentId, input: { patch: serverPatch } },
+          options?.onFailed,
+        ).then((result) => {
+          if (result._tag === "Success") options?.onSaved?.();
+        });
+      } else {
+        // Dropping the write silently leaves the control looking saved.
         options?.onFailed?.();
-        return toastManager.add({
+        toastManager.add({
           type: "warning",
           title: m(msg("Setting not saved")),
-          description,
+          description: m(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE),
         });
-      };
-      if (Object.keys(localPatch).length > 0) {
-        if (environmentId) {
-          void persistServerSettings(
-            { environmentId, input: { patch: localPatch } },
-            options?.onFailed,
-          ).then((result) => {
-            if (result._tag === "Success") options?.onSaved?.();
-          });
-        } else {
-          warnUnsaved();
-        }
-      }
-      if (Object.keys(sharedPatch).length > 0) {
-        const sourceSettings = environments.find((target) => target.environmentId === environmentId)
-          ?.serverConfig?.settings;
-        const targets = new Set(sharedSettingsSyncTargetIds);
-        if (environmentId) {
-          targets.add(environmentId);
-        }
-        const writes: Array<Parameters<typeof persist>[0]> = [];
-        const deniedLabels: string[] = [];
-        for (const targetId of targets) {
-          const target = environments.find((candidate) => candidate.environmentId === targetId);
-          const targetPatch = filterSharedServerPatch(
-            sharedPatch,
-            target?.serverConfig?.settings,
-            sourceSettings,
-            targetId === environmentId,
-          );
-          if (Object.keys(targetPatch).length === 0) continue;
-          const session = appAtomRegistry.get(environmentSession.sessionStateAtom(targetId));
-          if (
-            session._tag !== "Initial" &&
-            !requiredScopesForServerSettingsPatch(sharedPatch).every((scope) =>
-              readEnvironmentScope(targetId, scope),
-            )
-          ) {
-            deniedLabels.push(target?.label ?? targetId);
-            continue;
-          }
-          writes.push({
-            environmentId: targetId,
-            input: { patch: targetPatch },
-          });
-        }
-        if (writes.length === 0) {
-          warnUnsaved(
-            deniedLabels.length > 0
-              ? m(
-                  msg`This connection lacks permission to change settings on ${{ environments: deniedLabels.join(", ") }}.`,
-                )
-              : targets.size > 0
-                ? m(msg("Update older servers to save this setting."))
-                : undefined,
-          );
-        } else {
-          void Promise.all(
-            writes.map(async (request) => ({
-              label:
-                environments.find((target) => target.environmentId === request.environmentId)
-                  ?.label ?? request.environmentId,
-              result: await persist(request),
-            })),
-          ).then((outcomes) => {
-            if (
-              deniedLabels.length > 0 ||
-              outcomes.some(({ result }) => result._tag === "Failure")
-            ) {
-              options?.onFailed?.();
-            }
-            const failures = outcomes.flatMap(({ label, result }) => {
-              if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return [];
-              const error = squashAtomCommandFailure(result);
-              return [
-                m(
-                  msg`Could not save on ${{ label }}: ${{
-                    error:
-                      (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
-                      m(msg("The save failed. Try reconnecting and saving again.")),
-                  }}`,
-                ),
-              ];
-            });
-            if (
-              deniedLabels.length === 0 &&
-              outcomes.every(({ result }) => result._tag === "Success")
-            ) {
-              options?.onSaved?.();
-            }
-            if (failures.length === 0) return;
-            const saved = outcomes
-              .filter(({ result }) => result._tag === "Success")
-              .map(({ label }) => label);
-            toastManager.add({
-              type: "error",
-              title:
-                saved.length > 0
-                  ? m(msg("Setting saved on some environments"))
-                  : m(msg("Setting not saved")),
-              description: [
-                ...failures,
-                ...(saved.length > 0
-                  ? [m(msg`Saved on ${{ environments: saved.join(", ") }}.`)]
-                  : []),
-              ].join("\n"),
-            });
-          });
-        }
       }
     }
     if (Object.keys(clientPatch).length > 0) {

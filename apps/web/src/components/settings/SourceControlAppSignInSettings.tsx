@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import type { EnvironmentId, SourceControlSignInPrompt } from "@t3tools/contracts";
 import {
   readHostCredentialSettings,
@@ -8,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
-import { msg, T, useGT, Var } from "gt-react";
+import { type M, msg, T, useGT, Var, useMessages } from "gt-react";
 import { CheckIcon, ExternalLinkIcon, CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -22,7 +21,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { Button, InlineButton } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { StatusDot } from "../ui/status-dot";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 
 type SignInState =
@@ -31,7 +29,7 @@ type SignInState =
   | { readonly status: "waiting"; readonly prompt: SourceControlSignInPrompt }
   | { readonly status: "failed"; readonly message: string };
 
-const failureMessage = (cause: Cause.Cause<unknown>) => {
+const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
@@ -61,7 +59,7 @@ function AppMark(props: { readonly signedIn: boolean }) {
 /** The device code, one cell per character, as GitHub prints it. */
 function DeviceCode(props: { readonly code: string }) {
   return (
-    <div className="flex items-center gap-1 font-mono text-title">
+    <div className="flex items-center gap-1 font-mono text-lg font-medium">
       <span className="sr-only">{props.code}</span>
       {Array.from(props.code, (char, index) =>
         char === "-" ? (
@@ -72,7 +70,7 @@ function DeviceCode(props: { readonly code: string }) {
           <span
             key={index}
             aria-hidden
-            className="grid h-10 w-8 place-items-center rounded-control surface-well"
+            className="grid h-10 w-8 place-items-center rounded-md border border-border bg-background shadow-xs"
           >
             {char}
           </span>
@@ -96,6 +94,7 @@ export function SourceControlAppSignInSettings({
   readonly account: string | null;
   readonly onChanged: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const expiryTime = (expiresAt: number) =>
@@ -132,7 +131,7 @@ export function SourceControlAppSignInSettings({
     const input = { provider: definition.kind, host };
     const started = await start({ environmentId, input });
     if (started._tag !== "Success") {
-      setState({ status: "failed", message: failureMessage(started.cause) });
+      setState({ status: "failed", message: failureMessage(started.cause, m) });
       return;
     }
     const prompt = started.value;
@@ -143,7 +142,7 @@ export function SourceControlAppSignInSettings({
       if (current.status !== "waiting" || current.prompt !== prompt) return current;
       return finished._tag === "Success"
         ? { status: "idle" }
-        : { status: "failed", message: failureMessage(finished.cause) };
+        : { status: "failed", message: failureMessage(finished.cause, m) };
     });
     if (finished._tag === "Success") onChanged();
   };
@@ -186,7 +185,7 @@ export function SourceControlAppSignInSettings({
         gt`Signed in`
       );
     action = (
-      <Button size="xs" variant="secondary" disabled={!canSignIn} onClick={() => void signOut()}>
+      <Button size="xs" variant="outline" disabled={!canSignIn} onClick={() => void signOut()}>
         <T>Sign out</T>
       </Button>
     );
@@ -221,21 +220,21 @@ export function SourceControlAppSignInSettings({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-card border surface-card-settings",
-        state.status === "failed" && !signedIn ? "border-destructive/40" : "border-hairline",
+        "overflow-hidden rounded-xl border bg-card",
+        state.status === "failed" && !signedIn ? "border-destructive/40" : "border-border",
       )}
     >
       <div className="flex items-center gap-3 p-3">
         <AppMark signedIn={signedIn} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-label text-strong-foreground">{appSignIn.appName}</p>
-          <div className="text-meta text-muted-foreground">{subtitle}</div>
+          <p className="text-sm font-medium text-foreground">{appSignIn.appName}</p>
+          <div className="text-xs text-muted-foreground">{subtitle}</div>
         </div>
         <div className="shrink-0">{action}</div>
       </div>
 
       {waiting !== null ? (
-        <div className="grid gap-4 border-t border-hairline px-3 py-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-6">
+        <div className="grid gap-4 border-t border-border bg-muted/40 px-3 py-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-6">
           <div className="flex items-center gap-2">
             <DeviceCode code={waiting.userCode} />
             <Button
@@ -258,25 +257,18 @@ export function SourceControlAppSignInSettings({
               <T>Copy code & open GitHub</T>
               <ExternalLinkIcon aria-hidden className="size-3.5" />
             </Button>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-              <StatusDot tone="warning" />
-              <span className="grid gap-1">
-                <span>
-                  <T>Waiting for approval</T>
-                </span>
-                <span>
-                  <T>
-                    Code expires at <Var>{expiryTime(waiting.expiresAt)}</Var>
-                  </T>
-                </span>
-              </span>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span aria-hidden className="size-1.5 rounded-full bg-warning" />
+              <T>
+                Waiting for approval · code expires at <Var>{expiryTime(waiting.expiresAt)}</Var>
+              </T>
             </p>
           </div>
         </div>
       ) : null}
 
       {signedIn ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-3 py-2 text-meta text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1">
             <T>Reaches repositories in accounts and organizations that installed the app.</T>
           </span>
@@ -292,7 +284,7 @@ export function SourceControlAppSignInSettings({
       {state.status === "failed" && !signedIn ? (
         <p
           role="alert"
-          className="border-t border-destructive/20 bg-destructive/5 px-3 py-2 text-meta text-destructive"
+          className="border-t border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
         >
           {state.message}
         </p>

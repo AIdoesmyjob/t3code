@@ -12,7 +12,7 @@ import type {
 } from "@t3tools/contracts";
 
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { pullRequestFilterProjectsByEnvironmentLabels } from "./pullRequestProjectFilter.ts";
+import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";
 import { mergeIssueListPage } from "./state/issues.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 import type { EnvironmentProject } from "./state/shell.ts";
@@ -66,6 +66,8 @@ function freshIssuePage(answer: IssueListResult, list: string): HeldIssuePage {
   };
 }
 
+type IssueListKeys = string | ReadonlyMap<EnvironmentId, string>;
+
 /**
  * Continuations are laid over the first page they continue. A new first page of the same list
  * (`list` names its filters) keeps showing the pages held, marked `rereading`, until
@@ -74,10 +76,11 @@ function freshIssuePage(answer: IssueListResult, list: string): HeldIssuePage {
 export function holdIssuePages(
   answers: ReadonlyArray<readonly [EnvironmentId, IssueListResult]>,
   pages: ReadonlyMap<EnvironmentId, HeldIssuePage>,
-  list = "",
+  keys: IssueListKeys = "",
 ): ReadonlyMap<EnvironmentId, HeldIssuePage> {
   const next = new Map<EnvironmentId, HeldIssuePage>();
   for (const [environmentId, answer] of answers) {
+    const list = typeof keys === "string" ? keys : (keys.get(environmentId) ?? "");
     const previous = pages.get(environmentId);
     next.set(
       environmentId,
@@ -97,7 +100,7 @@ export function holdIssuePages(
 export function applyIssueContinuations(
   pages: ReadonlyMap<EnvironmentId, HeldIssuePage>,
   answers: ReadonlyArray<readonly [EnvironmentId, IssueListResult]>,
-  list: string,
+  keys: IssueListKeys,
   continuations: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly page: HeldIssuePage;
@@ -105,7 +108,7 @@ export function applyIssueContinuations(
     readonly cursors?: IssueListCursors;
   }>,
 ): ReadonlyMap<EnvironmentId, HeldIssuePage> {
-  const held = holdIssuePages(answers, pages, list);
+  const held = holdIssuePages(answers, pages, keys);
   let updated: Map<EnvironmentId, HeldIssuePage> | undefined;
   for (const { environmentId, page, result, cursors } of continuations) {
     const current = held.get(environmentId);
@@ -235,18 +238,6 @@ export function issueOrder(sort: IssueListSort) {
   return (left: IssueListEntry, right: IssueListEntry) => date(right) - date(left);
 }
 
-// A row keeps its object while its entry and environment hold, so a memoized row skips the list's
-// re-renders.
-const listedIssueEntries = new WeakMap<IssueListEntry, EnvironmentIssueEntry>();
-
-function listedIssueEntry(entry: IssueListEntry, environmentId: EnvironmentId) {
-  const held = listedIssueEntries.get(entry);
-  if (held?.environmentId === environmentId) return held;
-  const listed = { ...entry, environmentId };
-  listedIssueEntries.set(entry, listed);
-  return listed;
-}
-
 export function groupIssues(
   held: ReadonlyMap<EnvironmentId, HeldIssuePage>,
   query: string,
@@ -289,7 +280,7 @@ export function groupIssues(
       // Environments holding the same repository answer the same issue; the first one keeps it.
       if (listed.has(entry.url)) continue;
       listed.add(entry.url);
-      group.rows.push(listedIssueEntry(entry, environmentId));
+      group.rows.push({ ...entry, environmentId });
     }
     for (const error of page.errors) {
       const project = projects.find(
@@ -410,9 +401,7 @@ export interface IssueProjectFilter {
   readonly projectId: ProjectId;
 }
 
-type IssueFilterProject = Parameters<
-  typeof pullRequestFilterProjectsByEnvironmentLabels
->[0][number];
+type IssueFilterProject = Parameters<typeof pullRequestFilterProjects>[0][number];
 
 export function issueProjectChoiceKey(environmentId: EnvironmentId, projectId: ProjectId): string {
   return JSON.stringify([environmentId, projectId]);
@@ -433,7 +422,7 @@ export function issueProjectChoices<Project extends IssueFilterProject>(
   const isSelected = (project: Project) =>
     project.id === input.selected?.projectId &&
     project.environmentId === input.selected?.environmentId;
-  return pullRequestFilterProjectsByEnvironmentLabels(
+  return pullRequestFilterProjects(
     projects
       .filter((project) => input.servesIssues(project.environmentId) || isSelected(project))
       .map((project) => ({ ...project, repositoryIdentity: null })),

@@ -1,23 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  delimitedColumnKinds,
+  createCsvPreviewDetector,
   filePreviewDelimiter,
   parseDelimitedPreview,
 } from "./delimitedPreview.ts";
 
 describe("delimited file previews", () => {
-  it("classifies number, date and text columns from body cells", () => {
-    expect(
-      delimitedColumnKinds(
-        [
-          ["2026-09-20", "codex", "1,204,881", "$18.42", "", "12"],
-          ["2026-09-21T10:00:00Z", "claude", "640210", "-4.5%", "", "n/a"],
-        ],
-        6,
-      ),
-    ).toEqual(["date", "text", "number", "number", "text", "text"]);
-  });
-
   it("reads a CSV that Windows with Excel labels as an Excel sheet", () => {
     const mimeType = "application/vnd.ms-excel";
     expect(filePreviewDelimiter({ name: "report.csv", mimeType })).toBe(",");
@@ -99,6 +87,18 @@ describe("delimited file previews", () => {
       [""],
       ["1", "2"],
     ]);
+  });
+  it("respects a standalone sep=; first line without dropping it from the preview", () => {
+    expect(parseDelimitedPreview('"sep=;"\nItem;Qty;Price\nTea;2;2,50', ",").rows).toEqual([
+      ["sep=;"],
+      ["Item", "Qty", "Price"],
+      ["Tea", "2", "2,50"],
+    ]);
+    const detector = createCsvPreviewDetector();
+    expect(detector.push("\ufeffse")).toBeUndefined();
+    expect(detector.push("p=;")).toBeUndefined();
+    expect(detector.push("\r\nItem;Qty;Price\r\n")).toBe(";");
+    expect(parseDelimitedPreview('"sep=;",price\nTea,2', ",").rows[1]).toEqual(["Tea", "2"]);
   });
   it("bounds rows, columns and cell length and reports partial content", () => {
     const table = parseDelimitedPreview(

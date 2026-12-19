@@ -2,7 +2,15 @@ import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout"
 import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
-const THREAD_DETAILS_BOTTOM_GAP = 18;
+
+export function resolveThreadDetailsCardDensity(
+  height: number,
+  content: { full: number; compact: number },
+) {
+  if (content.full === 0 || content.full <= height) return "full";
+  if (content.compact === 0 || content.compact <= height) return "compact";
+  return "essential";
+}
 
 export function resolveThreadDetailsCardLayout({
   container,
@@ -33,8 +41,8 @@ export function resolveThreadDetailsCardLayout({
   const y = gap + topInset;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - THREAD_DETAILS_BOTTOM_GAP, frame.y - y - gap)
-      : container.height - y - THREAD_DETAILS_BOTTOM_GAP;
+      ? Math.min(container.height - y - gap, frame.y - y - gap)
+      : container.height - y - gap;
   if (height < 160) return null;
   return {
     x,

@@ -27,11 +27,9 @@ import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { type M, mSource, getMessages, msg } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { resolveVersionMismatch } from "../../versionSkew";
-
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type ScopedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
@@ -152,7 +150,14 @@ export function selectScopedSettingsEnvironments<T extends ScopedSettingsEnviron
     connectedEnvironments.find((candidate) => candidate.environmentId === primaryEnvironmentId) ??
     connectedEnvironments[0] ??
     null;
-  return { environments, connectedEnvironments, environment };
+  const configPending =
+    connectedEnvironments.length === 0 &&
+    environments.some(
+      (candidate) =>
+        candidate.connection.phase === "connecting" ||
+        (candidate.connection.phase === "connected" && candidate.serverConfig === null),
+    );
+  return { environments, connectedEnvironments, environment, configPending };
 }
 
 export interface ScopedSettingsTarget {
@@ -316,6 +321,7 @@ export function planScopedSettingsPatch(
   environments: readonly ScopedSettingsEnvironment[],
   patch: ScopedSettingsPatch,
   options?: { readonly deviceOnly?: boolean },
+  m: M = mSource,
 ) {
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const refusesClientKeys = isProjectScope && options?.deviceOnly !== true;
@@ -498,6 +504,7 @@ export function planScopedSettingsClear(
   environments: readonly ScopedSettingsEnvironment[],
   keys: readonly ProjectScopedServerSettingKey[],
   field?: SettingField,
+  m: M = mSource,
 ) {
   const serverWrites =
     scope.kind === "project" || scope.kind === "checkout"
@@ -559,8 +566,9 @@ export function listProjectOverrides(
 export function planProjectOverridesClear(
   environments: readonly ScopedSettingsEnvironment[],
   entries: readonly ProjectOverrideEntry[],
-  keys: readonly (keyof ProjectSettingsOverrides)[],
+  keys: readonly ProjectScopedServerSettingKey[],
   field?: SettingField,
+  m: M = mSource,
 ) {
   const byId = new Map(environments.map((environment) => [environment.environmentId, environment]));
   const writes = new Map<EnvironmentId, ScopedServerWrite>();
@@ -568,26 +576,6 @@ export function planProjectOverridesClear(
     const environment = byId.get(environmentId);
     if (!environment?.serverConfig || environment.connection.phase !== "connected") continue;
     const settings = environment.serverConfig.settings;
-    const current = settings.projectSettingsOverrides[projectId];
-    const next =
-      field !== undefined
-        ? clearProjectOverrideField(
-            settings,
-            projectId,
-            keys.filter(isProjectScopedSettingKey),
-            field,
-          )
-        : (() => {
-            const remaining = { ...current };
-            for (const key of keys) delete remaining[key];
-            return Object.keys(remaining).length === 0
-              ? null
-              : {
-                  ...remaining,
-                  // The server preserves omitted provider overrides when replacing an entry.
-                  ...(keys.includes("providerInstances") ? { providerInstances: {} } : {}),
-                };
-          })();
     const existing = writes.get(environmentId);
     writes.set(environmentId, {
       environmentId,
@@ -597,7 +585,7 @@ export function planProjectOverridesClear(
       patch: {
         projectSettingsOverrides: {
           ...existing?.patch.projectSettingsOverrides,
-          [projectId]: next,
+          [projectId]: clearProjectOverrideField(settings, projectId, keys, field),
         },
       },
     });
@@ -789,6 +777,7 @@ async function persistScopedSettingsPlan(
 ) {
   if (plan.hasClientWrite) persistClient(plan.clientPatch);
   const results = await Promise.allSettled(plan.serverWrites.map(persistWrite));
+  const m = await getMessages();
   // A queued write is replanned before it is sent, so judge the write that was sent.
   const writes = results.map((result, index) =>
     result.status === "fulfilled" ? result.value.write : plan.serverWrites[index]!,
@@ -843,53 +832,4 @@ async function persistScopedSettingsPlan(
     savedEnvironments,
     savedEnvironmentCount: savedEnvironments.length,
   };
-}
-
-/**
- * Settings the scope picker's "Reset overrides" clears. Project actions live
- * in `defaultProjectScripts` too, but they are project content managed on the
- * Projects page, not a setting that shadows an environment value.
- */
-export const RESETTABLE_PROJECT_OVERRIDE_KEYS = [
-  ...PROJECT_SCOPED_SERVER_SETTING_KEYS.filter((key) => key !== "defaultProjectScripts"),
-  "providerInstances",
-] as const;
-
-interface ProjectOverrideGroup {
-  readonly projectKey: string;
-  readonly memberProjects: readonly {
-    readonly environmentId: EnvironmentId;
-    readonly id: ProjectId;
-  }[];
-}
-
-/**
- * Per logical project, how many settings its checkouts override on the given
- * environments, plus the entries a bulk reset clears.
- */
-export function summarizeProjectOverrides(
-  groups: readonly ProjectOverrideGroup[],
-  environments: readonly ScopedSettingsEnvironment[],
-) {
-  const byId = new Map(environments.map((environment) => [environment.environmentId, environment]));
-  const countByProjectKey = new Map<string, number>();
-  const entries: ProjectOverrideEntry[] = [];
-  for (const group of groups) {
-    const keys = new Set<string>();
-    for (const member of group.memberProjects) {
-      const override = byId.get(member.environmentId)?.serverConfig?.settings
-        .projectSettingsOverrides[member.id];
-      if (!override) continue;
-      const overridden = RESETTABLE_PROJECT_OVERRIDE_KEYS.filter(
-        (key) =>
-          override[key] !== undefined &&
-          (key !== "providerInstances" || Object.keys(override.providerInstances ?? {}).length > 0),
-      );
-      if (overridden.length === 0) continue;
-      entries.push({ environmentId: member.environmentId, projectId: member.id });
-      for (const key of overridden) keys.add(key);
-    }
-    if (keys.size > 0) countByProjectKey.set(group.projectKey, keys.size);
-  }
-  return { countByProjectKey, entries };
 }

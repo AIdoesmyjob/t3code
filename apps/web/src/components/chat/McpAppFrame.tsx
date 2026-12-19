@@ -21,7 +21,7 @@ import {
 } from "@t3tools/shared/mcpApp";
 import { parseThreadLinkHref, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, Var } from "gt-react";
+import { useMessages, msg, T, useGT, Var } from "gt-react";
 import { Minimize2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
 import { flushSync } from "react-dom";
@@ -33,7 +33,7 @@ import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
-import { m } from "~/i18n/messages";
+
 import { cn, randomUUID } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
@@ -98,6 +98,7 @@ export function McpAppFrame(props: {
   readonly awaitingUser?: boolean;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
 }) {
+  const m = useMessages();
   const { app } = props;
   const gt = useGT();
   const theme = useHtmlRenderTheme();
@@ -456,7 +457,7 @@ export function McpAppFrame(props: {
 
   if (closed) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-muted-foreground text-meta">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <span>
           <T>
             The <Var>{app.server}</Var> app was closed
@@ -483,7 +484,7 @@ export function McpAppFrame(props: {
     (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof === undefined)
   ) {
     return (
-      <p className="rounded-card surface-panel px-3 py-2 text-meta text-muted-foreground">
+      <p className="rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <T>
           The <Var>{app.server}</Var> app needs a newer <Var>{APP_BASE_NAME}</Var> server on this
           environment. Update the server to use it.
@@ -523,7 +524,7 @@ export function McpAppFrame(props: {
         {fullscreen ? (
           <div
             ref={attachFullscreenChrome}
-            className="flex h-10 shrink-0 items-center justify-between border-border border-b px-3 text-body"
+            className="flex h-10 shrink-0 items-center justify-between border-border border-b px-3 text-sm"
           >
             <span className="truncate">{app.server}</span>
             <Button
@@ -537,7 +538,7 @@ export function McpAppFrame(props: {
           </div>
         ) : null}
         {navigatedAway ? (
-          <p className="flex size-full items-center justify-center text-muted-foreground text-meta">
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
             <T>
               The <Var>{app.server}</Var> app left its page and was stopped
             </T>
@@ -555,7 +556,7 @@ export function McpAppFrame(props: {
             style={{ colorScheme: theme.appearance }}
           />
         ) : asset._tag === "Failure" ? (
-          <p className="flex size-full items-center justify-center text-muted-foreground text-meta">
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
             <T>
               Unable to load the <Var>{app.server}</Var> app
             </T>

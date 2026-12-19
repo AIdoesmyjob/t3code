@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  parseScopedThreadKey,
-  scopedThreadKey,
-  scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import { threadErrorText, visibilityParentKey } from "@t3tools/client-runtime/state/threads";
+import {
+  threadErrorText,
+  type ThreadSyncError,
+  visibilityParentKey,
+} from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -17,10 +17,8 @@ import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
+import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { closeLayoutThread } from "../layout/layoutActions";
-import { useLayoutPane } from "../layout/layoutPaneContext";
-import { useLayoutStore } from "../layout/layoutStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -61,13 +59,13 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
 export function useThreadLoadFailure(
   threadRef: ScopedThreadRef | null,
   renderState: ThreadRouteRenderState,
-  error: Option.Option<string>,
-): string | null {
+  error: Option.Option<ThreadSyncError>,
+): ThreadSyncError | null {
   const key = threadRef === null ? null : scopedThreadKey(threadRef);
-  const [last, setLast] = useState<{ key: string; error: string } | null>(null);
+  const [last, setLast] = useState<{ key: string; error: ThreadSyncError } | null>(null);
   const next =
     renderState === "failed" && key !== null && Option.isSome(error)
-      ? last?.key === key && last.error === error.value
+      ? last?.key === key && last.error.message === error.value.message
         ? last
         : { key, error: error.value }
       : renderState === "loading" && last?.key === key
@@ -77,28 +75,22 @@ export function useThreadLoadFailure(
   return next?.error ?? null;
 }
 
-/** Each layout tab retains ChatView across route swaps; only the focused tab owns the URL. */
+/**
+ * Unkeyed so navigating between server threads reuses one ChatView. Rendered by the `_chat`
+ * layout, since an element only survives a route swap when the same parent renders it. Draft
+ * promotion runs in the draft store; this only follows the redirect it leaves behind.
+ * `background` keeps the thread mounted, inert and in place under Settings or Usage.
+ */
 export function ThreadRouteView({
   target,
-  tabId = null,
-  focused = true,
   background = false,
 }: {
   target: ThreadRouteTarget;
-  tabId?: string | null;
-  focused?: boolean;
   background?: boolean;
 }) {
   const navigate = useNavigate();
-  const { visible } = useLayoutPane();
-  const scrolledOff = useLayoutStore(
-    (state) => tabId !== null && state.scrolledOffTabIds.has(tabId),
-  );
-  // Matches still name the thread being left while a navigation away from it loads. Only the
-  // view that redirects reads it, so tabs and background views do not re-render on navigations.
-  const navigating = useRouterState({
-    select: (state) => tabId === null && !background && state.isLoading,
-  });
+  // Matches still name the thread being left while a navigation away from it loads.
+  const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
   const draftSession = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
@@ -115,9 +107,6 @@ export function ThreadRouteView({
     environmentUnreachableAtom(serverThreadRef?.environmentId ?? null),
   );
   const bootstrapComplete = isThreadRouteSnapshotAuthoritative(shellStatus);
-  // The cached snapshot can predate a thread made just before a reload; only
-  // the server's own snapshot can say a thread is gone.
-  const shellLive = shellStatus === "live";
   const draftThread = useComposerDraftStore((store) =>
     serverThreadRef ? store.getDraftThreadByRef(serverThreadRef) : null,
   );
@@ -128,14 +117,11 @@ export function ThreadRouteView({
   // The ChatView that carried a draft keeps its key through the redirect to its thread, and only
   // until the route leaves that thread, so later visits reuse the shared unkeyed ChatView.
   const [handoffKey, setHandoffKey] = useState<{ threadKey: string; key: string } | null>(null);
-  const draftThreadRef = draftSession
-    ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
-    : draftRedirect;
   const nextHandoffKey =
-    draftId !== null && draftThreadRef
-      ? handoffKey?.key === draftId && handoffKey.threadKey === scopedThreadKey(draftThreadRef)
+    draftId !== null && draftSession === null && draftRedirect
+      ? handoffKey?.key === draftId
         ? handoffKey
-        : { threadKey: scopedThreadKey(draftThreadRef), key: draftId }
+        : { threadKey: scopedThreadKey(draftRedirect), key: draftId }
       : serverThreadRef && handoffKey?.threadKey === scopedThreadKey(serverThreadRef)
         ? handoffKey
         : serverThreadRef && serverThreadDraftId
@@ -194,22 +180,18 @@ export function ThreadRouteView({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
-    if (target.kind !== "server" || !shellLive) {
+    if (target.kind !== "server" || !bootstrapComplete) {
       return;
     }
     if (renderState === "missing") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
-      if (tabId !== null) {
-        closeLayoutThread(target.threadRef);
-        return;
-      }
       // A navigation under way, such as archive opening the project's draft, is not replaced.
       if (!background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, navigate, navigating, renderState, shellLive, tabId, target]);
+  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -288,16 +270,19 @@ export function ThreadRouteView({
   }
 
   return (
-    <BackgroundThreadContext value={background}>
-      <HiddenThreadContext value={background || !visible || scrolledOff}>
-        {view}
-      </HiddenThreadContext>
-      {background || !focused ? null : redirect}
-    </BackgroundThreadContext>
+    <SidebarInset
+      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
+      inert={background}
+    >
+      <BackgroundThreadContext value={background}>
+        <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+      </BackgroundThreadContext>
+      {background ? null : redirect}
+    </SidebarInset>
   );
 }
 
-function ThreadLoadFailedState({ error }: { error: string }) {
+function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
   const messages = useMessages();
   return (
     <Empty className="flex-1">

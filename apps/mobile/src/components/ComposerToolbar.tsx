@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useRef, useState } from "react";
 import {
   Platform,
@@ -10,18 +10,14 @@ import {
   type NativeSyntheticEvent,
   type PressableProps,
   type StyleProp,
-  type ViewInstance,
   type ViewStyle,
 } from "react-native";
 
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
-import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { cn } from "../lib/cn";
-import { AppActivityIndicator } from "./ui/AppActivityIndicator";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
-import { SurfaceFrame } from "./ui/SurfaceFrame";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const COMPOSER_TOOLBAR_GAP = 8;
@@ -70,20 +66,16 @@ export function ComposerInlineControl(props: {
         accessibilityState={
           props.static ? undefined : { disabled: props.disabled, selected: props.selected }
         }
-        className={cn(
-          "h-[44px] flex-row items-center gap-2 rounded-xl active:bg-subtle",
-          props.iconOnly && props.showChevron === false
-            ? "min-w-[40px] justify-center px-2.5"
-            : "px-2",
-        )}
+        className="h-[44px] flex-row items-center gap-2 rounded-xl px-2 active:bg-subtle"
         disabled={props.disabled || props.static}
         onPress={props.onPress}
         style={{ opacity: props.disabled ? 0.45 : 1 }}
       >
         {props.renderIcon ? (
+          // minWidth, not width: an account tab beside the logo makes the icon wider.
           <View
-            className="size-4 shrink-0 items-center justify-center"
-            style={{ width: iconSize, height: iconSize }}
+            className="shrink-0 items-center justify-center"
+            style={{ minWidth: iconSize, height: iconSize }}
           >
             {props.renderIcon(iconSize)}
           </View>
@@ -292,109 +284,64 @@ export function ComposerToolbarScroller(props: {
   );
 }
 
-/**
- * Web-matching unified mic + send/stop capsule. Holds the quiet mic slot beside the primary
- * send, resume, or red stop slot inside one surface-styled pill.
- */
-export function ComposerSendPill(props: {
-  readonly size?: "regular" | "large";
-  readonly children: ReactNode;
-}) {
-  const { scale } = useAndroidControlSizing();
-  const { pill } = useAppearancePreferences().surfaceTokens;
-  const pillHeight = Math.round((props.size === "large" ? 42 : 34) * scale);
-  return (
-    <View
-      className="h-[44px] shrink-0 justify-center"
-      style={{ paddingRight: props.size === "large" ? 4 : 6 }}
-    >
-      <SurfaceFrame
-        tokens={pill.surface}
-        borderRadius={pillHeight / 2}
-        contentStyle={{ flexDirection: "row", alignItems: "center", height: pillHeight }}
-      >
-        {props.children}
-      </SurfaceFrame>
-    </View>
-  );
-}
-
-/** One interactive slot inside ComposerSendPill (quiet mic, send/resume icon, or red stop square). */
-export function ComposerSendPillSlot({
-  ref,
-  ...props
-}: {
-  readonly ref?: Ref<ViewInstance>;
+export function ComposerActionButton(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityLabel: string;
   readonly disabled?: boolean;
-  readonly busy?: boolean;
-  readonly kind: "mic" | "action" | "stop";
-  readonly icon?: ComponentProps<typeof SymbolView>["name"];
+  readonly icon: ComponentProps<typeof SymbolView>["name"];
   readonly onPress: () => void;
+  readonly variant?: "primary" | "danger";
+  // Menu injects onLongPress on Android and onTouchStart/onPress on iOS.
   readonly onLongPress?: PressableProps["onLongPress"];
   readonly onTouchStart?: PressableProps["onTouchStart"];
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const { pill } = useAppearancePreferences().surfaceTokens;
-  const large = props.size === "large";
-  const pillHeight = Math.round((large ? 42 : 34) * scale);
-  const slotWidth = Math.round((large ? 40 : 34) * scale);
-  const stopSquareSize = Math.round((large ? 13 : 11) * scale);
-  const fadeIcon = props.disabled === true && props.kind !== "stop";
-  const iconSize =
-    props.kind === "mic"
-      ? Math.round((large ? 19 : 16) * scale)
-      : large
-        ? Math.round(19 * scale)
-        : smallIconSize;
-
+  const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
+  const fadeIcon = props.disabled === true && props.variant !== "danger";
   return (
     <Pressable
-      ref={ref}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
+      className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
+      style={props.size === "large" ? { width: 62 } : undefined}
       disabled={props.disabled}
-      hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
-      onPress={props.disabled ? undefined : props.onPress}
+      onPress={props.onPress}
       onLongPress={props.onLongPress}
       onTouchStart={props.onTouchStart}
-      style={({ pressed }) => ({
-        width: slotWidth,
-        height: pillHeight,
-        borderRadius: pillHeight / 2,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: pressed && !props.disabled ? pill.activeSlotBackground : "transparent",
-      })}
     >
-      {props.busy ? (
-        <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
-      ) : props.kind === "stop" ? (
+      <View
+        style={{ width: circleSize, height: circleSize }}
+        className={cn(
+          "items-center justify-center rounded-full",
+          props.variant === "danger"
+            ? "bg-danger"
+            : props.disabled
+              ? "bg-foreground/12"
+              : "bg-primary",
+        )}
+      >
+        {/* Fade the icon as one layer: a translucent tint, or opacity on a Tabler icon (which
+            copies it onto every path), stacks where the SVG strokes overlap. */}
         <View
-          style={{
-            width: stopSquareSize,
-            height: stopSquareSize,
-            borderRadius: 2.5,
-            backgroundColor: pill.stopColor,
-            opacity: props.disabled ? 0.45 : 1,
-          }}
-        />
-      ) : props.icon ? (
-        <View
-          style={fadeIcon ? { opacity: 0.58 } : undefined}
+          className={fadeIcon ? "opacity-38" : undefined}
           needsOffscreenAlphaCompositing={fadeIcon}
         >
           <SymbolView
             name={props.icon}
-            size={iconSize}
-            weight={props.kind === "mic" ? "regular" : "semibold"}
-            tintColor={props.kind === "mic" ? pill.iconColor : pill.foregroundColor}
+            size={props.size === "large" ? Math.round(20 * scale) : smallIconSize}
+            weight="semibold"
+            tintColorClassName={
+              props.variant === "danger"
+                ? "accent-danger-foreground"
+                : props.disabled
+                  ? "accent-foreground"
+                  : "accent-primary-foreground"
+            }
             type="monochrome"
           />
         </View>
-      ) : null}
+      </View>
     </Pressable>
   );
 }

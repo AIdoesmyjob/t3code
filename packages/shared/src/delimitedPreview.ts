@@ -62,6 +62,7 @@ export function parseDelimitedPreview(
     else truncated = true;
     cell = "";
   };
+  const boundary = delimiter === "," ? /[",\r\n]/g : delimiter === ";" ? /[";\r\n]/g : /["\t\r\n]/g;
   for (let index = rowStart; index < text.length; index++) {
     const char = text[index];
     if (char === '"') {
@@ -86,8 +87,15 @@ export function parseDelimitedPreview(
         if (rows.length === maxRows)
           return { rows, truncated: truncated || index < text.length - 1 };
       }
-    } else if (cell.length <= maxCellLength) cell += char;
-    else truncated = true;
+    } else {
+      boundary.lastIndex = index + 1;
+      const next = boundary.exec(text)?.index ?? text.length;
+      // Keep one code unit past the limit so endCell still sees and reports the overflow.
+      if (cell.length <= maxCellLength)
+        cell += text.slice(index, Math.min(next, index + maxCellLength + 1 - cell.length));
+      else truncated = true;
+      index = next - 1;
+    }
   }
   if (rowStart < text.length) {
     endCell();
@@ -111,6 +119,7 @@ export function createCsvPreviewDetector({ stripBom = true } = {}) {
   let quotedDelimiter: "," | ";" | undefined;
   let afterCr = false;
   let first = true;
+  let prefix = "";
 
   function endRecord(): "," | ";" | undefined {
     const content = hasContent;
@@ -136,6 +145,13 @@ export function createCsvPreviewDetector({ stripBom = true } = {}) {
       if (text.length === 0) return;
       const start = first && stripBom && text.charCodeAt(0) === 0xfeff ? 1 : 0;
       first = false;
+      // Calc may quote the entire sep=; line. Wait for its line break across chunks
+      // so an ordinary first field like "sep=;",price doesn't override detection.
+      const remaining = '"sep=;"\n'.length - prefix.length;
+      if (remaining > 0) {
+        prefix += text.slice(start, start + remaining);
+        if (/^(?:sep=;|"sep=;")[\r\n]/.test(prefix)) return ";";
+      }
       for (let index = start; index < text.length; index++) {
         const char = text[index];
         if (afterCr) {
@@ -190,37 +206,4 @@ export function createCsvPreviewDetector({ stripBom = true } = {}) {
       return headerCommas === 0 && semicolons <= headerSemicolons ? ";" : ",";
     },
   };
-}
-
-export type DelimitedColumnKind = "number" | "date" | "text";
-
-const NUMERIC_CELL = /^[-+]?[$€£¥]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?%?$/;
-const DATE_CELL =
-  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-
-function delimitedCellKind(cell: string): DelimitedColumnKind {
-  if (/\d/.test(cell) && NUMERIC_CELL.test(cell)) return "number";
-  return DATE_CELL.test(cell) ? "date" : "text";
-}
-
-/**
- * Classifies each column from its body cells (the header row excluded) so the
- * table can set numbers and dates in mono and right-align numbers. Blank cells
- * do not count, and a column with no filled cells stays text.
- */
-export function delimitedColumnKinds(
-  bodyRows: ReadonlyArray<ReadonlyArray<string>>,
-  columnCount: number,
-): DelimitedColumnKind[] {
-  return Array.from({ length: columnCount }, (_, columnIndex) => {
-    let kind: DelimitedColumnKind | null = null;
-    for (const row of bodyRows) {
-      const cell = row[columnIndex]?.trim() ?? "";
-      if (cell === "") continue;
-      const cellKind = delimitedCellKind(cell);
-      if (cellKind === "text" || (kind !== null && kind !== cellKind)) return "text";
-      kind = cellKind;
-    }
-    return kind ?? "text";
-  });
 }

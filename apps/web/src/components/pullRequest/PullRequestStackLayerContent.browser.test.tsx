@@ -1,4 +1,3 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { expect, it } from "vite-plus/test";
 
 import "~/index.css";
@@ -11,7 +10,6 @@ it("lays a right-to-left layer title out right to left, so a cut title keeps its
   await using screen = await render(
     <div style={{ width: 200, display: "flex" }}>
       <PullRequestStackLayerContent
-        terminology={sourceControlClients.get("github").changeRequest}
         layer={{ number: 2, headBranch: "feature", headSha: "abc123", state: "open", title }}
       />
     </div>,
