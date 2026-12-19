@@ -2,6 +2,8 @@
 
 Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
 
+Codex connections using ChatGPT sharing use dictation for voice notes because the shared connection does not accept audio input.
+
 ## Choose where audio goes
 
 - **Web and desktop**: When T3 Code runs on the computer you are using (the desktop app, or a browser on `localhost`), the first microphone press picks that computer, downloads its speech model once, and keeps your audio there. Anywhere else, nothing is recorded or sent until you choose a destination in **Settings → Voice → Transcribe with**, which is also where you change it:
