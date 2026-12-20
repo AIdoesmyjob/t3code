@@ -38,6 +38,7 @@ import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 import * as MathSpeech from "./MathSpeech.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
+import { synthesizeSkofoSpeech } from "../skofo/tts/SkofoTtsClient.ts";
 
 const parseAudio = Option.liftThrowable(decodeSpeechPcmRequestRaw);
 const isTextGenerationError = Schema.is(TextGenerationError);
@@ -524,6 +525,13 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
                 ),
               ),
             );
+        }),
+      )
+      .handle(
+        "synthesize",
+        Effect.fn("environment.voice.synthesize")(function* (args) {
+          yield* guard(args.endpoint.name);
+          return yield* synthesizeSkofoSpeech(args.payload).pipe(mapSpeechError);
         }),
       );
   }),

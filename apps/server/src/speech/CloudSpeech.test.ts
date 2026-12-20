@@ -300,7 +300,7 @@ it.effect("uploads to OpenRouter only for a listed exact model, as zero-retentio
   }),
 );
 
-it.effect("keeps what the provider said on a failed transcription, for the server trace", () =>
+it.effect("keeps only HTTP status in failed transcription traces", () =>
   Effect.gen(function* () {
     const upstream = vi.fn<typeof fetch>();
     const service = yield* CloudSpeech.CloudSpeech.pipe(
@@ -324,18 +324,16 @@ it.effect("keeps what the provider said on a failed transcription, for the serve
         .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
     );
     upstream.mockRejectedValueOnce(new TypeError("fetch failed"));
-    expect((yield* failure).cause).toBeDefined();
-    upstream.mockResolvedValueOnce(new Response("upstream overloaded", { status: 500 }));
-    expect((yield* failure).cause).toBeDefined();
+    expect((yield* failure).cause).toBeUndefined();
+    upstream.mockResolvedValueOnce(new Response("private dictation", { status: 500 }));
+    expect((yield* failure).cause).toEqual(new Error("HTTP 500"));
     upstream.mockResolvedValueOnce(Response.json({ transcript: "hello" }));
-    expect((yield* failure).cause).toBeDefined();
+    expect((yield* failure).cause).toBeUndefined();
   }),
 );
 
 it.effect("keeps the status-specific reason when the provider's error body stalls", () =>
   Effect.gen(function* () {
-    let bodyRead!: () => void;
-    const reading = new Promise<void>((resolve) => (bodyRead = resolve));
     let sent!: () => void;
     const sending = new Promise<void>((resolve) => (sent = resolve));
     let answer!: () => void;
@@ -345,7 +343,6 @@ it.effect("keeps the status-specific reason when the provider's error body stall
       await answered;
       const body = new ReadableStream<Uint8Array>({
         start: (controller) => controller.enqueue(new TextEncoder().encode('{"error":')),
-        pull: () => bodyRead(),
       });
       return new Response(body, { status: 429 });
     });
@@ -371,8 +368,7 @@ it.effect("keeps the status-specific reason when the provider's error body stall
     yield* Effect.promise(() => sending);
     yield* TestClock.adjust("119 seconds");
     answer();
-    yield* Effect.promise(() => reading);
-    yield* TestClock.adjust("2 minutes");
+
     const error = yield* Fiber.join(fiber);
     expect(error).toMatchObject({ _tag: "CloudSpeechError", reason: "rate-limit" });
     expect(error.cause).toBeDefined();

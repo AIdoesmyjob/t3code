@@ -86,6 +86,8 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { WelcomeRouteScreen } from "./features/connection/WelcomeRouteScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
+import { GatewaySignInRouteScreen } from "./features/gateway/GatewaySignInRouteScreen";
+import { HandoffRouteScreen } from "./features/gateway/HandoffRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -155,6 +157,7 @@ import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
+import { ThisPhoneRouteScreen } from "./features/phone/ThisPhoneRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
 import { SettingsRouteScreen } from "./features/settings/SettingsRouteScreen";
 import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
@@ -195,6 +198,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsNotifications: msg("Notifications"),
   SettingsThreads: msg("Threads"),
+  SettingsThisPhone: msg("This phone"),
   SettingsAbout: msg("About"),
   SettingsEnvironmentNew: msg("Add Environment"),
   SettingsArchive: msg({ context: "noun, settings page of archived threads" })`Archive`,
@@ -322,6 +326,11 @@ const SETTINGS_SCREENS = {
   SettingsThreads: createNativeStackScreen({
     screen: SettingsThreadsRouteScreen,
     linking: "settings/thread-preferences",
+    options: settingsPage(),
+  }),
+  SettingsThisPhone: createNativeStackScreen({
+    screen: ThisPhoneRouteScreen,
+    linking: "settings/this-phone",
     options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({
@@ -921,6 +930,19 @@ const RootStackConfig = createWorkspaceStackNavigator({
         route.params?.mode === "direct"
           ? sheetRoute({ detent: "full" })
           : sheetRoute({ detent: 0.55, maxDetent: 0.7 }),
+    }),
+    // skofo: the sign-in page of a gateway (Authelia) in front of an environment.
+    GatewaySignIn: createNativeStackScreen({
+      screen: GatewaySignInRouteScreen,
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+      options: pageRoute({ header: "none", title: "Sign in" }),
+    }),
+    // skofo: a human-handoff request opened from its phone notification (skofo-t3://handoff/<id>).
+    Handoff: createNativeStackScreen({
+      screen: HandoffRouteScreen,
+      linking: "handoff/:id",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+      options: pageRoute({ header: "none", title: "Handoff" }),
     }),
     NotFound: createNativeStackScreen({
       screen: NotFoundScreen,
