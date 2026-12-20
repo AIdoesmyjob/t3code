@@ -1453,12 +1453,13 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
       expect(yield* found).toEqual([]);
       for (const token of [agentToken, "cliToken"]) {
         expect(yield* listed(token)).toEqual([]);
-        // `t3 feedback` turns exactly this answer into the Labs message.
+        // `t3 feedback` turns exactly this answer into the feedback-off message.
         expect(yield* report(token)).toMatchObject({
           error: { code: -32602, message: "Tool 't3_feedback' not found" },
         });
       }
 
+      expect((yield* settings.getSettings).agentFeedback.mode).toBe("off");
       yield* settings.updateSettings({ agentFeedback: { mode: "on-request" } });
       expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
       for (const token of [agentToken, "cliToken"]) {
