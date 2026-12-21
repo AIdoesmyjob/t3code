@@ -367,6 +367,78 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       }),
   );
 
+  it.effect.each([true, false])(
+    "read scope on a routed input socket with isolated=%s",
+    (isolated) =>
+      Effect.gen(function* () {
+        const { handler, issueBearer } = yield* makeProxyFixture({
+          upstream: () =>
+            Effect.succeed({
+              url: "http://phone-hub.test/api/devices/phone/serve-sim/ws",
+              headers: { authorization: "Bearer hub-token" },
+              protocols: [],
+              isolated,
+            }),
+        });
+        const session = yield* issueBearer([AuthOrchestrationReadScope]);
+        const response = yield* Effect.promise(() =>
+          handler(
+            new Request(
+              "http://t3.test/api/device-hub/vendor/serve-sim/helper/ws?device=udid-1&hostId=eas",
+              {
+                headers: { authorization: `Bearer ${session.token}`, upgrade: "websocket" },
+              },
+            ),
+          ),
+        );
+        // A web handler cannot complete the upgrade, but only an isolated host can pass the scope check.
+        if (isolated) expect(response.status).not.toBe(403);
+        else expect(response.status).toBe(403);
+      }),
+  );
+
+  it.effect("sends an isolated host only GET requests with its own credential", () =>
+    Effect.gen(function* () {
+      const url = "http://phone-hub.test/api/devices/phone/serve-sim/stream.avcc";
+      const { handler, issueBearer, requests, headers } = yield* makeProxyFixture({
+        upstream: () =>
+          Effect.succeed({
+            url,
+            headers: { authorization: "Bearer hub-token" },
+            protocols: [],
+            isolated: true,
+          }),
+      });
+      const session = yield* issueBearer([AuthOrchestrationReadScope]);
+      const request = (method: string) =>
+        Effect.promise(() =>
+          handler(
+            new Request(
+              "http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/stream.avcc?hostId=eas",
+              {
+                method,
+                headers: {
+                  authorization: `Bearer ${session.token}`,
+                  origin: "https://t3.test",
+                  "user-agent": "browser",
+                  "x-custom": "1",
+                },
+              },
+            ),
+          ),
+        );
+      const response = yield* request("GET");
+      expect(response.status).toBe(200);
+      yield* Effect.promise(() => response.text());
+      expect(headers[0]?.authorization).toBe("Bearer hub-token");
+      expect(
+        Object.keys(headers[0] ?? {}).filter((name) => !["b3", "traceparent"].includes(name)),
+      ).toEqual(["authorization"]);
+      expect((yield* request("POST")).status).toBe(405);
+      expect(requests).toEqual([url]);
+    }),
+  );
+
   it.effect("sends requests a host routes itself to its upstream with its credentials", () =>
     Effect.gen(function* () {
       const { handler, issueBearer, requests, headers } = yield* makeProxyFixture({
