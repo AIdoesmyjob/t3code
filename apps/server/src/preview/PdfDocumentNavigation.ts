@@ -1,5 +1,8 @@
 import { constVoid } from "effect/Function";
 import type { CDPSession } from "playwright-core";
+import { rawAsset } from "../rawAsset.ts";
+
+const pdfDocumentTemplate = rawAsset("preview/pdfDocument.raw.html");
 
 const ASSET_PATH_PREFIX = "/api/assets/";
 
@@ -113,9 +116,7 @@ const pdfPlaceholderDocument = (url: string) => {
       { name: "Content-Security-Policy", value: "default-src 'none'; sandbox" },
       { name: "X-Content-Type-Options", value: "nosniff" },
     ],
-    body: Buffer.from(
-      `<!doctype html><html><head><title>${name}</title></head><body><h1>${name}</h1><p>This PDF is displayed in the connected client.</p></body></html>`,
-    ).toString("base64"),
+    body: Buffer.from(pdfDocumentTemplate.replaceAll("__name__", () => name)).toString("base64"),
   };
 };
 
