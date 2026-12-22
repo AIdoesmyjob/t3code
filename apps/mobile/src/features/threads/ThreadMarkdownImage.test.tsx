@@ -8,6 +8,7 @@ type GestureHandlers = Record<string, (event: unknown, manager?: unknown) => voi
 type Transform = [{ translateX: number }, { translateY: number }, { scale: number }];
 
 const harness = vi.hoisted(() => ({
+  platform: process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios",
   failImage: () => {},
   loadImage: (_event: { source: { width: number; height: number } }) => {},
   Passthrough: ({ children }: { children?: unknown }) => children,
@@ -23,7 +24,7 @@ vi.mock("react-native", () => {
     <div data-style={JSON.stringify(style)}>{children}</div>
   );
   return {
-    Platform: { OS: "ios" },
+    Platform: { OS: harness.platform },
     Pressable: (props: HandlerProps & { children?: ReactNode; style?: unknown }) => {
       harness.pressable = props;
       const label = (props as { accessibilityLabel?: string }).accessibilityLabel;
@@ -84,6 +85,8 @@ vi.mock("expo-image", () => ({
 }));
 vi.mock("expo/fetch", () => ({ fetch: vi.fn() }));
 vi.mock("react-native-svg", () => ({ parse: vi.fn(), SvgAst: () => null }));
+// The published build of the CSS middleware requires React Native itself; its source runs on the mocks.
+vi.mock("react-native-svg/css", () => vi.importActual("react-native-svg/src/css/css.tsx"));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -98,6 +101,7 @@ vi.mock("../../components/ui/NativePresentation", () => ({
 vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
 vi.mock("../../state/assets", () => ({ useImageAssetUrlState: vi.fn() }));
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { parse, type JsxAST, type XmlAST } from "react-native-svg";
 
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
@@ -171,6 +175,51 @@ it("retries a failed image once its URI comes back through null", async () => {
   }
 });
 
+it("still renders an SVG whose stylesheet the CSS middleware cannot apply", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const css = '@namespace svg "http://www.w3.org/2000/svg"; svg|rect { stroke: red }';
+  const xml = `<svg width="100" height="50"><style>${css}</style><rect width="100"/></svg>`;
+  vi.mocked(parse).mockImplementation((_source, middleware) => {
+    const Tag = () => null;
+    const svg: XmlAST = {
+      tag: "svg",
+      Tag,
+      props: { width: "100", height: "50" },
+      children: [],
+      parent: null,
+    };
+    const element = (tag: string, children: string[]): XmlAST => ({
+      tag,
+      Tag,
+      props: {},
+      children,
+      parent: svg,
+    });
+    svg.children = [element("style", [css]), element("rect", [])];
+    return (middleware ? middleware(svg) : svg) as unknown as JsxAST;
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <ThreadMarkdownImageView
+          uri={`data:image/svg+xml,${encodeURIComponent(xml)}`}
+          sourceKey="workspace:diagram.svg"
+          format="svg"
+          unavailable={false}
+          alt={null}
+          onPressPreview={() => {}}
+        />,
+      ),
+    );
+    await vi.waitFor(() => expect(parse).toHaveBeenLastCalledWith(xml));
+    expect(container.textContent).not.toContain("Image unavailable");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 const zoom = () => {
   const [{ translateX }, { translateY }, { scale }] = harness.contentStyle().transform!;
   // Clamping at fit can yield -0, which is the same position.
@@ -194,7 +243,29 @@ const markdownImage = (sourceKey: string, onPressPreview: () => void = () => {})
   </MarkdownImageAvailableWidthContext>
 );
 
-it("does not open the preview when a touch on the inline image pinches or pans it", async () => {
+// The release transform inlines Platform.OS, so the native mock alone cannot select iOS.
+const iosTest = it.runIf(harness.platform === "ios");
+
+it.runIf(harness.platform === "android")(
+  "opens the preview on an Android tap without inline zoom",
+  async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement("div"));
+    const onPressPreview = vi.fn();
+    try {
+      await act(async () => root.render(markdownImage("hero", onPressPreview)));
+      expect(harness.gestures.pinch).toBeUndefined();
+      await act(async () => harness.pressable.onPress?.({ nativeEvent: { identifier: 1 } }));
+      expect(onPressPreview).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ kind: "image", uri: "https://example.test/hero.png" }),
+      );
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);
+
+iosTest("keeps the preview closed after a pinch or pan on iOS", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement("div"));
   const onPressPreview = vi.fn();
@@ -231,7 +302,7 @@ it("does not open the preview when a touch on the inline image pinches or pans i
   }
 });
 
-it("zooms the inline image around the pinch and keeps it until the source or frame changes", async () => {
+iosTest("keeps pinch zoom on iOS until the source or frame changes", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement("div"));
   const touchPan = () => {
