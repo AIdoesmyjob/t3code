@@ -103,6 +103,7 @@ const proxyWebSocket = Effect.fn("DeviceHubProxy.proxyWebSocket")(function* (
   upstreamUrl: string,
   protocols: ReadonlyArray<string> = [],
   headers: Readonly<Record<string, string>> = {},
+  isolated = false,
 ) {
   const transport = NodeHttpServerRequest.toIncomingMessage(request).socket;
   const client = yield* request.upgrade;
@@ -117,7 +118,7 @@ const proxyWebSocket = Effect.fn("DeviceHubProxy.proxyWebSocket")(function* (
       const writeToUpstream = yield* upstream.writer;
       return yield* Effect.raceFirst(
         pumpFrames(upstream, writeToClient),
-        pumpFrames(client, writeToUpstream),
+        isolated ? drainFrames(client) : pumpFrames(client, writeToUpstream),
       );
     }),
   ).pipe(
@@ -136,20 +137,32 @@ const pumpFrames =
     }
   });
 
+/** Reads and drops a view-only client's frames, so the socket stays open and nothing is sent. */
+const drainFrames = Effect.fnUntraced(function* (source: Socket.Socket) {
+  const { pull } = yield* source.reader;
+  while (true) {
+    yield* pull;
+  }
+});
+
 const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   request: HttpServerRequest.HttpServerRequest,
   upstreamUrl: string,
   invalidated: Effect.Effect<void>,
   extraHeaders: Readonly<Record<string, string>> = {},
+  isolated = false,
 ) {
   const httpClient = HttpClient.withScope(yield* HttpClient.HttpClient);
   const method = request.method;
   if (!HttpMethod.isHttpMethod(method)) {
     return HttpServerResponse.text("Method Not Allowed", { status: 405 });
   }
+  if (isolated && method !== "GET") {
+    return HttpServerResponse.text("Method Not Allowed", { status: 405 });
+  }
   const upstreamRequest = HttpClientRequest.make(method)(upstreamUrl).pipe(
     HttpClientRequest.setHeaders({
-      ...forwardHeaders(request, new URL(upstreamUrl).origin),
+      ...(isolated ? {} : forwardHeaders(request, new URL(upstreamUrl).origin)),
       ...extraHeaders,
     }),
     method === "GET" || method === "HEAD"
@@ -213,8 +226,20 @@ const handler = Effect.gen(function* () {
   const controlsDevice =
     (upgrade && hubPath !== "/api/devices/ws") ||
     (!readOnly && /\/api\/(stream-(mode|settings)|fold)$/.test(hubPath));
+  const devices = yield* DeviceService.DeviceService;
+  const hostId = url.value.searchParams.get("hostId") ?? undefined;
+  // skofo: a view-only host's input socket only reports the screen and drops input, so reading
+  // it needs read scope. Routing it first is a lookup with no side effects; the ticket is
+  // authenticated once, below.
+  let isolatedInput = false;
+  if (upgrade && hubPath === "/vendor/serve-sim/helper/ws") {
+    const host = yield* devices.currentReadiness(hostId);
+    const search = new URLSearchParams(url.value.search);
+    const routed = host?.upstream ? yield* host.upstream(hubPath, search) : undefined;
+    isolatedInput = routed?.isolated === true;
+  }
   const session = yield* authenticateMediaRequest(
-    controlsDevice ? AuthOrchestrationOperateScope : AuthOrchestrationReadScope,
+    controlsDevice && !isolatedInput ? AuthOrchestrationOperateScope : AuthOrchestrationReadScope,
   );
   const sessions = yield* SessionStore.SessionStore;
   const invalidated = sessions.awaitInvalidation(session.sessionId).pipe(
@@ -223,8 +248,7 @@ const handler = Effect.gen(function* () {
         failEnvironmentInternal("internal_error", error).pipe(Effect.ignore),
     }),
   );
-  const devices = yield* DeviceService.DeviceService;
-  const ready = yield* devices.currentReadiness(url.value.searchParams.get("hostId") ?? undefined);
+  const ready = yield* devices.currentReadiness(hostId);
   if (!ready) {
     return HttpServerResponse.text("Device hub is not running", { status: 503 });
   }
@@ -244,12 +268,24 @@ const handler = Effect.gen(function* () {
       headers: { "cache-control": "no-store, no-transform" },
     });
   }
+  const local =
+    readOnly && !upgrade && ready.localResponse ? yield* ready.localResponse(hubPath) : null;
+  if (local) {
+    return HttpServerResponse.jsonUnsafe(local.json, {
+      status: local.status,
+      headers: { "cache-control": "no-store, no-transform" },
+    });
+  }
   // Hosts with several upstreams (one per cloud session) route and authenticate requests themselves.
   const routed = ready.upstream ? yield* ready.upstream(hubPath, upstreamSearch) : undefined;
   if (routed === null) {
     // A host that ends devices itself (a Simlock lease at its maximum age) may still list a
     // session on a device it no longer routes; refresh it so every client drops that session.
     if (ready.devices.endsDevices) yield* devices.retryHost(ready.hostId).pipe(Effect.ignore);
+    return HttpServerResponse.text("Not Found", { status: 404 });
+  }
+  // The scope was chosen for an isolated route; a route that changed since must not widen it.
+  if (isolatedInput && !routed?.isolated) {
     return HttpServerResponse.text("Not Found", { status: 404 });
   }
   const upstreamUrl = routed?.url ?? `${ready.hub.origin}${hubPath}${search}`;
@@ -263,11 +299,12 @@ const handler = Effect.gen(function* () {
         upstreamUrl.replace(/^http/, "ws"),
         routed?.protocols,
         upstreamHeaders,
+        routed?.isolated,
       ),
       invalidated.pipe(Effect.as(HttpServerResponse.empty())),
     );
   }
-  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders);
+  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders, routed?.isolated);
 });
 
 export const layer = HttpRouter.add("*", `${DeviceService.DEVICE_HUB_ROUTE_PREFIX}/*`, handler);

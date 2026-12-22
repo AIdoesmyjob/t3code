@@ -65,6 +65,34 @@ const toEnvId = (id: EnvironmentId | string): EnvironmentId =>
   typeof id === "string" ? EnvironmentId.make(id) : id;
 
 export const Onboarding = {
+  expectLinkedRelay(ref: HostRef): StoryStep {
+    return expectStep("register a path-scoped relay without exchanging a pairing code", (state) =>
+      Effect.gen(function* () {
+        const host = state.host(ref);
+        const base = new URL(`/linked/${ref.environmentId}/`, host.httpBaseUrl);
+        const descriptorPath = `${base.pathname}.well-known/t3/environment`;
+        host.setHttpHandler(descriptorPath, () => Effect.succeed(Response.json(host.descriptor)));
+        const linkedRelay = {
+          httpBaseUrl: base.href,
+          wsBaseUrl: base.href.replace(/^https:/, "wss:"),
+        };
+        const id = yield* state.onboarding().registerPairing({
+          linkedRelay,
+          expectedEnvironmentId: ref.environmentId,
+        });
+        expect(id).toBe(ref.environmentId);
+        const entry = yield* requireEntry(state, ref);
+        expect(entry.target).toMatchObject({
+          connectionId: `bearer:${ref.environmentId}:${base.href.slice(0, -1)}`,
+        });
+        expect(Option.getOrNull(entry.profile)).toMatchObject({ ...linkedRelay, relay: "linked" });
+        const paths = host.httpRequests.map((request) => request.pathname);
+        expect(paths).toContain(descriptorPath);
+        expect(paths.some((path) => path.endsWith("/oauth/token"))).toBe(false);
+      }),
+    );
+  },
+
   expectPairBlocked(
     ref: HostRef,
     options: {
