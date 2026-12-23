@@ -31,6 +31,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
+import { isSkofoTtsConfigured } from "../skofo/tts/SkofoTtsClient.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 
@@ -306,6 +307,7 @@ export const make = Effect.gen(function* () {
       npmReleaseLookup: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      ...(isSkofoTtsConfigured() ? { voiceSpeechOutput: true } : {}),
       voicePcm16: true,
       voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
@@ -326,6 +328,8 @@ export const make = Effect.gen(function* () {
       linkPairingForLink: true,
       threadImport: true,
       runScopedThreadWait: true,
+      linkedBrowserRelay: true,
+      linkedProjectCopy: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
       mcpHostedApproval: true,

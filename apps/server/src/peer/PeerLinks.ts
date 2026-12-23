@@ -1,16 +1,30 @@
 import {
+  AuthAccessTokenResult,
+  AuthAccessTokenType,
+  AuthEnvironmentBootstrapTokenType,
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
   AuthMcpTokenError,
+  AuthTokenExchangeGrantType,
   EnvironmentHttpApi,
   EnvironmentId,
   type ExecutionEnvironmentCapabilities,
   managedCapabilityDenial,
+  linkedEnvironmentRelayPath,
   MCP_PEER_LINK_SOFTWARE_ID,
+  PEER_BROWSER_PAIRING_PATH,
+  PEER_PROJECT_EXPORT_PATH,
+  PEER_PROJECT_IMPORT_PATH,
+  PeerBrowserPairingResponse,
   type PeerLink,
+  type PeerLinkBrowserPairingInput,
+  type PeerLinkBrowserPairingResult,
+  type PeerLinkCopyProjectInput,
+  type PeerLinkCopyProjectResult,
   type PeerLinkCreateInput,
   PeerLinkError,
   type PeerLinkName,
+  PeerProjectImportResponse,
   type PeerLinkSummary,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -22,6 +36,9 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
@@ -31,10 +48,12 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
@@ -42,8 +61,10 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { expandHomePath } from "../os-jank.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
+import * as ProjectTransfer from "./ProjectTransfer.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
@@ -60,6 +81,14 @@ export const probeTimeout = (origin: string) =>
   isLocalLoopbackHost(new URL(origin).hostname) ? Duration.seconds(3) : Duration.seconds(10);
 /** How long a listing waits on a link's addresses; a real call still gives a waking peer `probeTimeout`. */
 const LIST_PROBE_TIMEOUT = Duration.seconds(3);
+/**
+ * How long the browser relay reuses an address it found answering as a peer.
+ * Every relayed request asks, and a probe per request would double each one.
+ */
+const RELAY_ORIGIN_TTL_MS = 30_000;
+const BROWSER_PAIRING_TIMEOUT = Duration.seconds(15);
+/** How the peer lists the session the browser relay uses there. */
+const RELAY_SESSION_CLIENT_LABEL = "Browser relay";
 
 /** Node's TLS verification code in a failed request's cause chain, if any. */
 const certificateErrorCode = (error: unknown) => {
@@ -125,6 +154,39 @@ export class PeerLinks extends Context.Service<
     readonly resolve: (
       environmentId: EnvironmentId,
     ) => Effect.Effect<ResolvedPeerLink, PeerLinkError>;
+    /**
+     * A one-time sign-in from the peer for a browser signed in here, to open
+     * the peer through this environment's `/linked/<id>/` relay. Needs a
+     * full-access link to a peer that offers it (`linkedBrowserRelay`).
+     */
+    readonly browserPairing: (
+      input: PeerLinkBrowserPairingInput,
+    ) => Effect.Effect<PeerLinkBrowserPairingResult, PeerLinkError>;
+    /**
+     * The address the browser relay forwards to for `environmentId`, under the
+     * same conditions as `browserPairing`. Briefly cached.
+     */
+    readonly relayOrigin: (environmentId: EnvironmentId) => Effect.Effect<string, PeerLinkError>;
+    /**
+     * Where the browser relay forwards to for `environmentId`, and the one session
+     * it uses there for every browser signed in here. Made from a one-time browser
+     * sign-in from the peer; kept in the secret store until the peer rejects it.
+     */
+    readonly relaySession: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<{ readonly origin: string; readonly token: string }, PeerLinkError>;
+    /**
+     * Copies a project folder between this environment and machines linked here
+     * with full access, for a project without a git remote. Streams the folder.
+     */
+    readonly copyProject: (
+      input: PeerLinkCopyProjectInput,
+    ) => Effect.Effect<PeerLinkCopyProjectResult, PeerLinkError>;
+    /** Drops `token` after the peer rejected it, so the next call makes a new session. */
+    readonly invalidateRelaySession: (
+      environmentId: EnvironmentId,
+      token: string,
+    ) => Effect.Effect<void>;
     /** Records the outcome of a call, so listing shows whether the peer answered last time. */
     readonly recordOutcome: (
       environmentId: EnvironmentId,
@@ -243,6 +305,12 @@ export const LoopbackHost = Context.Reference<(host: string) => boolean>(
 const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapabilities }) =>
   peer.capabilities.mcpModeLimitHeader === true && peer.capabilities.linkFence === true;
 
+/** Whether a browser signed in here may open the peer through this environment's relay. */
+const offersBrowserRelay = (
+  link: Pick<PeerLink, "access">,
+  peer: { readonly capabilities: ExecutionEnvironmentCapabilities },
+) => link.access === "full-access" && peer.capabilities.linkedBrowserRelay === true;
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
@@ -252,6 +320,8 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const pathService = yield* Path.Path;
   const disabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
 
   /** A fresh name for one link's token; the row records it. */
@@ -666,7 +736,11 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
     if (Option.isNone(answered)) return { ...link, status: "unreachable" };
-    return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
+    return {
+      ...(yield* withLabel(link, answered.value.label)),
+      status: "reachable",
+      browserRelay: offersBrowserRelay(link, answered.value),
+    };
   });
 
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
@@ -760,89 +834,472 @@ const make = Effect.gen(function* () {
           );
         }
       }
+      relayTokens.delete(environmentId);
+      yield* secrets.remove(yield* relaySecretName(environmentId)).pipe(Effect.catch(failStorage));
       return { removed: deleted.length > 0, endedThere };
     },
   );
 
-  const resolve: PeerLinks["Service"]["resolve"] = Effect.fn("PeerLinks.resolve")(
-    function* (environmentId) {
-      if (disabled !== undefined) {
-        return yield* new PeerLinkError({ reason: "disabled", message: disabled });
+  const resolveDetailed = Effect.fn("PeerLinks.resolveDetailed")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    // A managed policy that turns linked environments off blocks existing links too,
+    // for direct use and for the linked browser relay alike.
+    if (disabled !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: disabled });
+    }
+    const notLinked = new PeerLinkError({
+      reason: "unknown_link",
+      message: `This environment is not linked to ${environmentId}. t3_environment_links lists the linked ones.`,
+    });
+    let row = yield* readRow(environmentId);
+    if (Option.isNone(row)) return yield* notLinked;
+    let link = yield* toLink(row.value);
+    let stored: Option.Option<Uint8Array> = Option.none();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (DateTime.isLessThanOrEqualTo(link.expiresAt, yield* DateTime.now)) {
+        return yield* new PeerLinkError({
+          reason: "expired",
+          message: `The link to ${link.label} expired. Link it again with a new pairing code from ${link.label}.`,
+        });
       }
-      const notLinked = new PeerLinkError({
+      stored = yield* secrets.get(row.value.secret_name).pipe(Effect.catch(failStorage));
+      if (Option.isSome(stored)) break;
+      const latest = yield* readRow(environmentId);
+      // An unlink between the two reads removes the row before its secret.
+      if (Option.isNone(latest)) return yield* notLinked;
+      // A concurrent link renewal rotates the secret_name and removes the previous secret.
+      if (latest.value.secret_name !== row.value.secret_name) {
+        row = latest;
+        link = yield* toLink(row.value);
+        continue;
+      }
+      return yield* new PeerLinkError({
         reason: "unknown_link",
-        message: `This environment is not linked to ${environmentId}. t3_environment_links lists the linked ones.`,
+        message: `The link to ${link.label} lost its credential. Link it again.`,
       });
-      let row = yield* readRow(environmentId);
-      if (Option.isNone(row)) return yield* notLinked;
-      let link = yield* toLink(row.value);
-      let stored: Option.Option<Uint8Array> = Option.none();
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        if (DateTime.isLessThanOrEqualTo(link.expiresAt, yield* DateTime.now)) {
-          return yield* new PeerLinkError({
-            reason: "expired",
-            message: `The link to ${link.label} expired. Link it again with a new pairing code from ${link.label}.`,
-          });
-        }
-        stored = yield* secrets.get(row.value.secret_name).pipe(Effect.catch(failStorage));
-        if (Option.isSome(stored)) break;
-        const latest = yield* readRow(environmentId);
-        // An unlink between the two reads removes the row before its secret.
-        if (Option.isNone(latest)) return yield* notLinked;
-        // A concurrent link renewal rotates the secret_name and removes the previous secret.
-        if (latest.value.secret_name !== row.value.secret_name) {
-          row = latest;
-          link = yield* toLink(row.value);
-          continue;
-        }
-        return yield* new PeerLinkError({
-          reason: "unknown_link",
-          message: `The link to ${link.label} lost its credential. Link it again.`,
-        });
-      }
-      if (Option.isNone(stored)) {
-        return yield* new PeerLinkError({
-          reason: "unknown_link",
-          message: `The link to ${link.label} lost its credential. Link it again.`,
-        });
-      }
-      // The token goes only to an address that still answers as this peer,
-      // so one that now answers as another machine never receives it. The
-      // addresses race, so a silent one never delays one that answers.
-      const answered =
-        link.urls.length === 0
-          ? Option.none()
-          : yield* Effect.raceAll(
-              link.urls.map((url) =>
-                answersAs(url, environmentId).pipe(
-                  Effect.flatMap(Effect.fromOption),
-                  Effect.map((peer) => ({ url, peer })),
-                ),
+    }
+    if (Option.isNone(stored)) {
+      return yield* new PeerLinkError({
+        reason: "unknown_link",
+        message: `The link to ${link.label} lost its credential. Link it again.`,
+      });
+    }
+    // The token goes only to an address that still answers as this peer,
+    // so one that now answers as another machine never receives it. The
+    // addresses race, so a silent one never delays one that answers.
+    const answered =
+      link.urls.length === 0
+        ? Option.none()
+        : yield* Effect.raceAll(
+            link.urls.map((url) =>
+              answersAs(url, environmentId).pipe(
+                Effect.flatMap(Effect.fromOption),
+                Effect.map((peer) => ({ url, peer })),
               ),
-            ).pipe(Effect.option);
-      if (Option.isNone(answered)) {
-        return yield* new PeerLinkError({
-          reason: "unreachable",
-          message: `${link.label} did not answer at ${link.urls.join(", ")}.`,
-        });
+            ),
+          ).pipe(Effect.option);
+    if (Option.isNone(answered)) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${link.label} did not answer at ${link.urls.join(", ")}.`,
+      });
+    }
+    const { url, peer } = answered.value;
+    // A link made before the peer had to fence linked work, or a peer moved
+    // back to such a version, would carry work past those limits.
+    if (!linkLimitsHold(peer)) {
+      return yield* new PeerLinkError({
+        reason: "incompatible",
+        message: `${link.label} runs a T3 Code version that cannot keep a linked agent's limits. Update it, then link again.`,
+      });
+    }
+    const resolved: ResolvedPeerLink = {
+      link: yield* withLabel(link, peer.label),
+      url,
+      token: new TextDecoder().decode(stored.value),
+      capabilities: peer.capabilities,
+    };
+    const browserRelay = offersBrowserRelay(link, peer);
+    const projectCopy =
+      link.access === "full-access" && peer.capabilities.linkedProjectCopy === true;
+    return { resolved, browserRelay, projectCopy };
+  });
+
+  const resolve: PeerLinks["Service"]["resolve"] = (environmentId) =>
+    resolveDetailed(environmentId).pipe(Effect.map(({ resolved }) => resolved));
+
+  const requireEnabled =
+    disabled === undefined
+      ? Effect.void
+      : Effect.fail(new PeerLinkError({ reason: "disabled", message: disabled }));
+
+  /** A link the browser relay may use: on here, full access, and a peer that offers it. */
+  const resolveForBrowser = Effect.fn("PeerLinks.resolveForBrowser")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    yield* requireEnabled;
+    const { resolved, browserRelay } = yield* resolveDetailed(environmentId);
+    if (resolved.link.access !== "full-access") {
+      return yield* new PeerLinkError({
+        reason: "pairing_rejected",
+        message: `Opening ${resolved.link.label} in a browser needs a link with full access. Link it again with full access.`,
+      });
+    }
+    if (!browserRelay) {
+      return yield* new PeerLinkError({
+        reason: "incompatible",
+        message: `${resolved.link.label} runs a T3 Code version that cannot be opened through this one. Update it first.`,
+      });
+    }
+    return resolved;
+  });
+
+  const relayOrigins = new Map<
+    EnvironmentId,
+    { readonly origin: string; readonly until: number }
+  >();
+
+  const relayOrigin: PeerLinks["Service"]["relayOrigin"] = Effect.fn("PeerLinks.relayOrigin")(
+    function* (environmentId) {
+      // A managed policy that turns links off also blocks cached relay origins and tokens.
+      yield* requireEnabled;
+      const now = yield* Clock.currentTimeMillis;
+      const cached = relayOrigins.get(environmentId);
+      if (cached !== undefined && cached.until > now) {
+        return cached.origin;
       }
-      const { url, peer } = answered.value;
-      // A link made before the peer had to fence linked work, or a peer moved
-      // back to such a version, would carry work past those limits.
-      if (!linkLimitsHold(peer)) {
-        return yield* new PeerLinkError({
-          reason: "incompatible",
-          message: `${link.label} runs a T3 Code version that cannot keep a linked agent's limits. Update it, then link again.`,
-        });
-      }
-      return {
-        link: yield* withLabel(link, peer.label),
-        url,
-        token: new TextDecoder().decode(stored.value),
-        capabilities: peer.capabilities,
-      };
+      relayOrigins.delete(environmentId);
+      const resolved = yield* resolveForBrowser(environmentId);
+      relayOrigins.set(environmentId, { origin: resolved.url, until: now + RELAY_ORIGIN_TTL_MS });
+      return resolved.url;
     },
   );
+
+  /** A one-time browser sign-in from the peer, labelled after `clientLabel`. */
+  const requestBrowserCode = Effect.fn("PeerLinks.requestBrowserCode")(function* (
+    environmentId: EnvironmentId,
+    resolved: ResolvedPeerLink,
+    clientLabel: string | undefined,
+  ) {
+    const label = resolved.link.label;
+    const response = yield* peerHttpClient
+      .execute(
+        HttpClientRequest.post(`${resolved.url}${PEER_BROWSER_PAIRING_PATH}`).pipe(
+          HttpClientRequest.bearerToken(resolved.token),
+          HttpClientRequest.bodyJsonUnsafe(clientLabel === undefined ? {} : { clientLabel }),
+        ),
+      )
+      .pipe(
+        Effect.timeout(BROWSER_PAIRING_TIMEOUT),
+        Effect.mapError(
+          (cause) =>
+            new PeerLinkError({
+              reason: "unreachable",
+              message: `${label} did not answer the browser sign-in request.`,
+              cause,
+            }),
+        ),
+      );
+    if (response.status !== 200) {
+      const detail = yield* response.json.pipe(
+        Effect.map((body) =>
+          Predicate.isObject(body) && typeof body.message === "string" ? body.message : null,
+        ),
+        Effect.orElseSucceed(() => null),
+      );
+      const message =
+        response.status === 401
+          ? `${label} no longer accepts this link. Link it again.`
+          : response.status === 404
+            ? `${label} runs a T3 Code version that cannot be opened through this one. Update it first.`
+            : (detail ?? `${label} refused the browser sign-in (HTTP ${response.status}).`);
+      yield* recordOutcome(environmentId, { error: message });
+      return yield* new PeerLinkError({
+        reason: response.status === 404 ? "incompatible" : "pairing_rejected",
+        message,
+      });
+    }
+    const body = yield* response.text.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(PeerBrowserPairingResponse))),
+      Effect.mapError(
+        (cause) =>
+          new PeerLinkError({
+            reason: "not_a_t3_environment",
+            message: `${label} answered the browser sign-in request with something unexpected.`,
+            cause,
+          }),
+      ),
+    );
+    yield* recordOutcome(environmentId, { error: null });
+    return body;
+  });
+
+  const browserPairing: PeerLinks["Service"]["browserPairing"] = Effect.fn(
+    "PeerLinks.browserPairing",
+  )(function* (input) {
+    const resolved = yield* resolveForBrowser(input.environmentId);
+    const body = yield* requestBrowserCode(input.environmentId, resolved, input.clientLabel);
+    return {
+      environmentId: input.environmentId,
+      label: resolved.link.label,
+      credential: body.credential,
+      expiresAt: body.expiresAt,
+      relayPath: linkedEnvironmentRelayPath(input.environmentId),
+    };
+  });
+
+  /** Where the relay keeps its session at one peer; environment ids are not file names. */
+  const relaySecretName = (environmentId: EnvironmentId) =>
+    digest.digest(Digest.sha256, new TextEncoder().encode(environmentId)).pipe(
+      Effect.map((hash) => `peer-relay-${Hex.encode(hash).slice(0, 32)}`),
+      Effect.orDie,
+    );
+
+  const relayTokens = new Map<EnvironmentId, string>();
+  // One session per peer: concurrent first requests must not each sign in.
+  const relayTokenLock = yield* Semaphore.make(1);
+
+  /** Redeems a one-time browser sign-in at the peer, the way a browser would. */
+  const redeemRelayCode = Effect.fn("PeerLinks.redeemRelayCode")(function* (
+    origin: string,
+    label: string,
+    credential: string,
+  ) {
+    const unreachable = (cause: unknown) =>
+      new PeerLinkError({
+        reason: "unreachable",
+        message: `${label} did not answer the relay sign-in.`,
+        cause,
+      });
+    const response = yield* peerHttpClient
+      .execute(
+        HttpClientRequest.post(`${origin}/oauth/token`).pipe(
+          HttpClientRequest.bodyUrlParams({
+            grant_type: AuthTokenExchangeGrantType,
+            subject_token: credential,
+            subject_token_type: AuthEnvironmentBootstrapTokenType,
+            requested_token_type: AuthAccessTokenType,
+          }),
+        ),
+      )
+      .pipe(Effect.timeout(BROWSER_PAIRING_TIMEOUT), Effect.mapError(unreachable));
+    if (response.status !== 200) {
+      return yield* new PeerLinkError({
+        reason: "pairing_rejected",
+        message: `${label} refused the relay sign-in (HTTP ${response.status}).`,
+      });
+    }
+    const body = yield* response.json.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(AuthAccessTokenResult)),
+      Effect.mapError(
+        (cause) =>
+          new PeerLinkError({
+            reason: "not_a_t3_environment",
+            message: `${label} answered the relay sign-in with something unexpected.`,
+            cause,
+          }),
+      ),
+    );
+    return body.access_token;
+  });
+
+  const relaySession: PeerLinks["Service"]["relaySession"] = Effect.fn("PeerLinks.relaySession")(
+    function* (environmentId) {
+      // A managed policy that turns links off also blocks cached relay origins and tokens.
+      yield* requireEnabled;
+      const origin = yield* relayOrigin(environmentId);
+      const cached = relayTokens.get(environmentId);
+      if (cached !== undefined) return { origin, token: cached };
+      return yield* relayTokenLock.withPermits(1)(
+        Effect.gen(function* () {
+          const current = relayTokens.get(environmentId);
+          if (current !== undefined) return { origin, token: current };
+          const secretName = yield* relaySecretName(environmentId);
+          const stored = yield* secrets.get(secretName).pipe(Effect.catch(failStorage));
+          if (Option.isSome(stored)) {
+            const token = new TextDecoder().decode(stored.value);
+            relayTokens.set(environmentId, token);
+            return { origin, token };
+          }
+          const resolved = yield* resolveForBrowser(environmentId);
+          const code = yield* requestBrowserCode(
+            environmentId,
+            resolved,
+            RELAY_SESSION_CLIENT_LABEL,
+          );
+          const token = yield* redeemRelayCode(resolved.url, resolved.link.label, code.credential);
+          yield* secrets
+            .set(secretName, new TextEncoder().encode(token))
+            .pipe(Effect.catch(failStorage));
+          relayTokens.set(environmentId, token);
+          yield* Effect.logInfo("Signed the browser relay in to a linked environment", {
+            link: resolved.link.label,
+          });
+          return { origin: resolved.url, token };
+        }),
+      );
+    },
+  );
+
+  const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, pathService),
+    );
+
+  const copyFailed = (message: string, cause?: unknown) =>
+    new PeerLinkError({
+      reason: "copy_failed",
+      message,
+      ...(cause === undefined ? {} : { cause }),
+    });
+
+  const resolveForCopy = Effect.fn("PeerLinks.resolveForCopy")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    const { resolved, projectCopy } = yield* resolveDetailed(environmentId);
+    if (resolved.link.access !== "full-access") {
+      return yield* new PeerLinkError({
+        reason: "pairing_rejected",
+        message: `Copying a project to or from ${resolved.link.label} needs a link with full access.`,
+      });
+    }
+    if (!projectCopy) {
+      return yield* new PeerLinkError({
+        reason: "incompatible",
+        message: `${resolved.link.label} runs a T3 Code version that cannot copy projects. Update it first.`,
+      });
+    }
+    return resolved;
+  });
+
+  /** A peer's refusal, in its own words when it gave them. */
+  const peerRefusal = <E>(
+    response: { readonly status: number; readonly json: Effect.Effect<unknown, E> },
+    label: string,
+  ) =>
+    response.json.pipe(
+      Effect.map((body) =>
+        Predicate.isObject(body) && typeof body.message === "string"
+          ? body.message
+          : `${label} refused the copy (HTTP ${response.status}).`,
+      ),
+      Effect.orElseSucceed(() => `${label} refused the copy (HTTP ${response.status}).`),
+    );
+
+  const copyProject: PeerLinks["Service"]["copyProject"] = Effect.fn("PeerLinks.copyProject")(
+    function* (input) {
+      yield* requireEnabled;
+      const own = yield* environment.getEnvironmentId;
+      if (input.sourceEnvironmentId === input.targetEnvironmentId) {
+        return yield* copyFailed("The project is already on that machine.");
+      }
+
+      // Where the folder comes from: this machine's disk, or the peer's export.
+      let source: { stream: Stream.Stream<Uint8Array, unknown>; skipped: ReadonlyArray<string> };
+      if (input.sourceEnvironmentId === own) {
+        const exported = yield* withFiles(ProjectTransfer.exportProject(input.sourcePath)).pipe(
+          Effect.mapError((error) => copyFailed(error.message, error)),
+        );
+        source = { stream: exported.stream, skipped: exported.skipped };
+      } else {
+        const peer = yield* resolveForCopy(input.sourceEnvironmentId);
+        const response = yield* peerHttpClient
+          .execute(
+            HttpClientRequest.get(`${peer.url}${PEER_PROJECT_EXPORT_PATH}`).pipe(
+              HttpClientRequest.setUrlParam("path", input.sourcePath),
+              HttpClientRequest.bearerToken(peer.token),
+            ),
+          )
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new PeerLinkError({
+                  reason: "unreachable",
+                  message: `${peer.link.label} did not answer the copy request.`,
+                  cause,
+                }),
+            ),
+          );
+        if (response.status !== 200) {
+          return yield* copyFailed(yield* peerRefusal(response, peer.link.label));
+        }
+        const skippedHeader = response.headers["x-t3-project-skipped"];
+        const skipped = yield* Effect.try({
+          try: () => decodeURIComponent(skippedHeader ?? "[]"),
+          catch: (cause) => copyFailed("The skipped-file list could not be read.", cause),
+        }).pipe(
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String))),
+          ),
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        );
+        source = { stream: response.stream, skipped };
+      }
+
+      // Where it goes: this machine's disk, or the peer's import.
+      if (input.targetEnvironmentId === own) {
+        const targetPath = yield* withFiles(
+          expandHomePath(input.targetPath).pipe(
+            Effect.map((expanded) => pathService.resolve(expanded)),
+          ),
+        );
+        const imported = yield* withFiles(
+          ProjectTransfer.importProject(targetPath, source.stream),
+        ).pipe(Effect.mapError((error) => copyFailed(error.message, error)));
+        return { ...imported, skipped: source.skipped };
+      }
+      const target = yield* resolveForCopy(input.targetEnvironmentId);
+      const response = yield* peerHttpClient
+        .execute(
+          HttpClientRequest.put(`${target.url}${PEER_PROJECT_IMPORT_PATH}`).pipe(
+            HttpClientRequest.setUrlParam("path", input.targetPath),
+            HttpClientRequest.bearerToken(target.token),
+            HttpClientRequest.bodyStream(
+              source.stream.pipe(
+                Stream.mapError((cause) => copyFailed("The project could not be read.", cause)),
+              ),
+              { contentType: "application/octet-stream" },
+            ),
+          ),
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new PeerLinkError({
+                reason: "unreachable",
+                message: `${target.link.label} did not take the copy.`,
+                cause,
+              }),
+          ),
+        );
+      if (response.status !== 200) {
+        return yield* copyFailed(yield* peerRefusal(response, target.link.label));
+      }
+      const imported = yield* response.text.pipe(
+        Effect.flatMap(
+          Schema.decodeUnknownEffect(Schema.fromJsonString(PeerProjectImportResponse)),
+        ),
+        Effect.mapError((cause) =>
+          copyFailed(`${target.link.label} answered the copy with something unexpected.`, cause),
+        ),
+      );
+      return { ...imported, skipped: source.skipped };
+    },
+  );
+
+  const invalidateRelaySession: PeerLinks["Service"]["invalidateRelaySession"] = (
+    environmentId,
+    token,
+  ) =>
+    relayTokenLock.withPermits(1)(
+      Effect.gen(function* () {
+        if (relayTokens.get(environmentId) !== token) return;
+        relayTokens.delete(environmentId);
+        yield* secrets.remove(yield* relaySecretName(environmentId));
+      }).pipe(Effect.ignoreCause({ log: true })),
+    );
 
   const recordOutcome: PeerLinks["Service"]["recordOutcome"] = (environmentId, outcome) =>
     DateTime.now.pipe(
@@ -877,6 +1334,11 @@ const make = Effect.gen(function* () {
     get,
     unlink,
     resolve,
+    browserPairing,
+    relayOrigin,
+    relaySession,
+    invalidateRelaySession,
+    copyProject,
     recordOutcome,
     recordExpiry,
   });

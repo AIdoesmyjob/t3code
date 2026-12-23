@@ -139,11 +139,7 @@ export const presentAsChrome = async (
 
 const previewPermissions = new WeakMap<BrowserContext, Promise<void>>();
 
-/**
- * Chromium drops a context's overrides when the session that set them detaches, and a later grant
- * replaces the whole set, so one context-long session grants both at once. Loopback only, as on
- * desktop: Playwright's `local-network-access` would also grant LAN, which the desktop denies.
- */
+// Keep the session alive for clipboard writes. Public pages get no automatic loopback access.
 export const grantPreviewPermissions = (context: BrowserContext, page: Page) => {
   let granted = previewPermissions.get(context);
   if (!granted) {
@@ -181,7 +177,7 @@ const setPreviewPermissions = async (context: BrowserContext, page: Page) => {
     if (closed) throw new Error("The preview context closed.");
     await created.send("Browser.grantPermissions", {
       ...(browserContextId ? { browserContextId } : {}),
-      permissions: ["clipboardSanitizedWrite", "loopbackNetwork"],
+      permissions: ["clipboardSanitizedWrite"],
     });
   } catch (cause) {
     await created.detach().catch(constVoid);

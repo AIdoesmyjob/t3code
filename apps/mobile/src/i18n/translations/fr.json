@@ -7603,5 +7603,13 @@
   "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
   "c2ab471c74abf17c": "Rechargez ou redémarrez T3 Code sur cet appareil.",
   "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres.",
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "d96509587d8219de": "Impossible de déconnecter les environnements liés. Réessayez.",
+  "0befadb3099faf26": "Déconnecter les environnements liés",
+  "bb2c2762d91bb487": "Code de jumelage des environnements liés",
+  "41833b0e77b1f5a1": "Ce téléphone",
+  "1611480df10baf87": "Connecter les environnements liés",
+  "2df509a65b64dab9": "Connectez ce téléphone aux machines liées ici avec un code de jumelage de cet environnement.",
+  "e8e374030158bf9f": "Arrêter la lecture à voix haute",
+  "b1c4e85ffa5ac8fa": "Connexion impossible. Vérifiez le code de jumelage et la connexion à la passerelle."
 }

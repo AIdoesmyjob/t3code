@@ -7091,5 +7091,13 @@
   "55253b2649fa3c7a": "This device's T3 Connect sign-in did not load",
   "c2ab471c74abf17c": "Reload or restart T3 Code on this device.",
   "9e2a4250338e7b0b": "If it still does not load, sign in to T3 Connect again in Settings.",
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "d96509587d8219de": "Could not disconnect linked environments. Try again.",
+  "0befadb3099faf26": "Disconnect linked environments",
+  "bb2c2762d91bb487": "Linked environments pairing code",
+  "41833b0e77b1f5a1": "This phone",
+  "1611480df10baf87": "Connect linked environments",
+  "2df509a65b64dab9": "Connect this phone to the machines linked here with a pairing code from this environment.",
+  "e8e374030158bf9f": "Stop reading aloud",
+  "b1c4e85ffa5ac8fa": "Could not sign in. Check the pairing code and gateway sign-in."
 }

@@ -8200,5 +8200,13 @@
   "55253b2649fa3c7a": "Nie udało się załadować logowania T3 Connect na tym urządzeniu",
   "c2ab471c74abf17c": "Odśwież lub uruchom ponownie T3 Code na tym urządzeniu.",
   "9e2a4250338e7b0b": "Jeśli nadal się nie ładuje, zaloguj się ponownie do T3 Connect w Ustawieniach.",
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "d96509587d8219de": "Nie udało się odłączyć połączonych środowisk. Spróbuj ponownie.",
+  "0befadb3099faf26": "Odłącz połączone środowiska",
+  "bb2c2762d91bb487": "Kod parowania połączonych środowisk",
+  "41833b0e77b1f5a1": "Ten telefon",
+  "1611480df10baf87": "Połącz powiązane środowiska",
+  "2df509a65b64dab9": "Połącz ten telefon z powiązanymi tu komputerami za pomocą kodu parowania z tego środowiska.",
+  "e8e374030158bf9f": "Zatrzymaj czytanie na głos",
+  "b1c4e85ffa5ac8fa": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy."
 }

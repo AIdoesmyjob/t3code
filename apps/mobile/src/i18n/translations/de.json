@@ -7743,5 +7743,13 @@
   "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
   "9e2a4250338e7b0b": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei T3 Connect an.",
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "d96509587d8219de": "Die Verbindung zu verknüpften Umgebungen konnte nicht getrennt werden. Versuche es erneut.",
+  "0befadb3099faf26": "Verknüpfte Umgebungen trennen",
+  "bb2c2762d91bb487": "Kopplungscode für verknüpfte Umgebungen",
+  "41833b0e77b1f5a1": "Dieses Telefon",
+  "1611480df10baf87": "Verknüpfte Umgebungen verbinden",
+  "2df509a65b64dab9": "Verbinde dieses Telefon mit den hier verknüpften Rechnern über einen Kopplungscode dieser Umgebung.",
+  "e8e374030158bf9f": "Vorlesen beenden",
+  "b1c4e85ffa5ac8fa": "Anmeldung fehlgeschlagen. Prüfe den Kopplungscode und die Gateway-Anmeldung."
 }

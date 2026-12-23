@@ -7547,5 +7547,13 @@
   "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
   "c2ab471c74abf17c": "Recarregue ou reinicie o T3 Code neste dispositivo.",
   "9e2a4250338e7b0b": "Se ainda não carregar, entre no T3 Connect novamente em Configurações.",
-  "69b9a667f6add019": ["Referência em ", ["source"]]
+  "69b9a667f6add019": ["Referência em ", ["source"]],
+  "d96509587d8219de": "Não foi possível desconectar os ambientes vinculados. Tente novamente.",
+  "0befadb3099faf26": "Desconectar ambientes vinculados",
+  "bb2c2762d91bb487": "Código de pareamento dos ambientes vinculados",
+  "41833b0e77b1f5a1": "Este telefone",
+  "1611480df10baf87": "Conectar ambientes vinculados",
+  "2df509a65b64dab9": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
+  "e8e374030158bf9f": "Parar leitura em voz alta",
+  "b1c4e85ffa5ac8fa": "Não foi possível entrar. Verifique o código de pareamento e o acesso ao gateway."
 }
