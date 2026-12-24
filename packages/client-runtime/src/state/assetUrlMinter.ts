@@ -1,6 +1,7 @@
 import type { AssetCreateUrlInput } from "@t3tools/contracts/assets";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { resolveUnderBase } from "@t3tools/shared/basePath";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +16,7 @@ const requestAssetUrl = (input: AssetCreateUrlInput) => request(WS_METHODS.asset
 
 export function resolveAssetUrl(httpBaseUrl: string, relativeUrl: string): string | null {
   try {
-    return new URL(relativeUrl, httpBaseUrl).toString();
+    return resolveUnderBase(httpBaseUrl, relativeUrl).toString();
   } catch {
     return null;
   }

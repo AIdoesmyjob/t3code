@@ -8875,5 +8875,13 @@
   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
+  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
+  "bb2c2762d91bb487": "Kod parowania połączonych środowisk",
+  "2df509a65b64dab9": "Połącz ten telefon z powiązanymi tu komputerami za pomocą kodu parowania z tego środowiska.",
+  "0befadb3099faf26": "Odłącz połączone środowiska",
+  "1611480df10baf87": "Połącz powiązane środowiska",
+  "41833b0e77b1f5a1": "Ten telefon",
+  "d96509587d8219de": "Nie udało się odłączyć połączonych środowisk. Spróbuj ponownie.",
+  "e8e374030158bf9f": "Zatrzymaj czytanie na głos",
+  "b1c4e85ffa5ac8fa": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy."
 }
