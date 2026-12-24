@@ -1,7 +1,7 @@
 import { act, type ReactNode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 const state = vi.hoisted(() => ({
   connect: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),

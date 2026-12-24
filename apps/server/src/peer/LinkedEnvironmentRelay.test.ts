@@ -2,15 +2,16 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   AuthAccessWriteScope,
   AuthOrchestrationReadScope,
-  AuthSessionId,
   type AuthEnvironmentScope,
-  EnvironmentId,
-  PeerLinkError,
   type ServerAuthSessionMethod,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PeerLinkError } from "@t3tools/contracts/peerLink";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as LinkedEnvironmentRelay from "./LinkedEnvironmentRelay.ts";

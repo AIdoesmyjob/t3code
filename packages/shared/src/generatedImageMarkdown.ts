@@ -111,8 +111,9 @@ function rewriteSavedImageDestinations(
   return result;
 }
 
-function imageEmbed(path: string): string {
-  return `![](${angleDestination(imageDestination(path))})`;
+export function generatedMediaEmbed(path: string, label = ""): string {
+  const alt = label.replace(/[\\[\]]/g, "\\$&");
+  return `![${alt}](${angleDestination(imageDestination(path))})`;
 }
 
 // An unclosed fence or raw HTML block swallows the rest of the reply. Only a root-level block
@@ -161,7 +162,7 @@ export function appendGeneratedImageEmbeds(text: string, savedPaths: Iterable<st
   const end = unclosedBlockEnd(text);
   let result = end === undefined ? text : `${text}${/[\r\n]$/.test(text) ? "" : "\n"}${end}`;
   for (const path of missing.values()) {
-    result += `${result.length > 0 ? "\n\n" : ""}${imageEmbed(path)}`;
+    result += `${result.length > 0 ? "\n\n" : ""}${generatedMediaEmbed(path)}`;
   }
   return result;
 }

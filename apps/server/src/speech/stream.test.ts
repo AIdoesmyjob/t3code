@@ -8,16 +8,18 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Socket from "effect/socket/Socket";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpClient from "effect/http/HttpClient";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthSessionId,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   SPEECH_STREAM_PATH,
   SpeechStreamEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import { SpeechService, type SpeechStream } from "./SpeechService.ts";
 import { runSpeechSocket, speechStreamRouteLayer } from "./stream.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";

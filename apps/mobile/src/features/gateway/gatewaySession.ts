@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 /**
  * A sign-in gateway (skofo: Authelia on t3.skofo.ca) redirects requests without its session to

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useRef } from "react";
 
 import { useOpenLinkedEnvironment, useUnopenedLinkedEnvironments } from "../state/linkedRelay";

@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  linkedEnvironmentRelayPath,
-  type PeerLinkSummary,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { linkedEnvironmentRelayPath, type PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectPairing } from "../connection/onboarding";
 import { isElectron } from "../env";

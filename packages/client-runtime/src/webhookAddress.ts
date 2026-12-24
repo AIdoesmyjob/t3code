@@ -1,4 +1,4 @@
-import type { ScheduledTaskWebhookEndpoint } from "@t3tools/contracts";
+import type { ScheduledTaskWebhookEndpoint } from "@t3tools/contracts/scheduledTask";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { resolveUnderBase } from "@t3tools/shared/basePath";
 import { mSource, msg } from "gt-i18n";

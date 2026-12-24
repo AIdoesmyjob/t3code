@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { SquareIcon, Volume2Icon } from "lucide-react";
 import { Button } from "~/components/ui/button";
