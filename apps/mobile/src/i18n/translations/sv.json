@@ -8008,5 +8008,13 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "bb2c2762d91bb487": "Parkopplingskod för länkade miljöer",
+  "2df509a65b64dab9": "Anslut den här telefonen till datorerna som är länkade här med en parkopplingskod från den här miljön.",
+  "0befadb3099faf26": "Koppla från länkade miljöer",
+  "1611480df10baf87": "Anslut länkade miljöer",
+  "41833b0e77b1f5a1": "Den här telefonen",
+  "d96509587d8219de": "Det gick inte att koppla från länkade miljöer. Försök igen.",
+  "e8e374030158bf9f": "Stoppa uppläsning",
+  "b1c4e85ffa5ac8fa": "Det gick inte att logga in. Kontrollera parkopplingskoden och inloggningen till gatewayen."
 }

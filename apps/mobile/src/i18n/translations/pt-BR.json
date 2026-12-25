@@ -8212,5 +8212,13 @@
   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
+  "bb2c2762d91bb487": "Código de pareamento dos ambientes vinculados",
+  "2df509a65b64dab9": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
+  "0befadb3099faf26": "Desconectar ambientes vinculados",
+  "1611480df10baf87": "Conectar ambientes vinculados",
+  "41833b0e77b1f5a1": "Este telefone",
+  "d96509587d8219de": "Não foi possível desconectar os ambientes vinculados. Tente novamente.",
+  "e8e374030158bf9f": "Parar leitura em voz alta",
+  "b1c4e85ffa5ac8fa": "Não foi possível entrar. Verifique o código de pareamento e o acesso ao gateway."
 }

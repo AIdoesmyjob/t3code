@@ -7756,5 +7756,13 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "bb2c2762d91bb487": "Linked environments pairing code",
+  "2df509a65b64dab9": "Connect this phone to the machines linked here with a pairing code from this environment.",
+  "0befadb3099faf26": "Disconnect linked environments",
+  "1611480df10baf87": "Connect linked environments",
+  "41833b0e77b1f5a1": "This phone",
+  "d96509587d8219de": "Could not disconnect linked environments. Try again.",
+  "e8e374030158bf9f": "Stop reading aloud",
+  "b1c4e85ffa5ac8fa": "Could not sign in. Check the pairing code and gateway sign-in."
 }
