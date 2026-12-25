@@ -1,4 +1,4 @@
-import { constVoid } from "effect/Function";
+import * as Function from "effect/Function";
 import type { CDPSession } from "playwright-core";
 import { rawAsset } from "../rawAsset.ts";
 
@@ -88,7 +88,7 @@ async function fetchLocalAsset(
   });
   const declaredLength = Number(response.headers.get("content-length") ?? "0");
   if (declaredLength > MAX_PROXIED_BYTES) {
-    await response.body?.cancel().catch(constVoid);
+    await response.body?.cancel().catch(Function.constVoid);
     return null;
   }
   const body = Buffer.from(await response.arrayBuffer());
@@ -246,7 +246,7 @@ export async function installPdfDocumentNavigation(
     const handle =
       atRequestStage && localAssets !== undefined ? routeLocalAsset : commitPdfDocument;
     void handle(event).catch(() =>
-      cdp.send("Fetch.continueRequest", { requestId: event.requestId }).catch(constVoid),
+      cdp.send("Fetch.continueRequest", { requestId: event.requestId }).catch(Function.constVoid),
     );
   });
   await cdp.send("Fetch.enable", {

@@ -1,19 +1,21 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthRelayWriteScope,
   AuthTerminalOperateScope,
-  type ExecutionEnvironmentDescriptor,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { type ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";

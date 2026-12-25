@@ -1,4 +1,5 @@
-import { linkedEnvironmentRelayPath, type EnvironmentId } from "@t3tools/contracts";
+import { linkedEnvironmentRelayPath } from "@t3tools/contracts/peerLink";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export function linkedRelayRoot(base: string): string | null {
   try {

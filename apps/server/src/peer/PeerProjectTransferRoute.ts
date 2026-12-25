@@ -1,16 +1,18 @@
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import {
-  managedCapabilityDenial,
   PEER_PROJECT_EXPORT_PATH,
   PEER_PROJECT_IMPORT_PATH,
   PeerProjectImportResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/peerLink";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import { expandHomePath } from "../os-jank.ts";
