@@ -53,7 +53,7 @@ export function startQuestionImagePreparation(key: string, waitingForSelection =
       const rejected =
         target === key
           ? scope.append(result.attachments, addition)
-          : appendUnsentQuestionAttachments(target, result.attachments, { addition });
+          : appendUnsentQuestionAttachments(target, result.attachments, false, addition);
       return { error: result.error, rejected };
     },
     finish: () => {
@@ -75,17 +75,16 @@ export function resolveQuestionImagePreparations(key: string, threadKey: string 
 export function appendUnsentQuestionAttachments(
   threadKey: string,
   attachments: Parameters<typeof appendComposerDraftAttachments>[1],
-  options?: Pick<
-    NonNullable<Parameters<typeof appendComposerDraftAttachments>[2]>,
-    "addition" | "allOrNothing" | "uncapped"
-  >,
+  allOrNothing = false,
+  addition?: AttachmentAddition,
 ): number {
   const { text } = getComposerDraftSnapshot(threadKey);
   // Chips go after the draft's text, never over a selection the user left in it.
   return appendComposerDraftAttachments(threadKey, attachments, {
     appendReference: true,
     insertion: { text, start: text.length, end: text.length },
-    ...options,
+    allOrNothing,
+    ...(addition ? { addition } : {}),
   });
 }
 
@@ -96,8 +95,7 @@ export function appendUnsentQuestionAttachments(
 export function moveQuestionAttachmentsToThread(key: string, threadKey: string): boolean {
   const { attachments } = getComposerDraftSnapshot(key);
   if (attachments.length === 0) return true;
-  if (appendUnsentQuestionAttachments(threadKey, attachments, { allOrNothing: true }) > 0)
-    return false;
+  if (appendUnsentQuestionAttachments(threadKey, attachments, true) > 0) return false;
   clearComposerDraft(key);
   return true;
 }

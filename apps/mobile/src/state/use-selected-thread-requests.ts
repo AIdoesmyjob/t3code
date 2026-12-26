@@ -178,8 +178,7 @@ function returnUnsentAnswersToThreadDraft(
   const attachments = Object.entries(drafts).flatMap(([key, draft]) =>
     otherRequestKeys.has(key) ? [] : draft.attachments,
   );
-  // Whatever the caps rejected here would be deleted.
-  appendUnsentQuestionAttachments(threadKey, attachments, { uncapped: true });
+  appendUnsentQuestionAttachments(threadKey, attachments);
 }
 
 // Resolution can come from anywhere: another device, an interrupt, the turn
