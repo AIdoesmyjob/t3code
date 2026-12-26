@@ -219,7 +219,9 @@
     "./threadFindBlockTags": "./src/threadFindBlockTags.ts",
     "./assistantInsights": "./src/assistantInsights.ts",
     "./hostRequest": "./src/hostRequest.ts",
-    "./turnFoldReplies": "./src/turnFoldReplies.ts"
+    "./turnFoldReplies": "./src/turnFoldReplies.ts",
+    "./basePath": "./src/basePath.ts",
+    "./skofoSpeech": "./src/skofoSpeech.ts"
   },
   "dependencies": {
     "@noble/curves": "catalog:",

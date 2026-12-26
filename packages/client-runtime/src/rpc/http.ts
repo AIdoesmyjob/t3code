@@ -22,6 +22,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import { urlUnderBase } from "@t3tools/shared/basePath";
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
 
@@ -122,13 +123,8 @@ export const layerRemoteHttpClient = (
     HttpObservability.layer,
   );
 
-const remoteApiBaseUrl = (httpBaseUrl: string): string => {
-  const url = new URL(httpBaseUrl);
-  url.pathname = "/";
-  url.search = "";
-  url.hash = "";
-  return url.toString();
-};
+// Keeps the base path: a linked environment's API sits under its relay prefix.
+const remoteApiBaseUrl = (httpBaseUrl: string): string => urlUnderBase(httpBaseUrl, "/").toString();
 
 export const makeEnvironmentHttpApiClient = (httpBaseUrl: string) =>
   HttpApiClient.make(EnvironmentHttpApi, {
@@ -144,7 +140,7 @@ const buildGroupClient = <Group extends EnvironmentHttpApiGroup>(
 ) => HttpApiClient.group(EnvironmentHttpApi, { httpClient, group, baseUrl });
 
 // Building either compiles a codec per endpoint, which on a phone costs more than the request.
-// Both are reused per origin: the API registers no client middleware, so the context a group
+// Both are reused per base URL: the API registers no client middleware, so the context a group
 // client captures when built is never read.
 const groupClients = new WeakMap<HttpClient.HttpClient, Map<string, unknown>>();
 const urlBuilders = new Map<string, HttpApiClient.UrlBuilder<typeof EnvironmentHttpApi>>();

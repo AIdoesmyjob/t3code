@@ -6,6 +6,16 @@ import * as Story from "../testkit/story/Story.ts";
 const { Auth, Connection, Onboarding } = Story;
 
 describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
+  it.effect("keeps the linked relay path and leaves peer authentication to the relay", () => {
+    const peer = Story.Host.define("env-linked", {
+      httpBaseUrl: "https://studio.example.test",
+      label: "Linked machine",
+    });
+    return Story.make({ name: "linked-relay-pairing", hosts: [peer] })(
+      Onboarding.expectLinkedRelay(peer),
+    );
+  });
+
   it.effect(
     "negotiates DPoP pairing with restricted scopes, adds multi-route LAN pairing, and normalizes bearer URL updates",
     () => {

@@ -8296,5 +8296,13 @@
   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
+  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
+  "bb2c2762d91bb487": "Code de jumelage des environnements liés",
+  "2df509a65b64dab9": "Connectez ce téléphone aux machines liées ici avec un code de jumelage de cet environnement.",
+  "0befadb3099faf26": "Déconnecter les environnements liés",
+  "1611480df10baf87": "Connecter les environnements liés",
+  "41833b0e77b1f5a1": "Ce téléphone",
+  "d96509587d8219de": "Impossible de déconnecter les environnements liés. Réessayez.",
+  "e8e374030158bf9f": "Arrêter la lecture à voix haute",
+  "b1c4e85ffa5ac8fa": "Connexion impossible. Vérifiez le code de jumelage et la connexion à la passerelle."
 }

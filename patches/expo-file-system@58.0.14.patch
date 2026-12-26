@@ -1,0 +1,15 @@
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt b/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
+index 9225f49904389ad602d8f4aea421f66ea96bf298..fdc6a24511b701c6f55c468905843dd262c74adf 100644
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
+@@ -70,7 +70,9 @@ class UploadTaskResult : Record {
+  */
+ class FileSystemUploadTask : SharedObject() {
+   companion object {
+-    private val client = OkHttpClientProvider.createClientBuilder()
++    // skofo: start from createClient() so the app's OkHttpClientFactory (the sign-in gateway's
++    // cookie jar and redirect check) applies; createClientBuilder() skips the factory.
++    private val client = OkHttpClientProvider.createClient().newBuilder()
+       .connectTimeout(60, TimeUnit.SECONDS)
+       .readTimeout(60, TimeUnit.SECONDS)
+       .writeTimeout(60, TimeUnit.SECONDS)
