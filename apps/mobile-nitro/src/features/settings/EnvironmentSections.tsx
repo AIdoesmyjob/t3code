@@ -20,11 +20,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
-import {
-  refusedUpdateReason,
-  serverUpdateFailureText,
-  splitMoreInfoLink,
-} from "@t3tools/client-runtime/state/server";
+import { serverUpdateFailureText, splitMoreInfoLink } from "@t3tools/client-runtime/state/server";
 import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationReadScope,
@@ -308,10 +304,8 @@ export function ServerUpdateSection(props: {
           ? m(msg("You are up to date."))
           : m(msg`Version ${{ version: release.targetVersion }} is available.`);
 
-  const refusal =
-    release?.targetVersion != null ? refusedUpdateReason(config, release.targetVersion) : null;
   const failureMessage =
-    error ?? (state.status === "failed" ? serverUpdateFailureText(state, m) : refusal);
+    error ?? (state.status === "failed" ? serverUpdateFailureText(state, m) : null);
   const failure = failureMessage === null ? null : splitMoreInfoLink(failureMessage);
 
   return (
@@ -355,10 +349,7 @@ export function ServerUpdateSection(props: {
           onPress={() => void runCheck()}
         />
       )}
-      {release?.targetVersion != null &&
-      canUpdate &&
-      refusal === null &&
-      updatesDenial === undefined ? (
+      {release?.targetVersion != null && canUpdate && updatesDenial === undefined ? (
         <ConfirmRow
           icon="arrow.up.circle"
           title={
