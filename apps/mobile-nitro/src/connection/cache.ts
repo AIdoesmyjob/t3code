@@ -84,7 +84,6 @@ const THREAD_OPTIONAL_DATE_KEYS = [
   "pinnedAt",
   "autoSettleDisabledAt",
   "activeOrderAt",
-  "lastResultAt",
   "lastVisitedAt",
   "deletedAt",
 ] as const;
