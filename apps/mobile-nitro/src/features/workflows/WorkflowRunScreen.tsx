@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { askedAgo, workflowStartedAgo } from "@t3tools/client-runtime/relative-time";
+import {
+  askedAgo,
+  formatRelativeTimeSentence,
+  workflowStartedAgo,
+} from "@t3tools/client-runtime/relative-time";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
@@ -29,7 +33,6 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { RelativeTimeText } from "../../ui/RelativeTimeText.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -110,12 +113,9 @@ function QuestionCard(props: {
           <Text fontSize={12} fontWeight="medium" color={theme.warningForeground}>
             {m(msg({ context: "workflow run status: it waits on a person" })`Needs you`)}
           </Text>
-          <RelativeTimeText
-            timestamp={question.askedAt}
-            sentence={askedAgo}
-            fontSize={12}
-            color={theme.muted}
-          />
+          <Text fontSize={12} color={theme.muted}>
+            {formatRelativeTimeSentence(question.askedAt, askedAgo, m)}
+          </Text>
         </View>
       )}
       <Text fontSize={16} fontWeight="medium" color={theme.foreground}>
@@ -330,15 +330,15 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         </View>
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <WorkflowChip name={run.workflow} />
-          <RelativeTimeText
-            timestamp={run.startedAt}
-            sentence={workflowStartedAgo(run.workflow)}
+          <Text
             fontSize={12}
             color={theme.muted}
             numberOfLines={1}
             iosRenderer="label"
             layout={{ flexShrink: 1 }}
-          />
+          >
+            {formatRelativeTimeSentence(run.startedAt, workflowStartedAgo(run.workflow), m)}
+          </Text>
         </View>
         {run.subject === undefined ? null : (
           <Pressable

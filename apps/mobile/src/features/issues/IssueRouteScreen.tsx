@@ -36,7 +36,11 @@ import { ScreenContent } from "../../components/ui/ScreenContent";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { useComposerBottomInset } from "../../components/ComposerSurface";
 import { ANDROID_READING_MAX_WIDTH, CHAT_CONTENT_MAX_WIDTH } from "../../lib/layout";
-import { closedAgo, openedAgo } from "@t3tools/client-runtime/relative-time";
+import {
+  closedAgo,
+  formatCompactRelativeTime,
+  openedAgo,
+} from "@t3tools/client-runtime/relative-time";
 import { deriveBottomControlInsets, type NativeLayoutMetrics } from "../../lib/reserved-regions";
 import { NativeLayoutObserver } from "../../native/NativeLayoutObserver";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
@@ -361,6 +365,7 @@ function IssueCommentCard(props: {
   readonly canReact: boolean;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { comment } = props;
   return (
     <View
@@ -381,7 +386,7 @@ function IssueCommentCard(props: {
           </Text>
         ) : null}
         <Text className="text-2xs text-foreground-tertiary">
-          <RelativeTime timestamp={comment.createdAt} />
+          {formatCompactRelativeTime(comment.createdAt, messages)}
         </Text>
       </View>
       <PullRequestMarkdown markdown={comment.body} />
@@ -463,7 +468,7 @@ function IssueEventRow({
         )}
       </Text>
       <Text className="text-2xs text-foreground-tertiary">
-        <RelativeTime timestamp={event.createdAt} />
+        {formatCompactRelativeTime(event.createdAt, messages)}
       </Text>
     </View>
   );

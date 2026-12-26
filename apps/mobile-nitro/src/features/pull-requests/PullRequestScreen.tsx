@@ -175,6 +175,7 @@ type Rows = {
   header: {
     readonly pr: PullRequestHeaderIdentity;
     readonly section: Section;
+    readonly nowMs: number;
   };
   status: {
     readonly pr: PullRequestDetail;
@@ -197,10 +198,12 @@ type Rows = {
   eventComment: {
     readonly comment: PullRequestComment;
     readonly pr: PullRequestDetail;
+    readonly nowMs: number;
     readonly expanded: boolean;
   };
   eventDiscussion: {
     readonly thread: PullRequestConversationThread;
+    readonly nowMs: number;
   };
   eventCommit: {
     readonly commit: PullRequestCommit;
@@ -493,6 +496,7 @@ function EventCommentRow(props: Rows["eventComment"]) {
       params={overview.params}
       pr={props.pr}
       permissions={overview.permissions}
+      nowMs={props.nowMs}
       expanded={props.expanded}
       onToggleExpanded={toggleExpanded}
     />
@@ -502,7 +506,9 @@ function EventCommentRow(props: Rows["eventComment"]) {
 function EventDiscussionRow(props: Rows["eventDiscussion"]) {
   const overview = useContext(OverviewContext);
   if (overview === null) return null;
-  return <TimelineDiscussionRow thread={props.thread} params={overview.params} />;
+  return (
+    <TimelineDiscussionRow thread={props.thread} params={overview.params} nowMs={props.nowMs} />
+  );
 }
 
 function EventCommitRow(props: Rows["eventCommit"]) {
@@ -597,7 +603,9 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.settings?.environmentId === right.data.settings?.environmentId &&
     left.data.settings?.kind === right.data.settings?.kind,
   header: (left, right) =>
-    left.data.pr === right.data.pr && left.data.section === right.data.section,
+    left.data.pr === right.data.pr &&
+    left.data.section === right.data.section &&
+    left.data.nowMs === right.data.nowMs,
   status: (left, right) =>
     left.data.pr === right.data.pr && left.data.activity === right.data.activity,
   labels: (left, right) => left.data.pr === right.data.pr,
@@ -618,8 +626,10 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   eventComment: (left, right) =>
     left.data.comment === right.data.comment &&
     left.data.pr === right.data.pr &&
+    left.data.nowMs === right.data.nowMs &&
     left.data.expanded === right.data.expanded,
-  eventDiscussion: (left, right) => left.data.thread === right.data.thread,
+  eventDiscussion: (left, right) =>
+    left.data.thread === right.data.thread && left.data.nowMs === right.data.nowMs,
   eventCommit: (left, right) => left.data.commit === right.data.commit,
   note: (left, right) => left.data.message === right.data.message,
   guideNotice: (left, right) =>
@@ -654,7 +664,7 @@ function sameListItem<Key extends keyof Rows & string>(
 const renderers: ListRenderers<Rows> = {
   loading: ({ item }) => <PullRequestOverviewLoading summary={item.data.summary} />,
   message: ({ item }) => <PullRequestMessage {...item.data} />,
-  header: ({ item }) => <PullRequestHeader pr={item.data.pr} />,
+  header: ({ item }) => <PullRequestHeader pr={item.data.pr} nowMs={item.data.nowMs} />,
   status: ({ item }) => <PullRequestStatusCard pr={item.data.pr} activity={item.data.activity} />,
   labels: ({ item }) => <PullRequestLabels pr={item.data.pr} />,
   agent: ({ item }) => <AgentRow pr={item.data.pr} />,
@@ -926,6 +936,7 @@ export function PullRequestScreen() {
 
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
   useEffect(() => {
+    const nowMinuteMs = Math.floor(Date.now() / 60_000) * 60_000;
     const submit = (next: Array<ListItem<Rows>>) => {
       const changed =
         rows.itemCount !== next.length ||
@@ -1014,7 +1025,7 @@ export function PullRequestScreen() {
         ]);
       }
       const items: Array<ListItem<Rows>> = [
-        { type: "header", key: "header", data: { pr: identity, section } },
+        { type: "header", key: "header", data: { pr: identity, section, nowMs: nowMinuteMs } },
       ];
       if (detailError) {
         items.push({
@@ -1044,7 +1055,9 @@ export function PullRequestScreen() {
       return submit(items);
     }
 
-    const items: Array<ListItem<Rows>> = [{ type: "header", key: "header", data: { pr, section } }];
+    const items: Array<ListItem<Rows>> = [
+      { type: "header", key: "header", data: { pr, section, nowMs: nowMinuteMs } },
+    ];
     if (section === "overview") {
       if (stackState.stack !== null)
         items.push({
@@ -1090,6 +1103,7 @@ export function PullRequestScreen() {
             data: {
               comment: event.comment,
               pr,
+              nowMs: nowMinuteMs,
               expanded: expanded.has(`comment:${event.comment.id}`),
             },
           });
@@ -1097,7 +1111,7 @@ export function PullRequestScreen() {
           items.push({
             type: "eventDiscussion",
             key: event.key,
-            data: { thread: event.thread },
+            data: { thread: event.thread, nowMs: nowMinuteMs },
           });
         } else {
           items.push({

@@ -21,7 +21,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { isGitLabApprovalWithdrawal } from "@t3tools/client-runtime/pull-request-activity-filter";
 import { orderByTime } from "@t3tools/client-runtime/time-order";
-import { RelativeTime } from "../../components/RelativeTime";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
@@ -164,7 +164,7 @@ function TimelineComment({
           </Text>
         </View>
         <Text className="text-2xs text-foreground-tertiary">
-          <RelativeTime timestamp={comment.createdAt} />
+          {formatCompactRelativeTime(comment.createdAt, messages)}
         </Text>
       </View>
       {comment.path ? (
@@ -251,7 +251,7 @@ export function pullRequestTimelineRows(
             </Text>
             {thread.comments[0] ? (
               <Text className="text-2xs text-foreground-tertiary">
-                <RelativeTime timestamp={thread.comments[0].createdAt} />
+                {formatCompactRelativeTime(thread.comments[0].createdAt, resolve)}
               </Text>
             ) : null}
           </View>
