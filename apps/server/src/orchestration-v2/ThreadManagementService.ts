@@ -56,7 +56,10 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
 } from "@t3tools/provider-core/server/subagentProjection";
-import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  derivePendingBackgroundWork,
+  turnItemUpdateCanEndBackgroundWork,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestUnheldRun, runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { threadTranscriptHeader } from "@t3tools/shared/threadTranscript";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -1949,12 +1952,15 @@ const make = Effect.gen(function* () {
           }),
         );
     });
+    // Work that ends by itself can still owe a follow-up turn, which archiving now would drop.
+    // Stop drops those, so only after it does an ended item leave nothing to wait for.
+    let stopRequested = false;
     yield* Stream.fromEffect(tryAction).pipe(
       Stream.concat(
         Stream.mergeAll(
           // Background work can end without another run, and nothing else archives the thread later.
           (input.action === "archive"
-            ? (["run.updated", "provider-thread.updated"] as const)
+            ? (["run.updated", "provider-thread.updated", "turn-item.updated"] as const)
             : (["run.updated"] as const)
           ).map((eventType) =>
             orchestrator.streamStoredEventsFrom({
@@ -1964,7 +1970,14 @@ const make = Effect.gen(function* () {
             }),
           ),
           { concurrency: "unbounded" },
-        ).pipe(Stream.mapEffect(() => tryAction)),
+        ).pipe(
+          Stream.filter(({ event }) => {
+            if (event.type !== "turn-item.updated") return true;
+            if (event.payload.type === "run_interrupt_request") stopRequested = true;
+            return stopRequested && turnItemUpdateCanEndBackgroundWork(event.payload);
+          }),
+          Stream.mapEffect(() => tryAction),
+        ),
       ),
       Stream.filter((done) => done),
       Stream.runHead,
@@ -2044,14 +2057,32 @@ const make = Effect.gen(function* () {
         },
       } as const;
     }
+    const requestStop = (
+      run: OrchestrationV2Run,
+      command: Parameters<typeof orchestrator.dispatch>[0],
+    ) =>
+      orchestrator.dispatch(command).pipe(
+        Effect.map((dispatch) => ({ type: "interrupt_requested", run, dispatch }) as const),
+        Effect.catchTags({
+          // The run can end between the read above and the dispatch, which then refuses it.
+          OrchestratorDispatchError: Effect.fnUntraced(function* (error) {
+            const { runs } = yield* getProjectThreadRecords(input, ["runs"], { runIds: [run.id] });
+            const current = runs.find((candidate) => candidate.id === run.id);
+            if (current === undefined || !isTerminalRunStatus(current.status)) return yield* error;
+            return {
+              type: "already_terminal",
+              run: { ...current, status: current.status },
+            } as const;
+          }),
+        }),
+      );
     if (explicitRun?.status === "queued") {
-      const dispatch = yield* orchestrator.dispatch({
+      return yield* requestStop(explicitRun, {
         type: "queued-run.cancel",
         commandId: input.commandId,
         threadId: input.threadId,
         runId: explicitRun.id,
       });
-      return { type: "interrupt_requested", run: explicitRun, dispatch } as const;
     }
     const interruptibleRun = latestActiveRun(target);
     if (interruptibleRun === undefined) {
@@ -2069,7 +2100,7 @@ const make = Effect.gen(function* () {
         runId: explicitRun.id,
       });
     }
-    const dispatch = yield* orchestrator.dispatch({
+    return yield* requestStop(interruptibleRun, {
       type: "run.interrupt",
       commandId: input.commandId,
       threadId: input.threadId,
@@ -2077,7 +2108,6 @@ const make = Effect.gen(function* () {
       ...(input.reason === undefined ? {} : { reason: input.reason }),
       ...(input.stoppedBy === undefined ? {} : { stoppedBy: input.stoppedBy }),
     });
-    return { type: "interrupt_requested", run: interruptibleRun, dispatch } as const;
   });
 
   const forceStopThread: ThreadManagementServiceShape["forceStopThread"] = Effect.fn(
