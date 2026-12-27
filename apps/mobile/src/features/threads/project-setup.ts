@@ -348,7 +348,7 @@ export async function setUpProject(input: SetupInput): Promise<ProjectSetupResul
     return await untilDisconnected(runSetup(input), {
       isConnected: () => machines.every(isConnected),
       // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
-      message: `Lost the connection to ${target.label}. Check there whether the project arrived.`,
+      message: `Lost the connection to ${target.label}. Check there whether the project and its env files arrived.`,
     });
   } finally {
     const remaining = new Map(appAtomRegistry.get(projectSetupsAtom));
