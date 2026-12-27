@@ -1,11 +1,9 @@
 const { withMainApplication } = require("expo/config-plugins");
 
-// React Native 0.88 can lose track of a view that is flattened right after it mounts while its
-// preallocation is still queued. The next removal throws "Unable to find parentView for tag" and
-// React Native stops every surface: the app goes blank until it is restarted
-// (react/react-native#60018). 0.89.0 has the fix; remove this plugin with that upgrade.
-// loadReactNative has already installed the stable overrides, so replace them with the same
-// defaults plus this flag. React Native reads the flag for each view, after this point.
+// React Native 0.88 can lose a view flattened while its preallocation is queued; removing it later
+// stops every surface and blanks the app (react/react-native#60018). Remove with the 0.89 upgrade.
+// This keeps the stable overrides loadReactNative installed and adds the flag, which React Native
+// reads for each view after this point.
 const OVERRIDE = `
     ReactNativeFeatureFlags.dangerouslyForceOverride(
       object : ReactNativeNewArchitectureFeatureFlagsDefaults() {
