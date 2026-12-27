@@ -16,7 +16,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
-import { useNavigation } from "@react-navigation/native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 
 import { useRef, useState, type ReactNode } from "react";
@@ -45,6 +45,13 @@ import { setPendingConnectionError } from "../../state/use-remote-environment-re
 
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { useServerConfigs } from "../../state/entities";
+import {
+  getCloneDirectoryName,
+  projectSubdirectory,
+} from "@t3tools/client-runtime/operations/projects";
+import { projectRemoteUrl, type ProjectSetupTarget } from "./project-setup-targets";
+import { setUpProject, useProjectSetupTargets } from "./project-setup";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
   ConnectionDiagnosisDetails,
@@ -203,14 +210,152 @@ function PickerSurface(props: { readonly children: ReactNode }) {
   );
 }
 
+/* oxlint-disable t3code/no-untranslated-copy -- Skofo fork copy, English only */
+/** Machines without the project; picking one puts it there, then moves the draft over. */
+function ProjectSetupRows(props: {
+  readonly disabled: boolean;
+  readonly settingUp: ProjectSetupTarget | null;
+  readonly onSettingUp: (target: ProjectSetupTarget | null) => void;
+}) {
+  const { settingUp, onSettingUp } = props;
+  const flow = useNewTaskFlow();
+  const navigation = useNavigation();
+  const messages = useMessages();
+  const configs = useServerConfigs();
+  const project = flow.selectedProject;
+  const available = useProjectSetupTargets(project, flow.environments);
+  // The machine has the project as soon as its clone starts; its row stays until the clone is done.
+  const targets =
+    settingUp && !available.some((target) => target.environmentId === settingUp.environmentId)
+      ? [settingUp, ...available]
+      : available;
+  if (project === null || targets.length === 0) return null;
+
+  const start = async (target: ProjectSetupTarget) => {
+    const startedFrom = flow.getSelectedProjectKey();
+    onSettingUp(target);
+    // Another project picked, or this screen left, while the machine worked: leave the draft alone.
+    const stillWanted = () =>
+      navigation.isFocused() && flow.getSelectedProjectKey() === startedFrom;
+    try {
+      const result = await setUpProject(project, target, configs);
+      if (stillWanted()) {
+        flow.setProject(result.project);
+        navigation.goBack();
+      }
+      if (result.skipped.length > 0) {
+        Dialog.alert(
+          `${project.title} is on ${target.label}, but some files were not copied`,
+          result.skipped.slice(0, 10).join("\n"),
+        );
+      }
+    } catch (cause) {
+      const remoteUrl = projectRemoteUrl(project);
+      Dialog.alert(
+        `Could not set up ${project.title} on ${target.label}`,
+        errorDisplayMessage(cause, messages) ?? "An error occurred.",
+        remoteUrl && stillWanted()
+          ? [
+              { text: "Close", style: "cancel" },
+              {
+                text: "Choose folder",
+                onPress: () =>
+                  navigation.dispatch(
+                    StackActions.push("AddProjectDestination", {
+                      environmentId: target.environmentId,
+                      remoteUrl,
+                      repositoryTitle: project.title,
+                      repositoryName: getCloneDirectoryName(remoteUrl),
+                      subdirectory: projectSubdirectory(
+                        project.repositoryIdentity?.rootPath,
+                        project.workspaceRoot,
+                      ),
+                    }),
+                  ),
+              },
+            ]
+          : undefined,
+      );
+    }
+    onSettingUp(null);
+  };
+
+  return (
+    <View className="gap-2">
+      <Text className="px-1 text-xs font-t3-bold text-foreground-muted">SET UP ON</Text>
+      <PickerSurface>
+        {targets.map((target, index) => {
+          const busy = settingUp?.environmentId === target.environmentId;
+          const detail =
+            target.copyHostId === null
+              ? busy
+                ? "Cloning the project…"
+                : "Clones the project there first"
+              : busy
+                ? "Copying the project folder…"
+                : "Copies the project folder there first";
+          return (
+            <Pressable
+              key={target.environmentId}
+              accessibilityRole="button"
+              accessibilityLabel={`Set up on ${target.label}, ${detail}`}
+              accessibilityState={{ busy, disabled: props.disabled || settingUp !== null }}
+              disabled={props.disabled || settingUp !== null}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                if (target.copyHostId === null) {
+                  void start(target);
+                  return;
+                }
+                // The folder can be any size, and one tap would send all of it.
+                void Dialog.confirm({
+                  title: `Copy ${project.title} to ${target.label}?`,
+                  message: `This project has no git remote, so everything in ${project.workspaceRoot} is copied. Later changes do not sync.`,
+                  confirmText: "Copy",
+                  onConfirm: () => void start(target),
+                });
+              }}
+              className={cn(
+                "min-h-16 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle",
+                index < targets.length - 1 && "border-b border-border-subtle",
+                settingUp !== null && !busy && "opacity-45",
+              )}
+            >
+              <EnvironmentMachineSymbol
+                kind={resolveEnvironmentMachineKind(configs.get(target.environmentId) ?? null)}
+                size={20}
+                tintColorClassName="accent-icon-muted"
+              />
+              <View className="min-w-0 flex-1 gap-1">
+                <Text className="text-base font-t3-medium text-foreground" numberOfLines={1}>
+                  {target.label}
+                </Text>
+                <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+                  {detail}
+                </Text>
+              </View>
+              {busy ? <AppActivityIndicator colorClassName="accent-icon-muted" /> : null}
+            </Pressable>
+          );
+        })}
+      </PickerSurface>
+    </View>
+  );
+}
+/* oxlint-enable t3code/no-untranslated-copy */
+
 export function NewTaskEnvironmentPickerRouteScreen() {
   const gt = useGT();
   const flow = useNewTaskFlow();
   const { onSetEnvironmentPinned } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const pinnedEnvironments = flow.environments.filter((environment) => environment.isPinned);
-  const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
+  const [settingUp, setSettingUp] = useState<ProjectSetupTarget | null>(null);
+  const readyEnvironments = flow.environments.filter(
+    (environment) => environment.environmentId !== settingUp?.environmentId,
+  );
+  const pinnedEnvironments = readyEnvironments.filter((environment) => environment.isPinned);
+  const otherEnvironments = readyEnvironments.filter((environment) => !environment.isPinned);
   const renderRows = (environments: typeof flow.environments) => (
     <PickerSurface>
       {environments.map((environment, index) => (
@@ -270,7 +415,14 @@ export function NewTaskEnvironmentPickerRouteScreen() {
               ) : null}
             </>
           ) : (
-            renderRows(flow.environments)
+            renderRows(readyEnvironments)
+          )}
+          {flow.isScratchDraft ? null : (
+            <ProjectSetupRows
+              disabled={flow.switchingToEnvironmentId !== null}
+              settingUp={settingUp}
+              onSettingUp={setSettingUp}
+            />
           )}
         </ScrollView>
       </ScreenContent>
