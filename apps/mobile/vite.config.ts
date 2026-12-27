@@ -6,6 +6,7 @@ import "vite-plus/test/config";
 import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.ts";
 
 const reactTests = [
+  "src/features/connection/MobileLinkedEnvironments.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",

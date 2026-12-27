@@ -19,6 +19,7 @@ import {
 } from "@t3tools/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { isHostPath, isWindowsDrivePath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { stripSpokenTagsForDisplay } from "@t3tools/shared/skofoSpeech";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -2625,7 +2626,7 @@ function getFinishedMarkdownElements(
 }
 
 function ChatMarkdown({
-  text,
+  text: rawText,
   tree,
   className,
   inline = false,
@@ -2636,6 +2637,9 @@ function ChatMarkdown({
   speechOffsets = false,
   ...props
 }: ChatMarkdownProps) {
+  const text = tree
+    ? rawText
+    : stripSpokenTagsForDisplay(rawText, { isStreaming: props.isStreaming === true });
   const { isStreaming, streamingId } = props;
   // Merging the blocks at completion would clear the reader's selection and reset code wrapping.
   const [streamedId, setStreamedId] = useState(isStreaming ? streamingId : undefined);
