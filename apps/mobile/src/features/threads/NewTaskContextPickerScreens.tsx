@@ -212,14 +212,18 @@ function PickerSurface(props: { readonly children: ReactNode }) {
 
 /* oxlint-disable t3code/no-untranslated-copy -- Skofo fork copy, English only */
 /** Machines without the project; picking one puts it there, then moves the draft over. */
-function ProjectSetupRows(props: { readonly disabled: boolean }) {
+function ProjectSetupRows(props: {
+  readonly disabled: boolean;
+  readonly settingUp: ProjectSetupTarget | null;
+  readonly onSettingUp: (target: ProjectSetupTarget | null) => void;
+}) {
+  const { settingUp, onSettingUp } = props;
   const flow = useNewTaskFlow();
   const navigation = useNavigation();
   const messages = useMessages();
   const configs = useServerConfigs();
   const project = flow.selectedProject;
   const available = useProjectSetupTargets(project, flow.environments);
-  const [settingUp, setSettingUp] = useState<ProjectSetupTarget | null>(null);
   // The machine has the project as soon as its clone starts; its row stays until the clone is done.
   const targets =
     settingUp && !available.some((target) => target.environmentId === settingUp.environmentId)
@@ -229,7 +233,7 @@ function ProjectSetupRows(props: { readonly disabled: boolean }) {
 
   const start = async (target: ProjectSetupTarget) => {
     const startedFrom = flow.getSelectedProjectKey();
-    setSettingUp(target);
+    onSettingUp(target);
     // Another project picked, or this screen left, while the machine worked: leave the draft alone.
     const stillWanted = () =>
       navigation.isFocused() && flow.getSelectedProjectKey() === startedFrom;
@@ -273,7 +277,7 @@ function ProjectSetupRows(props: { readonly disabled: boolean }) {
           : undefined,
       );
     }
-    setSettingUp(null);
+    onSettingUp(null);
   };
 
   return (
@@ -346,8 +350,12 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   const { onSetEnvironmentPinned } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const pinnedEnvironments = flow.environments.filter((environment) => environment.isPinned);
-  const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
+  const [settingUp, setSettingUp] = useState<ProjectSetupTarget | null>(null);
+  const readyEnvironments = flow.environments.filter(
+    (environment) => environment.environmentId !== settingUp?.environmentId,
+  );
+  const pinnedEnvironments = readyEnvironments.filter((environment) => environment.isPinned);
+  const otherEnvironments = readyEnvironments.filter((environment) => !environment.isPinned);
   const renderRows = (environments: typeof flow.environments) => (
     <PickerSurface>
       {environments.map((environment, index) => (
@@ -407,10 +415,14 @@ export function NewTaskEnvironmentPickerRouteScreen() {
               ) : null}
             </>
           ) : (
-            renderRows(flow.environments)
+            renderRows(readyEnvironments)
           )}
           {flow.isScratchDraft ? null : (
-            <ProjectSetupRows disabled={flow.switchingToEnvironmentId !== null} />
+            <ProjectSetupRows
+              disabled={flow.switchingToEnvironmentId !== null}
+              settingUp={settingUp}
+              onSettingUp={setSettingUp}
+            />
           )}
         </ScrollView>
       </ScreenContent>
