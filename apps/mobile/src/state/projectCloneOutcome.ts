@@ -5,19 +5,14 @@ import type * as AsyncResult from "effect/reactivity/AsyncResult";
 type CloneList = AsyncResult.AsyncResult<ReadonlyArray<ProjectCloneSnapshot>, unknown>;
 
 /**
- * Builds a reader for the clone subscription that returns the finished clone, null once it is
- * gone or the subscription failed, and undefined while there is nothing to report yet. Every
- * value of a live subscription is marked `waiting`, so only a new list tells fresh from stale.
+ * Undefined while the clone runs or nothing new arrived, the clone once it ended, null once it is
+ * no longer listed: the server drops finished clones after 30 seconds, so null can mean success.
+ * An open subscription is always `waiting`; only a list other than `cached` is fresh.
  */
-export function projectCloneOutcome(projectId: ProjectId, cached: CloneList) {
-  const stale = cached._tag === "Success" ? cached.value : null;
-  let seen = false;
-  return (result: CloneList): ProjectCloneSnapshot | null | undefined => {
-    if (result._tag === "Failure") return result.waiting || result === cached ? undefined : null;
-    if (result._tag !== "Success" || result.value === stale) return undefined;
-    const clone = result.value.find((candidate) => candidate.projectId === projectId);
-    if (clone === undefined) return seen ? null : undefined;
-    seen = true;
-    return clone.phase === "running" ? undefined : clone;
-  };
+export function projectCloneOutcome(projectId: ProjectId, cached: CloneList, result: CloneList) {
+  if (result._tag === "Failure") return result.waiting || result === cached ? undefined : null;
+  if (result._tag !== "Success") return undefined;
+  if (cached._tag === "Success" && result.value === cached.value) return undefined;
+  const clone = result.value.find((candidate) => candidate.projectId === projectId) ?? null;
+  return clone?.phase === "running" ? undefined : clone;
 }
