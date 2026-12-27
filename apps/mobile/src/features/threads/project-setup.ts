@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
+  type AtomCommand,
   executeAtomQuery,
   runAtomCommand,
   squashAtomCommandFailure,
@@ -118,18 +119,31 @@ function commandError(result: Parameters<typeof squashAtomCommandFailure>[0]): E
 const isConnected = (environmentId: EnvironmentId) =>
   appAtomRegistry.get(environmentConnectedAtom(environmentId));
 
+/** Runs a command unless the setup was given up; one still waiting for its machine is dropped. */
+async function runSetupStep<W, A, E>(
+  signal: AbortSignal,
+  command: AtomCommand<W, A, E>,
+  input: W,
+  label: string,
+) {
+  if (signal.aborted) throw new Error("The setup was given up.");
+  return runAtomCommand(appAtomRegistry, command, input, { label, reportFailure: false, signal });
+}
+
 /** The name of the folder the project gets on another machine. */
 export function projectSetupFolder(
   project: EnvironmentProject,
   target: ProjectSetupTarget,
   configs: ReadonlyMap<EnvironmentId, ServerConfig>,
 ): string {
-  return target.copyHostId === null
-    ? getCloneDirectoryPath(
-        projectRemoteUrl(project),
-        configs.get(target.environmentId)?.settings.ghqCloneLayout === true,
-      )
-    : (project.workspaceRoot.split(/[/\\]/).findLast((part) => part.length > 0) ?? "project");
+  const folder =
+    target.copyHostId === null
+      ? getCloneDirectoryPath(
+          projectRemoteUrl(project),
+          configs.get(target.environmentId)?.settings.ghqCloneLayout === true,
+        )
+      : project.workspaceRoot.split(/[/\\]/).findLast((part) => part.length > 0);
+  return folder || "project";
 }
 
 function setupPath({ project, target, configs, folderSuffix }: SetupInput): string {
@@ -139,7 +153,7 @@ function setupPath({ project, target, configs, folderSuffix }: SetupInput): stri
   );
 }
 
-async function listEnvFiles(project: EnvironmentProject, canSearch: boolean) {
+async function listEnvFiles(project: EnvironmentProject, canSearch: boolean, signal: AbortSignal) {
   // The listing is capped; searching by name keeps other ignored files from crowding these out.
   const lists = await Promise.all(
     (canSearch ? [".env", ".dev.vars"] : [undefined]).map((query) =>
@@ -149,7 +163,7 @@ async function listEnvFiles(project: EnvironmentProject, canSearch: boolean) {
           environmentId: project.environmentId,
           input: { cwd: project.workspaceRoot, ...(query ? { query } : {}) },
         }),
-        { label: "List files to copy", reportFailure: false, refresh: true },
+        { label: "List files to copy", reportFailure: false, refresh: true, signal },
       ),
     ),
   );
@@ -170,9 +184,14 @@ async function listEnvFiles(project: EnvironmentProject, canSearch: boolean) {
 type EnvFile = { readonly path: string; readonly contents: string };
 
 /** Reads the source's env files. A file or list it cannot read is reported, never fatal. */
-async function readEnvFiles(project: EnvironmentProject, canSearch: boolean, base64: boolean) {
+async function readEnvFiles(
+  project: EnvironmentProject,
+  canSearch: boolean,
+  base64: boolean,
+  signal: AbortSignal,
+) {
   const skipped: Array<string> = [];
-  const { files, truncated } = await listEnvFiles(project, canSearch);
+  const { files, truncated } = await listEnvFiles(project, canSearch, signal);
   if (truncated) skipped.push("Some env files may be missing: the project has too many to list.");
   const read = await Promise.all(
     files.map(async ([path, byteLength]): Promise<EnvFile | null> => {
@@ -190,7 +209,7 @@ async function readEnvFiles(project: EnvironmentProject, canSearch: boolean, bas
             ...(base64 ? { encoding: "base64" as const } : {}),
           },
         }),
-        { label: "Read file to copy", reportFailure: false, refresh: true },
+        { label: "Read file to copy", reportFailure: false, refresh: true, signal },
       );
       if (result._tag === "Success" && !result.value.truncated) {
         return { path, contents: result.value.contents };
@@ -202,32 +221,41 @@ async function readEnvFiles(project: EnvironmentProject, canSearch: boolean, bas
   return { files: read.filter((file) => file !== null), skipped };
 }
 
-async function cloneProject(input: SetupInput) {
+async function cloneProject(input: SetupInput, signal: AbortSignal) {
   const { project, target, configs } = input;
   const remoteUrl = projectRemoteUrl(project);
   const source = configs.get(project.environmentId)?.environment.capabilities;
   const base64 =
     source?.base64FileTransfer === true &&
     configs.get(target.environmentId)?.environment.capabilities.base64FileTransfer === true;
+  const reachable = isConnected(project.environmentId);
   const { files, skipped } =
-    source?.ignoredFileListing === true && isConnected(project.environmentId)
-      ? await untilDisconnected(readEnvFiles(project, source.ignoredFileSearch === true, base64), {
-          isConnected: () => isConnected(project.environmentId),
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
-          message: "it disconnected",
-        }).catch((cause: unknown) => ({
+    source?.ignoredFileListing === true && reachable
+      ? await untilDisconnected(
+          (reading) => readEnvFiles(project, source.ignoredFileSearch === true, base64, reading),
+          {
+            isConnected: () => isConnected(project.environmentId),
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+            message: "it disconnected",
+          },
+        ).catch((cause: unknown) => ({
           files: [],
           skipped: [
             `Env files could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,
           ],
         }))
-      : { files: [], skipped: ["Env files were not copied: the source machine is unavailable."] };
+      : {
+          files: [],
+          skipped: [
+            `Env files were not copied: the source machine ${reachable ? "runs a T3 version that cannot list them" : "is unavailable"}.`,
+          ],
+        };
   const subdirectory = projectSubdirectory(
     project.repositoryIdentity?.rootPath,
     project.workspaceRoot,
   );
-  const started = await runAtomCommand(
-    appAtomRegistry,
+  const started = await runSetupStep(
+    signal,
     sourceControlEnvironment.startProjectClone,
     {
       environmentId: target.environmentId,
@@ -240,18 +268,18 @@ async function cloneProject(input: SetupInput) {
         ...(subdirectory ? { subdirectory } : {}),
       },
     },
-    { label: "Set up project", reportFailure: false },
+    "Set up project",
   );
   if (started._tag === "Failure") throw commandError(started);
   const { projectId, cwd } = started.value;
-  const clone = await waitForStartedClone(target.environmentId, started.value);
+  const clone = await waitForStartedClone(target.environmentId, started.value, signal);
   if (!clone.done) {
     throw new Error(clone.error ?? `The clone on ${target.label} did not finish.`);
   }
   for (const { path, contents } of files) {
     const write = (root: string, relativePath: string) =>
-      runAtomCommand(
-        appAtomRegistry,
+      runSetupStep(
+        signal,
         projectEnvironment.writeFile,
         {
           environmentId: target.environmentId,
@@ -262,7 +290,7 @@ async function cloneProject(input: SetupInput) {
             ...(base64 ? { encoding: "base64" as const } : {}),
           },
         },
-        { label: "Copy file to machine", reportFailure: false },
+        "Copy file to machine",
       );
     let written = await write(subdirectory ? `${cwd}/${subdirectory}` : cwd, path);
     // The project stays at the repository root when the clone lacks the subdirectory.
@@ -274,10 +302,14 @@ async function cloneProject(input: SetupInput) {
   return { projectId, skipped };
 }
 
-async function copyProjectFolder(input: SetupInput, copyHostId: EnvironmentId) {
+async function copyProjectFolder(
+  input: SetupInput,
+  copyHostId: EnvironmentId,
+  signal: AbortSignal,
+) {
   const { project, target } = input;
-  const copied = await runAtomCommand(
-    appAtomRegistry,
+  const copied = await runSetupStep(
+    signal,
     peerLinkEnvironment.copyProject,
     {
       environmentId: copyHostId,
@@ -288,12 +320,12 @@ async function copyProjectFolder(input: SetupInput, copyHostId: EnvironmentId) {
         targetPath: setupPath(input),
       },
     },
-    { label: "Copy project to machine", reportFailure: false },
+    "Copy project to machine",
   );
   if (copied._tag === "Failure") throw commandError(copied);
   const projectId = ProjectId.make(uuidv4());
-  const created = await runAtomCommand(
-    appAtomRegistry,
+  const created = await runSetupStep(
+    signal,
     projectEnvironment.create,
     {
       environmentId: target.environmentId,
@@ -305,18 +337,18 @@ async function copyProjectFolder(input: SetupInput, copyHostId: EnvironmentId) {
         defaultModelSelection: null,
       },
     },
-    { label: "Add copied project", reportFailure: false },
+    "Add copied project",
   );
   if (created._tag === "Failure") throw commandError(created);
   return { projectId, skipped: copied.value.skipped };
 }
 
-async function runSetup(input: SetupInput): Promise<ProjectSetupResult> {
+async function runSetup(input: SetupInput, signal: AbortSignal): Promise<ProjectSetupResult> {
   const { target } = input;
   const { projectId, skipped } =
     target.copyHostId === null
-      ? await cloneProject(input)
-      : await copyProjectFolder(input, target.copyHostId);
+      ? await cloneProject(input, signal)
+      : await copyProjectFolder(input, target.copyHostId, signal);
   // The draft resolves its project from the client store, so wait for the create event.
   const project = await waitForProject({ environmentId: target.environmentId, projectId }, 15_000);
   if (project === null) {
@@ -345,10 +377,10 @@ export async function setUpProject(input: SetupInput): Promise<ProjectSetupResul
   appAtomRegistry.set(projectSetupsAtom, new Map(setups).set(key, target));
   const machines = [target.environmentId, ...(target.copyHostId ? [target.copyHostId] : [])];
   try {
-    return await untilDisconnected(runSetup(input), {
+    return await untilDisconnected((signal) => runSetup(input, signal), {
       isConnected: () => machines.every(isConnected),
       // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
-      message: `Lost the connection to ${target.label}. Check there whether the project and its env files arrived.`,
+      message: `The connection was lost during setup. Check on ${target.label} whether the project and its env files arrived.`,
     });
   } finally {
     const remaining = new Map(appAtomRegistry.get(projectSetupsAtom));

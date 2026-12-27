@@ -226,17 +226,17 @@ function warnSkippedFiles(project: string, machine: string, skipped: ReadonlyArr
 function showSetupFailure(failure: {
   readonly title: string;
   readonly message: string | null | undefined;
-  readonly retryFolder: string;
-  readonly onRetry: () => void;
+  /** Null once the picker is gone: a retry could not update the draft. */
+  readonly retry: { readonly folder: string; readonly run: () => void } | null;
 }) {
   const message = failure.message ?? "An error occurred.";
   Dialog.alert(
     failure.title,
     message,
-    /already exists/i.test(message)
+    failure.retry !== null && /already exists/i.test(message)
       ? [
           { text: "Close", style: "cancel" },
-          { text: `Use ${failure.retryFolder}`, onPress: failure.onRetry },
+          { text: `Use ${failure.retry.folder}`, onPress: failure.retry.run },
         ]
       : undefined,
   );
@@ -281,10 +281,9 @@ function ProjectSetupRows(props: {
       showSetupFailure({
         title: `Could not set up ${project.title} on ${target.label}`,
         message: errorDisplayMessage(cause, messages),
-        retryFolder: `${folder}-${attempt + 1}`,
-        onRetry: () => {
-          if (stillWanted()) void start(target, attempt + 1);
-        },
+        retry: stillWanted()
+          ? { folder: `${folder}-${attempt + 1}`, run: () => void start(target, attempt + 1) }
+          : null,
       });
     }
   };
