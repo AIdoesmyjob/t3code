@@ -14,22 +14,19 @@ const live = (...clones: ReadonlyArray<ProjectCloneSnapshot>) =>
   AsyncResult.success(clones, { waiting: true });
 
 it("finishes on a value from an open subscription", () => {
-  const outcome = projectCloneOutcome(projectId, AsyncResult.initial());
-  expect(outcome(live())).toBeUndefined();
-  expect(outcome(live(clone("running")))).toBeUndefined();
-  expect(outcome(live(clone("done")))?.phase).toBe("done");
+  const cached = AsyncResult.initial(true);
+  expect(projectCloneOutcome(projectId, cached, cached)).toBeUndefined();
+  expect(projectCloneOutcome(projectId, cached, live(clone("running")))).toBeUndefined();
+  expect(projectCloneOutcome(projectId, cached, live(clone("done")))?.phase).toBe("done");
 });
 
 it("ignores the list cached before the clone started", () => {
   const cached = live(clone("failed"));
-  const outcome = projectCloneOutcome(projectId, cached);
-  expect(outcome(cached)).toBeUndefined();
-  expect(outcome(AsyncResult.waitingFrom(Option.some(cached)))).toBeUndefined();
-  expect(outcome(live(clone("failed")))?.phase).toBe("failed");
+  const refreshing = AsyncResult.waitingFrom(Option.some(cached));
+  expect(projectCloneOutcome(projectId, cached, refreshing)).toBeUndefined();
 });
 
-it("reports a clone that was removed", () => {
-  const outcome = projectCloneOutcome(projectId, AsyncResult.initial());
-  outcome(live(clone("running")));
-  expect(outcome(live())).toBeNull();
+it("ends when a fresh list no longer has the clone", () => {
+  expect(projectCloneOutcome(projectId, AsyncResult.initial(true), live())).toBeNull();
+  expect(projectCloneOutcome(projectId, live(), live())).toBeNull();
 });

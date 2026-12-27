@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
@@ -10,6 +11,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { projectCloneOutcome } from "./projectCloneOutcome";
 import { serverEnvironment } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
+import { vcsEnvironment } from "./vcs";
 
 /** pending means the clone stream has not loaded; treating it as absent would briefly enable Start. */
 export type ProjectCloneState = ProjectCloneSnapshot | "pending" | null;
@@ -51,25 +53,41 @@ export function useProjectClone(ref: ScopedProjectRef | null): ProjectCloneState
   return useAtomValue(ref === null ? EMPTY_CLONE_ATOM : projectCloneAtom(scopedProjectKey(ref)));
 }
 
-export function waitForHandoffClone(environmentId: EnvironmentId, projectId: ProjectId) {
+/** Resolves once a clone this device started has ended, with git's error when it failed. */
+export async function waitForStartedClone(
+  environmentId: EnvironmentId,
+  { projectId, cwd }: { readonly projectId: ProjectId; readonly cwd: string },
+): Promise<{ readonly done: boolean; readonly error: string | null }> {
   const atom = sourceControlEnvironment.projectClones({ environmentId, input: {} });
-  return new Promise<ProjectCloneSnapshot | null>((resolve) => {
+  const clone = await new Promise<ProjectCloneSnapshot | null>((resolve) => {
     let unsubscribe: (() => void) | undefined;
     let settled = false;
-    const read = () => appAtomRegistry.get(atom);
     // The start reply follows server registration, but the cached stream value can predate it.
-    const outcome = projectCloneOutcome(projectId, read());
+    const cached = appAtomRegistry.get(atom);
     appAtomRegistry.refresh(atom);
-    const check = (result: ReturnType<typeof read>) => {
+    const check = (result: typeof cached) => {
       if (settled) return;
-      const clone = outcome(result);
-      if (clone === undefined) return;
+      const ended = projectCloneOutcome(projectId, cached, result);
+      if (ended === undefined) return;
       settled = true;
       unsubscribe?.();
-      resolve(clone);
+      resolve(ended);
     };
     unsubscribe = appAtomRegistry.subscribe(atom, check);
     if (settled) unsubscribe();
-    else check(read());
+    else check(appAtomRegistry.get(atom));
   });
+  if (clone !== null) return { done: clone.phase === "done", error: clone.error };
+  // It ended while this device was away. Git writes the branches once everything has arrived.
+  const branches = await executeAtomQuery(
+    appAtomRegistry,
+    vcsEnvironment.listRefs({ environmentId, input: { cwd, limit: 1 } }),
+    { label: "Check cloned project", reportFailure: false, refresh: true },
+  );
+  const done =
+    branches._tag === "Success" &&
+    branches.value.isRepo &&
+    branches.value.isAtRepositoryRoot !== false &&
+    branches.value.totalCount > 0;
+  return { done, error: null };
 }

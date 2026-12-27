@@ -16,7 +16,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
-import { StackActions, useNavigation } from "@react-navigation/native";
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 
 import { useRef, useState, type ReactNode } from "react";
@@ -31,6 +32,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
+import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
@@ -46,12 +48,13 @@ import { setPendingConnectionError } from "../../state/use-remote-environment-re
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useServerConfigs } from "../../state/entities";
+import type { ProjectSetupTarget } from "./project-setup-targets";
 import {
-  getCloneDirectoryName,
-  projectSubdirectory,
-} from "@t3tools/client-runtime/operations/projects";
-import { projectRemoteUrl, type ProjectSetupTarget } from "./project-setup-targets";
-import { setUpProject, useProjectSetupTargets } from "./project-setup";
+  projectSetupFolder,
+  projectSetupsAtom,
+  setUpProject,
+  useProjectSetupTargets,
+} from "./project-setup";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
   ConnectionDiagnosisDetails,
@@ -211,13 +214,40 @@ function PickerSurface(props: { readonly children: ReactNode }) {
 }
 
 /* oxlint-disable t3code/no-untranslated-copy -- Skofo fork copy, English only */
+function warnSkippedFiles(project: string, machine: string, skipped: ReadonlyArray<string>) {
+  if (skipped.length === 0) return;
+  const more = skipped.length - 10;
+  Dialog.alert(
+    `${project} is on ${machine}, but some files were not copied`,
+    [...skipped.slice(0, 10), ...(more > 0 ? [`and ${more} more`] : [])].join("\n"),
+  );
+}
+
+function showSetupFailure(failure: {
+  readonly title: string;
+  readonly message: string | null | undefined;
+  readonly retryFolder: string;
+  readonly onRetry: () => void;
+}) {
+  const message = failure.message ?? "An error occurred.";
+  Dialog.alert(
+    failure.title,
+    message,
+    /already exists/i.test(message)
+      ? [
+          { text: "Close", style: "cancel" },
+          { text: `Use ${failure.retryFolder}`, onPress: failure.onRetry },
+        ]
+      : undefined,
+  );
+}
+
 /** Machines without the project; picking one puts it there, then moves the draft over. */
 function ProjectSetupRows(props: {
   readonly disabled: boolean;
   readonly settingUp: ProjectSetupTarget | null;
-  readonly onSettingUp: (target: ProjectSetupTarget | null) => void;
 }) {
-  const { settingUp, onSettingUp } = props;
+  const { settingUp } = props;
   const flow = useNewTaskFlow();
   const navigation = useNavigation();
   const messages = useMessages();
@@ -229,55 +259,34 @@ function ProjectSetupRows(props: {
     settingUp && !available.some((target) => target.environmentId === settingUp.environmentId)
       ? [settingUp, ...available]
       : available;
+  const lastTapAt = useRef(0);
   if (project === null || targets.length === 0) return null;
 
-  const start = async (target: ProjectSetupTarget) => {
+  const start = async (target: ProjectSetupTarget, attempt = 1) => {
     const startedFrom = flow.getSelectedProjectKey();
-    onSettingUp(target);
     // Another project picked, or this screen left, while the machine worked: leave the draft alone.
     const stillWanted = () =>
       navigation.isFocused() && flow.getSelectedProjectKey() === startedFrom;
+    const folderSuffix = attempt === 1 ? "" : `-${attempt}`;
     try {
-      const result = await setUpProject(project, target, configs);
+      const result = await setUpProject({ project, target, configs, folderSuffix });
+      if (result === null) return;
       if (stillWanted()) {
         flow.setProject(result.project);
         navigation.goBack();
       }
-      if (result.skipped.length > 0) {
-        Dialog.alert(
-          `${project.title} is on ${target.label}, but some files were not copied`,
-          result.skipped.slice(0, 10).join("\n"),
-        );
-      }
+      warnSkippedFiles(project.title, target.label, result.skipped);
     } catch (cause) {
-      const remoteUrl = projectRemoteUrl(project);
-      Dialog.alert(
-        `Could not set up ${project.title} on ${target.label}`,
-        errorDisplayMessage(cause, messages) ?? "An error occurred.",
-        remoteUrl && stillWanted()
-          ? [
-              { text: "Close", style: "cancel" },
-              {
-                text: "Choose folder",
-                onPress: () =>
-                  navigation.dispatch(
-                    StackActions.push("AddProjectDestination", {
-                      environmentId: target.environmentId,
-                      remoteUrl,
-                      repositoryTitle: project.title,
-                      repositoryName: getCloneDirectoryName(remoteUrl),
-                      subdirectory: projectSubdirectory(
-                        project.repositoryIdentity?.rootPath,
-                        project.workspaceRoot,
-                      ),
-                    }),
-                  ),
-              },
-            ]
-          : undefined,
-      );
+      const folder = projectSetupFolder(project, target, configs).split("/").at(-1);
+      showSetupFailure({
+        title: `Could not set up ${project.title} on ${target.label}`,
+        message: errorDisplayMessage(cause, messages),
+        retryFolder: `${folder}-${attempt + 1}`,
+        onRetry: () => {
+          if (stillWanted()) void start(target, attempt + 1);
+        },
+      });
     }
-    onSettingUp(null);
   };
 
   return (
@@ -290,7 +299,7 @@ function ProjectSetupRows(props: {
             target.copyHostId === null
               ? busy
                 ? "Cloning the project…"
-                : "Clones the project there first"
+                : "Clones the project there first, with its .env files"
               : busy
                 ? "Copying the project folder…"
                 : "Copies the project folder there first";
@@ -302,6 +311,9 @@ function ProjectSetupRows(props: {
               accessibilityState={{ busy, disabled: props.disabled || settingUp !== null }}
               disabled={props.disabled || settingUp !== null}
               onPress={() => {
+                // The confirmation opens a moment after the tap; a double tap would open two.
+                if (Date.now() - lastTapAt.current < 1_000) return;
+                lastTapAt.current = Date.now();
                 void Haptics.selectionAsync();
                 if (target.copyHostId === null) {
                   void start(target);
@@ -350,7 +362,11 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   const { onSetEnvironmentPinned } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const [settingUp, setSettingUp] = useState<ProjectSetupTarget | null>(null);
+  const setups = useAtomValue(projectSetupsAtom);
+  const settingUp =
+    (flow.selectedProject &&
+      setups.get(scopedProjectKey(flow.selectedProject.environmentId, flow.selectedProject.id))) ??
+    null;
   const readyEnvironments = flow.environments.filter(
     (environment) => environment.environmentId !== settingUp?.environmentId,
   );
@@ -364,7 +380,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           environmentId={environment.environmentId}
           pinned={environment.isPinned}
           isLast={index === environments.length - 1}
-          disabled={flow.switchingToEnvironmentId !== null}
+          disabled={flow.switchingToEnvironmentId !== null || settingUp !== null}
           onPress={() => {
             void Haptics.selectionAsync();
             void flow.switchEnvironment(environment.environmentId).then((switched) => {
@@ -421,7 +437,6 @@ export function NewTaskEnvironmentPickerRouteScreen() {
             <ProjectSetupRows
               disabled={flow.switchingToEnvironmentId !== null}
               settingUp={settingUp}
-              onSettingUp={setSettingUp}
             />
           )}
         </ScrollView>

@@ -19,18 +19,23 @@ import {
 import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useServerConfigs, waitForProject } from "../../state/entities";
 import { peerLinkEnvironment } from "../../state/peerLinks";
-import { waitForHandoffClone } from "../../state/projectClones";
+import { waitForStartedClone } from "../../state/projectClones";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { sourceControlEnvironment } from "../../state/sourceControl";
-import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
+import {
+  environmentConnectedAtom,
+  useRemoteConnectionStatus,
+} from "../../state/use-remote-environment-registry";
+import { untilDisconnected } from "./project-setup-connection";
 import {
   projectRemoteUrl,
   type ProjectSetupTarget,
@@ -93,8 +98,16 @@ export function useProjectSetupTargets(
 
 export interface ProjectSetupResult {
   readonly project: EnvironmentProject;
-  /** Files or links that did not make it across, for a warning. */
+  /** What did not make it across, for a warning. */
   readonly skipped: ReadonlyArray<string>;
+}
+
+interface SetupInput {
+  readonly project: EnvironmentProject;
+  readonly target: ProjectSetupTarget;
+  readonly configs: ReadonlyMap<EnvironmentId, ServerConfig>;
+  /** Added to the folder name when the usual one is taken. */
+  readonly folderSuffix: string;
 }
 
 function commandError(result: Parameters<typeof squashAtomCommandFailure>[0]): Error {
@@ -102,23 +115,72 @@ function commandError(result: Parameters<typeof squashAtomCommandFailure>[0]): E
   return error instanceof Error ? error : new Error(String(error));
 }
 
-async function readDefaultIgnoredFiles(project: EnvironmentProject, base64: boolean) {
-  const listed = await executeAtomQuery(
-    appAtomRegistry,
-    projectEnvironment.listIgnoredFiles({
-      environmentId: project.environmentId,
-      input: { cwd: project.workspaceRoot },
-    }),
-    { label: "List files to copy", reportFailure: false, refresh: true },
+const isConnected = (environmentId: EnvironmentId) =>
+  appAtomRegistry.get(environmentConnectedAtom(environmentId));
+
+/** The name of the folder the project gets on another machine. */
+export function projectSetupFolder(
+  project: EnvironmentProject,
+  target: ProjectSetupTarget,
+  configs: ReadonlyMap<EnvironmentId, ServerConfig>,
+): string {
+  return target.copyHostId === null
+    ? getCloneDirectoryPath(
+        projectRemoteUrl(project),
+        configs.get(target.environmentId)?.settings.ghqCloneLayout === true,
+      )
+    : (project.workspaceRoot.split(/[/\\]/).findLast((part) => part.length > 0) ?? "project");
+}
+
+function setupPath({ project, target, configs, folderSuffix }: SetupInput): string {
+  return getCloneDestinationPath(
+    getAddProjectInitialQuery(configs.get(target.environmentId)?.settings.addProjectBaseDirectory),
+    `${projectSetupFolder(project, target, configs)}${folderSuffix}`,
   );
-  if (listed._tag === "Failure") throw commandError(listed);
-  const paths = listed.value.files.filter(({ path }) =>
-    DEFAULT_COPIED_FILE_NAME.test(path.split("/").at(-1) ?? path),
+}
+
+async function listEnvFiles(project: EnvironmentProject, canSearch: boolean) {
+  // The listing is capped; searching by name keeps other ignored files from crowding these out.
+  const lists = await Promise.all(
+    (canSearch ? [".env", ".dev.vars"] : [undefined]).map((query) =>
+      executeAtomQuery(
+        appAtomRegistry,
+        projectEnvironment.listIgnoredFiles({
+          environmentId: project.environmentId,
+          input: { cwd: project.workspaceRoot, ...(query ? { query } : {}) },
+        }),
+        { label: "List files to copy", reportFailure: false, refresh: true },
+      ),
+    ),
   );
-  return Promise.all(
-    paths.map(async ({ path, byteLength }) => {
-      if (byteLength > COPYABLE_FILE_MAX_BYTES) return { path, contents: null };
-      const read = await executeAtomQuery(
+  const files = new Map<string, number>();
+  let truncated = false;
+  for (const listed of lists) {
+    if (listed._tag === "Failure") throw commandError(listed);
+    truncated ||= listed.value.truncated;
+    for (const { path, byteLength } of listed.value.files) {
+      if (DEFAULT_COPIED_FILE_NAME.test(path.split("/").at(-1) ?? path)) {
+        files.set(path, byteLength);
+      }
+    }
+  }
+  return { files: [...files], truncated };
+}
+
+type EnvFile = { readonly path: string; readonly contents: string };
+
+/** Reads the source's env files. A file or list it cannot read is reported, never fatal. */
+async function readEnvFiles(project: EnvironmentProject, canSearch: boolean, base64: boolean) {
+  const skipped: Array<string> = [];
+  const { files, truncated } = await listEnvFiles(project, canSearch);
+  if (truncated) skipped.push("Some env files may be missing: the project has too many to list.");
+  const read = await Promise.all(
+    files.map(async ([path, byteLength]): Promise<EnvFile | null> => {
+      if (byteLength > COPYABLE_FILE_MAX_BYTES) {
+        skipped.push(`${path}: larger than 1 MB`);
+        return null;
+      }
+      const result = await executeAtomQuery(
         appAtomRegistry,
         projectEnvironment.readFile({
           environmentId: project.environmentId,
@@ -130,30 +192,36 @@ async function readDefaultIgnoredFiles(project: EnvironmentProject, base64: bool
         }),
         { label: "Read file to copy", reportFailure: false, refresh: true },
       );
-      return {
-        path,
-        contents: read._tag === "Failure" || read.value.truncated ? null : read.value.contents,
-      };
+      if (result._tag === "Success" && !result.value.truncated) {
+        return { path, contents: result.value.contents };
+      }
+      skipped.push(`${path}: could not be read`);
+      return null;
     }),
   );
+  return { files: read.filter((file) => file !== null), skipped };
 }
 
-async function cloneProject(
-  project: EnvironmentProject,
-  target: ProjectSetupTarget,
-  remoteUrl: string,
-  configs: ReadonlyMap<EnvironmentId, ServerConfig>,
-) {
-  const sourceCapabilities = configs.get(project.environmentId)?.environment.capabilities;
-  const targetConfig = configs.get(target.environmentId);
+async function cloneProject(input: SetupInput) {
+  const { project, target, configs } = input;
+  const remoteUrl = projectRemoteUrl(project);
+  const source = configs.get(project.environmentId)?.environment.capabilities;
   const base64 =
-    sourceCapabilities?.base64FileTransfer === true &&
-    targetConfig?.environment.capabilities.base64FileTransfer === true;
-  // Read first, so an unreadable source fails before anything is made on the target.
-  const files =
-    sourceCapabilities?.ignoredFileListing === true
-      ? await readDefaultIgnoredFiles(project, base64)
-      : [];
+    source?.base64FileTransfer === true &&
+    configs.get(target.environmentId)?.environment.capabilities.base64FileTransfer === true;
+  const { files, skipped } =
+    source?.ignoredFileListing === true && isConnected(project.environmentId)
+      ? await untilDisconnected(readEnvFiles(project, source.ignoredFileSearch === true, base64), {
+          isConnected: () => isConnected(project.environmentId),
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+          message: "it disconnected",
+        }).catch((cause: unknown) => ({
+          files: [],
+          skipped: [
+            `Env files could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,
+          ],
+        }))
+      : { files: [], skipped: ["Env files were not copied: the source machine is unavailable."] };
   const subdirectory = projectSubdirectory(
     project.repositoryIdentity?.rootPath,
     project.workspaceRoot,
@@ -168,10 +236,7 @@ async function cloneProject(
         title: project.title,
         createdAt: new Date().toISOString(),
         remoteUrl,
-        destinationPath: getCloneDestinationPath(
-          getAddProjectInitialQuery(targetConfig?.settings.addProjectBaseDirectory),
-          getCloneDirectoryPath(remoteUrl, targetConfig?.settings.ghqCloneLayout === true),
-        ),
+        destinationPath: setupPath(input),
         ...(subdirectory ? { subdirectory } : {}),
       },
     },
@@ -179,42 +244,38 @@ async function cloneProject(
   );
   if (started._tag === "Failure") throw commandError(started);
   const { projectId, cwd } = started.value;
-  const clone = await waitForHandoffClone(target.environmentId, projectId);
-  if (clone?.phase !== "done") {
-    throw new Error(clone?.error ?? `The clone on ${target.label} did not finish.`);
+  const clone = await waitForStartedClone(target.environmentId, started.value);
+  if (!clone.done) {
+    throw new Error(clone.error ?? `The clone on ${target.label} did not finish.`);
   }
-  const skipped: Array<string> = [];
   for (const { path, contents } of files) {
-    const written =
-      contents === null
-        ? null
-        : await runAtomCommand(
-            appAtomRegistry,
-            projectEnvironment.writeFile,
-            {
-              environmentId: target.environmentId,
-              input: {
-                cwd: subdirectory ? `${cwd}/${subdirectory}` : cwd,
-                relativePath: path,
-                contents,
-                ...(base64 ? { encoding: "base64" as const } : {}),
-              },
-            },
-            { label: "Copy file to machine", reportFailure: false },
-          );
-    if (written?._tag !== "Success") skipped.push(path);
+    const write = (root: string, relativePath: string) =>
+      runAtomCommand(
+        appAtomRegistry,
+        projectEnvironment.writeFile,
+        {
+          environmentId: target.environmentId,
+          input: {
+            cwd: root,
+            relativePath,
+            contents,
+            ...(base64 ? { encoding: "base64" as const } : {}),
+          },
+        },
+        { label: "Copy file to machine", reportFailure: false },
+      );
+    let written = await write(subdirectory ? `${cwd}/${subdirectory}` : cwd, path);
+    // The project stays at the repository root when the clone lacks the subdirectory.
+    if (written._tag === "Failure" && subdirectory) {
+      written = await write(cwd, `${subdirectory}/${path}`);
+    }
+    if (written._tag === "Failure") skipped.push(`${path}: could not be written`);
   }
   return { projectId, skipped };
 }
 
-async function copyProjectFolder(
-  project: EnvironmentProject,
-  target: ProjectSetupTarget,
-  copyHostId: EnvironmentId,
-  configs: ReadonlyMap<EnvironmentId, ServerConfig>,
-) {
-  const folder =
-    project.workspaceRoot.split(/[/\\]/).findLast((part) => part.length > 0) ?? "project";
+async function copyProjectFolder(input: SetupInput, copyHostId: EnvironmentId) {
+  const { project, target } = input;
   const copied = await runAtomCommand(
     appAtomRegistry,
     peerLinkEnvironment.copyProject,
@@ -224,12 +285,7 @@ async function copyProjectFolder(
         sourceEnvironmentId: project.environmentId,
         sourcePath: project.workspaceRoot,
         targetEnvironmentId: target.environmentId,
-        targetPath: getCloneDestinationPath(
-          getAddProjectInitialQuery(
-            configs.get(target.environmentId)?.settings.addProjectBaseDirectory,
-          ),
-          folder,
-        ),
+        targetPath: setupPath(input),
       },
     },
     { label: "Copy project to machine", reportFailure: false },
@@ -255,32 +311,48 @@ async function copyProjectFolder(
   return { projectId, skipped: copied.value.skipped };
 }
 
-// Outlives the picker, so leaving it and tapping the machine again joins the running setup.
-const running = new Map<string, Promise<ProjectSetupResult>>();
+async function runSetup(input: SetupInput): Promise<ProjectSetupResult> {
+  const { target } = input;
+  const { projectId, skipped } =
+    target.copyHostId === null
+      ? await cloneProject(input)
+      : await copyProjectFolder(input, target.copyHostId);
+  // The draft resolves its project from the client store, so wait for the create event.
+  const project = await waitForProject({ environmentId: target.environmentId, projectId }, 15_000);
+  if (project === null) {
+    throw new Error(
+      `The project is on ${target.label} but has not reached this device yet. It will appear in the project list shortly.`,
+    );
+  }
+  return { project, skipped };
+}
 
-/** Puts the project on `target` and resolves once it is ready to start a task in. */
-export function setUpProject(
-  project: EnvironmentProject,
-  target: ProjectSetupTarget,
-  configs: ReadonlyMap<EnvironmentId, ServerConfig>,
-): Promise<ProjectSetupResult> {
-  const key = `${scopedProjectKey(project.environmentId, project.id)}>${target.environmentId}`;
-  const current = running.get(key);
-  if (current) return current;
-  const setup = (async () => {
-    const { projectId, skipped } =
-      target.copyHostId === null
-        ? await cloneProject(project, target, projectRemoteUrl(project), configs)
-        : await copyProjectFolder(project, target, target.copyHostId, configs);
-    // The draft resolves its project from the client store, so wait for the create event.
-    const ready = await waitForProject({ environmentId: target.environmentId, projectId }, 15_000);
-    if (ready === null) {
-      throw new Error(
-        `The project is on ${target.label} but has not reached this device yet. It will appear in the project list shortly.`,
-      );
-    }
-    return { project: ready, skipped };
-  })().finally(() => running.delete(key));
-  running.set(key, setup);
-  return setup;
+/** The machine each project is being set up on, by scoped project key. Outlives the picker. */
+export const projectSetupsAtom = Atom.make<ReadonlyMap<string, ProjectSetupTarget>>(new Map()).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:project-setups"),
+);
+
+/**
+ * Puts the project on `target` and resolves once it is ready to start a task in, or with null
+ * when the project is already being set up somewhere.
+ */
+export async function setUpProject(input: SetupInput): Promise<ProjectSetupResult | null> {
+  const { project, target } = input;
+  const key = scopedProjectKey(project.environmentId, project.id);
+  const setups = appAtomRegistry.get(projectSetupsAtom);
+  if (setups.has(key)) return null;
+  appAtomRegistry.set(projectSetupsAtom, new Map(setups).set(key, target));
+  const machines = [target.environmentId, ...(target.copyHostId ? [target.copyHostId] : [])];
+  try {
+    return await untilDisconnected(runSetup(input), {
+      isConnected: () => machines.every(isConnected),
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Skofo fork copy, English only
+      message: `Lost the connection to ${target.label}. Check there whether the project arrived.`,
+    });
+  } finally {
+    const remaining = new Map(appAtomRegistry.get(projectSetupsAtom));
+    remaining.delete(key);
+    appAtomRegistry.set(projectSetupsAtom, remaining);
+  }
 }
