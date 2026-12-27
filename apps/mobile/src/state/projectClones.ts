@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@t3tools/client-runtime/environment";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
@@ -79,10 +79,12 @@ export async function waitForStartedClone(
   });
   if (clone !== null) return { done: clone.phase === "done", error: clone.error };
   // It ended while this device was away. Git writes the branches once everything has arrived.
-  const branches = await executeAtomQuery(
+  // `listRefs` is a live list that never settles, so ask once.
+  const branches = await runAtomCommand(
     appAtomRegistry,
-    vcsEnvironment.listRefs({ environmentId, input: { cwd, limit: 1 } }),
-    { label: "Check cloned project", reportFailure: false, refresh: true },
+    vcsEnvironment.readRefs,
+    { environmentId, input: { cwd, limit: 1 } },
+    { label: "Check cloned project", reportFailure: false },
   );
   const done =
     branches._tag === "Success" &&
