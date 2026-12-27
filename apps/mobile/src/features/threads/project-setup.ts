@@ -30,11 +30,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { sourceControlEnvironment } from "../../state/sourceControl";
-import {
-  useRemoteConnectionStatus,
-  useSavedRemoteConnections,
-} from "../../state/use-remote-environment-registry";
-import { linkedRelayRoot } from "../connection/mobileLinkedRelay";
+import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import {
   projectRemoteUrl,
   type ProjectSetupTarget,
@@ -53,7 +49,6 @@ export function useProjectSetupTargets(
   hosts: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
 ): ReadonlyArray<ProjectSetupTarget> {
   const { connectedEnvironments } = useRemoteConnectionStatus();
-  const { savedConnectionsById } = useSavedRemoteConnections();
   const configs = useServerConfigs();
   const canClone = useEnvironmentsWithScope(connectedEnvironments, AuthSourceControlWriteScope);
   const canCreate = useEnvironmentsWithScope(connectedEnvironments, AuthOrchestrationOperateScope);
@@ -73,19 +68,15 @@ export function useProjectSetupTargets(
       copiesFolders:
         configs.get(environmentId)?.environment.capabilities.linkedProjectCopy === true,
     }));
-  // Only the machine this app signs in to directly holds the links the copy goes through.
+  // Relayed machines never grant access management, so this is the one holding their links.
   const copyHostId =
     project !== null && projectRemoteUrl(project) === ""
-      ? (machines.find(({ environmentId, copiesFolders }) => {
-          const saved = savedConnectionsById[environmentId];
-          return (
+      ? (machines.find(
+          ({ environmentId, copiesFolders }) =>
             copiesFolders &&
             canCopy.has(environmentId) &&
-            saved !== undefined &&
-            linkedRelayRoot(saved.httpBaseUrl) !== null &&
-            offersLinkedEnvironments(configs.get(environmentId))
-          );
-        })?.environmentId ?? null)
+            offersLinkedEnvironments(configs.get(environmentId)),
+        )?.environmentId ?? null)
       : null;
   const links = useEnvironmentQuery(
     copyHostId === null ? null : peerLinkEnvironment.list({ environmentId: copyHostId, input: {} }),
