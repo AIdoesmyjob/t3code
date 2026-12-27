@@ -7,6 +7,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./atom-registry";
+import { projectCloneOutcome } from "./projectCloneOutcome";
 import { serverEnvironment } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
 
@@ -57,18 +58,15 @@ export function waitForHandoffClone(environmentId: EnvironmentId, projectId: Pro
     let settled = false;
     const read = () => appAtomRegistry.get(atom);
     // The start reply follows server registration, but the cached stream value can predate it.
-    const cached = read();
+    const outcome = projectCloneOutcome(projectId, read());
     appAtomRegistry.refresh(atom);
     const check = (result: ReturnType<typeof read>) => {
-      if (settled || result === cached || result.waiting || result._tag === "Initial") return;
-      const clone =
-        result._tag === "Success"
-          ? result.value.find((candidate) => candidate.projectId === projectId)
-          : undefined;
-      if (clone?.phase === "running") return;
+      if (settled) return;
+      const clone = outcome(result);
+      if (clone === undefined) return;
       settled = true;
       unsubscribe?.();
-      resolve(clone ?? null);
+      resolve(clone);
     };
     unsubscribe = appAtomRegistry.subscribe(atom, check);
     if (settled) unsubscribe();

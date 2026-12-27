@@ -218,13 +218,18 @@ function ProjectSetupRows(props: { readonly disabled: boolean }) {
   const messages = useMessages();
   const configs = useServerConfigs();
   const project = flow.selectedProject;
-  const targets = useProjectSetupTargets(project, flow.environments);
-  const [settingUp, setSettingUp] = useState<EnvironmentId | null>(null);
+  const available = useProjectSetupTargets(project, flow.environments);
+  const [settingUp, setSettingUp] = useState<ProjectSetupTarget | null>(null);
+  // The machine has the project as soon as its clone starts; its row stays until the clone is done.
+  const targets =
+    settingUp && !available.some((target) => target.environmentId === settingUp.environmentId)
+      ? [settingUp, ...available]
+      : available;
   if (project === null || targets.length === 0) return null;
 
   const start = async (target: ProjectSetupTarget) => {
     const startedFrom = flow.getSelectedProjectKey();
-    setSettingUp(target.environmentId);
+    setSettingUp(target);
     // Another project picked, or this screen left, while the machine worked: leave the draft alone.
     const stillWanted = () =>
       navigation.isFocused() && flow.getSelectedProjectKey() === startedFrom;
@@ -276,15 +281,15 @@ function ProjectSetupRows(props: { readonly disabled: boolean }) {
       <Text className="px-1 text-xs font-t3-bold text-foreground-muted">SET UP ON</Text>
       <PickerSurface>
         {targets.map((target, index) => {
-          const busy = settingUp === target.environmentId;
+          const busy = settingUp?.environmentId === target.environmentId;
           const detail =
             target.copyHostId === null
               ? busy
                 ? "Cloning the project…"
-                : "Clones the project here first"
+                : "Clones the project there first"
               : busy
                 ? "Copying the project folder…"
-                : "Copies the project folder here first";
+                : "Copies the project folder there first";
           return (
             <Pressable
               key={target.environmentId}
