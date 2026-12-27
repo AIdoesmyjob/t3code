@@ -501,6 +501,8 @@ const config: ExpoConfig = {
     ...(APP_VARIANT === "skofo" ? ["./plugins/withAndroidGatewayCookies.cjs"] : []),
     // skofo: long-press power assistant and the phone-control status card.
     ...(APP_VARIANT === "skofo" ? ["./plugins/withAndroidSkofoPhone.cjs"] : []),
+    // skofo: avoid the React Native 0.88 race that blanks the app; remove with 0.89.
+    ...(APP_VARIANT === "skofo" ? ["./plugins/withAndroidViewPreallocationDisabled.cjs"] : []),
     "./plugins/withAndroidInputBackground.cjs",
     "./plugins/withAndroidModernPopupMenu.cjs",
     "./plugins/withAndroidModernAlertDialog.cjs",
