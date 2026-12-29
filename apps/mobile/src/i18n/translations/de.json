@@ -8502,5 +8502,13 @@
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
   "57b6da999c6ba69d": "Löscht nicht versionierte und ignorierte Dateien, einschließlich .env.",
   "5558452323257b22": "Sofort",
-  "69753ecd20aba656": [["count", "plural", { "one": ["Nach ", ["count"], " Tag"], "other": ["Nach ", ["count"], " Tagen"] }]]
+  "69753ecd20aba656": [["count", "plural", { "one": ["Nach ", ["count"], " Tag"], "other": ["Nach ", ["count"], " Tagen"] }]],
+  "bb2c2762d91bb487": "Kopplungscode für verknüpfte Umgebungen",
+  "2df509a65b64dab9": "Verbinde dieses Telefon mit den hier verknüpften Rechnern über einen Kopplungscode dieser Umgebung.",
+  "0befadb3099faf26": "Verknüpfte Umgebungen trennen",
+  "1611480df10baf87": "Verknüpfte Umgebungen verbinden",
+  "41833b0e77b1f5a1": "Dieses Telefon",
+  "d96509587d8219de": "Die Verbindung zu verknüpften Umgebungen konnte nicht getrennt werden. Versuche es erneut.",
+  "e8e374030158bf9f": "Vorlesen beenden",
+  "b1c4e85ffa5ac8fa": "Anmeldung fehlgeschlagen. Prüfe den Kopplungscode und die Gateway-Anmeldung."
 }

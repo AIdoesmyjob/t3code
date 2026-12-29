@@ -8982,5 +8982,13 @@
   "768b9a26068535b1": "Edytowane pliki śledzone",
   "57b6da999c6ba69d": "Usuwa pliki nieśledzone i ignorowane, w tym .env.",
   "5558452323257b22": "Od razu",
-  "69753ecd20aba656": [["count", "plural", { "one": ["Po ", ["count"], " dniu"], "few": ["Po ", ["count"], " dniach"], "many": ["Po ", ["count"], " dniach"], "other": ["Po ", ["count"], " dnia"] }]]
+  "69753ecd20aba656": [["count", "plural", { "one": ["Po ", ["count"], " dniu"], "few": ["Po ", ["count"], " dniach"], "many": ["Po ", ["count"], " dniach"], "other": ["Po ", ["count"], " dnia"] }]],
+  "bb2c2762d91bb487": "Kod parowania połączonych środowisk",
+  "2df509a65b64dab9": "Połącz ten telefon z powiązanymi tu komputerami za pomocą kodu parowania z tego środowiska.",
+  "0befadb3099faf26": "Odłącz połączone środowiska",
+  "1611480df10baf87": "Połącz powiązane środowiska",
+  "41833b0e77b1f5a1": "Ten telefon",
+  "d96509587d8219de": "Nie udało się odłączyć połączonych środowisk. Spróbuj ponownie.",
+  "e8e374030158bf9f": "Zatrzymaj czytanie na głos",
+  "b1c4e85ffa5ac8fa": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy."
 }

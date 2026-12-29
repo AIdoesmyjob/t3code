@@ -326,6 +326,7 @@ export function DevicePanel(props: {
               device={activeDevice}
               hostLabel={activeHost?.label ?? gt`Device host`}
               hostKind={activeHost?.kind}
+              viewOnly={activeHost?.viewOnly === true}
               hostDiagnostics={
                 diagnostics.find(({ hostId }) => hostId === activeDevice.hostId)?.detail
               }

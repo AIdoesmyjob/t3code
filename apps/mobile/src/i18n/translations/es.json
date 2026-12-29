@@ -8342,5 +8342,13 @@
   "768b9a26068535b1": "Archivos con seguimiento editados",
   "57b6da999c6ba69d": "Elimina los archivos sin seguimiento e ignorados, incluido .env.",
   "5558452323257b22": "De inmediato",
-  "69753ecd20aba656": [["count", "plural", { "one": ["Tras ", ["count"], " día"], "other": ["Tras ", ["count"], " días"] }]]
+  "69753ecd20aba656": [["count", "plural", { "one": ["Tras ", ["count"], " día"], "other": ["Tras ", ["count"], " días"] }]],
+  "bb2c2762d91bb487": "Código de vinculación de entornos",
+  "2df509a65b64dab9": "Conecta este teléfono a los equipos vinculados aquí con un código de vinculación de este entorno.",
+  "0befadb3099faf26": "Desconectar entornos vinculados",
+  "1611480df10baf87": "Conectar entornos vinculados",
+  "41833b0e77b1f5a1": "Este teléfono",
+  "d96509587d8219de": "No se pudieron desconectar los entornos vinculados. Inténtalo de nuevo.",
+  "e8e374030158bf9f": "Detener la lectura en voz alta",
+  "b1c4e85ffa5ac8fa": "No se pudo iniciar sesión. Revisa el código de vinculación y el acceso a la puerta de enlace."
 }
