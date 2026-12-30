@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.18-skofo.20261229.1-beta-ui",
+  "version": "0.1.18-skofo.20261230.1-beta-ui",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -35,9 +35,9 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.326",
-    "@betteroffice/docx": "0.7.1",
-    "@betteroffice/pptx": "0.7.1",
-    "@betteroffice/xlsx": "0.7.1",
+    "@betteroffice/docx": "0.8.0",
+    "@betteroffice/pptx": "0.8.0",
+    "@betteroffice/xlsx": "0.8.0",
     "@breezystack/lamejs": "1.2.7",
     "@cursor/sdk": "1.7.0",
     "@effect/platform-node": "catalog:",

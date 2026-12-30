@@ -7,14 +7,12 @@ import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MobileLinkedEnvironments } from "./MobileLinkedEnvironments";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
-import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
-import { MobileLinkedEnvironments } from "./MobileLinkedEnvironments";
-import { linkedRelayNative } from "../../native/linkedRelay";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 
 export function ConnectionsRouteScreen() {
@@ -127,24 +125,23 @@ export function ConnectionsRouteScreen() {
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => (
             <Fragment key={environment.environmentId}>
-              {linkedRelayNative ? (
+              {!environment.isRelayManaged ? (
                 <MobileLinkedEnvironments
                   environmentId={environment.environmentId}
                   label={environment.environmentLabel}
                 />
-              ) : (
-                <LinkedEnvironmentsSection
-                  environmentId={environment.environmentId}
-                  environmentLabel={environment.environmentLabel}
-                />
-              )}
+              ) : null}
               <LinkSeveralEnvironmentsAction
                 environmentId={environment.environmentId}
                 environmentLabel={environment.environmentLabel}
               />
             </Fragment>
           ))}
-        <PullRequestRoutingSettings />
+        {connectedEnvironments.length > 1 ? (
+          <View className="mt-6">
+            <PullRequestRoutingSettings title={gt`Pull request routing`} />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
