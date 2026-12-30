@@ -31,7 +31,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
-import { fetch as expoFetch } from "expo/fetch";
+import { fetch as expoFetch } from "../../lib/gatewayFetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
@@ -107,12 +107,14 @@ export function decodeRecording(uri: string) {
   return native.decodeRecording(uri);
 }
 
-const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscription") =>
+const voiceConnections = (
+  capability: "voiceTranscription" | "cloudVoiceTranscription" | "voiceSpeechOutput",
+) =>
   Atom.family((id: EnvironmentId) =>
     Atom.make((get) => {
       const environment = get(environmentPresentations.presentationAtom(id));
       if (
-        !hasEnvironmentVoiceCapture ||
+        (capability !== "voiceSpeechOutput" && !hasEnvironmentVoiceCapture) ||
         environment?.connection.phase !== "connected" ||
         !environment.serverConfig?.environment.capabilities[capability] ||
         !sessionHasScope(
@@ -126,6 +128,9 @@ const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscri
   );
 export const voiceConnectionAtom = voiceConnections("voiceTranscription");
 export const cloudVoiceConnectionAtom = voiceConnections("cloudVoiceTranscription");
+export const voiceSpeechOutputConnectionAtom = Atom.family((id: EnvironmentId | null) =>
+  Atom.make((get) => (id === null ? null : get(voiceConnections("voiceSpeechOutput")(id)))),
+);
 
 // React Native's XMLHttpRequest fetch follows redirects. Expo's native transport honors redirect: "error".
 export function runSpeech<A, E>(

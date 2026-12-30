@@ -224,9 +224,7 @@ const environmentLinkCommand = Command.make("link", {
     Argument.optional,
   ),
   alternateUrl: Flag.String("url").pipe(
-    Flag.withDescription(
-      "Another address for the same environment. An encrypted one is used instead of a plain http LAN address.",
-    ),
+    Flag.withDescription("Another address for the same environment, tried after the first."),
     Flag.atLeast(0),
   ),
   pairingCode: Flag.String("pairing-code").pipe(

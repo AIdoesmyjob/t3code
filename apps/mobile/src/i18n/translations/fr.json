@@ -8580,5 +8580,14 @@
   "090873a9148d7a14": "Utilisez 48 caractères au maximum.",
   "e16b34af251301d1": "Un autre thème porte déjà ce nom.",
   "b1735c6043d3add0": ["Saisissez une couleur, par exemple ", ["example"], "."],
-  "3bc863e1b606f92e": "Coller le JSON"
+  "3bc863e1b606f92e": "Coller le JSON",
+  "2df509a65b64dab9": "Connectez ce téléphone aux machines liées ici avec un code de jumelage de cet environnement.",
+  "1611480df10baf87": "Connecter les environnements liés",
+  "e8e374030158bf9f": "Arrêter la lecture à voix haute",
+  "78258a630e2c20fe": ["Associé depuis ", ["environment"]],
+  "41833b0e77b1f5a1": "Ce téléphone",
+  "d96509587d8219de": "Impossible de déconnecter les environnements liés. Réessayez.",
+  "bb2c2762d91bb487": "Code de jumelage des environnements liés",
+  "0befadb3099faf26": "Déconnecter les environnements liés",
+  "b1c4e85ffa5ac8fa": "Connexion impossible. Vérifiez le code de jumelage et la connexion à la passerelle."
 }

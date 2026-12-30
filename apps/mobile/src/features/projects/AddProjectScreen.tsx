@@ -87,7 +87,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cn } from "../../lib/cn";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
-import { waitForHandoffClone } from "../../state/projectClones";
+import { waitForStartedClone } from "../../state/projectClones";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -1784,12 +1784,12 @@ export function AddProjectDestinationScreen(props: {
       void suggestAppAccessForRemote(checkAppAccess, environment.environmentId, remoteUrl);
       const { projectId } = startResult.value;
       if (handoff) {
-        const clone = await waitForHandoffClone(environment.environmentId, projectId);
-        if (clone?.phase === "done") {
+        const clone = await waitForStartedClone(environment.environmentId, startResult.value);
+        if (clone.done) {
           setClonedProject(projectId);
           await move(projectId);
         } else {
-          setError(clone?.error ?? gt`Could not start the clone.`);
+          setError(clone.error ?? gt`Could not start the clone.`);
         }
         setIsSubmitting(false);
         return;
