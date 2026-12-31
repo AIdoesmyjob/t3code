@@ -8539,5 +8539,14 @@
   "090873a9148d7a14": "Use no máximo 48 caracteres.",
   "e16b34af251301d1": "Outro tema já tem este nome.",
   "b1735c6043d3add0": ["Insira uma cor, como ", ["example"], "."],
-  "3bc863e1b606f92e": "Colar JSON"
+  "3bc863e1b606f92e": "Colar JSON",
+  "2df509a65b64dab9": "Conecte este telefone às máquinas vinculadas aqui com um código de pareamento deste ambiente.",
+  "1611480df10baf87": "Conectar ambientes vinculados",
+  "e8e374030158bf9f": "Parar leitura em voz alta",
+  "78258a630e2c20fe": ["Vinculado a partir de ", ["environment"]],
+  "41833b0e77b1f5a1": "Este telefone",
+  "d96509587d8219de": "Não foi possível desconectar os ambientes vinculados. Tente novamente.",
+  "bb2c2762d91bb487": "Código de pareamento dos ambientes vinculados",
+  "0befadb3099faf26": "Desconectar ambientes vinculados",
+  "b1c4e85ffa5ac8fa": "Não foi possível entrar. Verifique o código de pareamento e o acesso ao gateway."
 }

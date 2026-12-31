@@ -13,11 +13,11 @@ Configure the default for new threads in **Settings → Threads → New threads 
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
 
-## Remembering T3 Code tool approvals
+## Built-in T3 Code tool approvals
 
-When Codex asks to run a built-in T3 Code tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
+In the Skofo build, Codex approvals for built-in T3 Code tools apply to the current request or session. Starting a new thread can prompt you again, even in the same project.
 
-Open **Settings → Tools → T3 Code tools** to revoke an approval. On mobile, open **Settings → Threads → T3 Code tools**. **Reset all** clears the approvals shown by your current filters.
+This build ignores project approvals saved by other builds. You can remove those entries under **Settings → Tools → T3 Code tools** or, on mobile, **Settings → Threads → T3 Code tools**.
 
 ## Git push hooks below Full access
 

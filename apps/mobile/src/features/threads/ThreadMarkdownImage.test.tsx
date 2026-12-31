@@ -8,6 +8,7 @@ type GestureHandlers = Record<string, (event: unknown, manager?: unknown) => voi
 type Transform = [{ translateX: number }, { translateY: number }, { scale: number }];
 
 const harness = vi.hoisted(() => ({
+  platform: process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios",
   failImage: () => {},
   loadImage: (_event: { source: { width: number; height: number } }) => {},
   Passthrough: ({ children }: { children?: unknown }) => children,
@@ -23,7 +24,7 @@ vi.mock("react-native", () => {
     <div data-style={JSON.stringify(style)}>{children}</div>
   );
   return {
-    Platform: { OS: "ios" },
+    Platform: { OS: harness.platform },
     Pressable: (props: HandlerProps & { children?: ReactNode; style?: unknown }) => {
       harness.pressable = props;
       const label = (props as { accessibilityLabel?: string }).accessibilityLabel;
@@ -242,7 +243,29 @@ const markdownImage = (sourceKey: string, onPressPreview: () => void = () => {})
   </MarkdownImageAvailableWidthContext>
 );
 
-it("does not open the preview when a touch on the inline image pinches or pans it", async () => {
+// The release transform inlines Platform.OS, so the native mock alone cannot select iOS.
+const iosTest = it.runIf(harness.platform === "ios");
+
+it.runIf(harness.platform === "android")(
+  "opens the preview on an Android tap without inline zoom",
+  async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement("div"));
+    const onPressPreview = vi.fn();
+    try {
+      await act(async () => root.render(markdownImage("hero", onPressPreview)));
+      expect(harness.gestures.pinch).toBeUndefined();
+      await act(async () => harness.pressable.onPress?.({ nativeEvent: { identifier: 1 } }));
+      expect(onPressPreview).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ kind: "image", uri: "https://example.test/hero.png" }),
+      );
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);
+
+iosTest("keeps the preview closed after a pinch or pan on iOS", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement("div"));
   const onPressPreview = vi.fn();
@@ -279,7 +302,7 @@ it("does not open the preview when a touch on the inline image pinches or pans i
   }
 });
 
-it("zooms the inline image around the pinch and keeps it until the source or frame changes", async () => {
+iosTest("keeps pinch zoom on iOS until the source or frame changes", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement("div"));
   const touchPan = () => {
