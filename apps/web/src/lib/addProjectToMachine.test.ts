@@ -14,10 +14,11 @@ const { clonesAtom, startReply, startHandled, target } = vi.hoisted(() => ({
   target: { projectRoot: "/work/repo", files: new Map<string, string>() },
 }));
 
-vi.mock("@t3tools/client-runtime/state/runtime", async () => {
+vi.mock("@t3tools/client-runtime/state/runtime", async (importOriginal) => {
   const { AsyncResult } = await import("effect/reactivity");
   const Cause = await import("effect/Cause");
   return {
+    ...(await importOriginal<typeof import("@t3tools/client-runtime/state/runtime")>()),
     executeAtomQuery: vi.fn(async () =>
       AsyncResult.success({ contents: "KEY=value\n", byteLength: 10, truncated: false }),
     ),

@@ -308,12 +308,15 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
   );
 });
 
-/** The socket address on a host, at `/ws` unless the base address has a path, with `params`. */
+/** The socket address on a host, appending `ws` to directory paths before the query. */
 export const rpcSocketUrl = (
   wsBaseUrl: string,
   params: Readonly<Record<string, string | undefined>>,
 ): string =>
-  withSearchParams(wsBaseUrl, params).replace(/^(\w+:\/\/[^/?#]+)\/?(?=[?#]|$)/, "$1/ws");
+  withSearchParams(wsBaseUrl, params).replace(
+    /^(\w+:\/\/[^/?#]+)(\/[^?#]*\/|\/)?(?=[?#]|$)/,
+    (_match, origin: string, directory?: string) => `${origin}${directory ?? "/"}ws`,
+  );
 
 export const resolveDirectBearerWebSocketConnection = Effect.fn(
   "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
