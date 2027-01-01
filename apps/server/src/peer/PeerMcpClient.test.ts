@@ -64,6 +64,7 @@ const layerFixedPeerLink = (
       relaySession: () => Effect.die("unused"),
       invalidateRelaySession: () => Effect.die("unused"),
       list: Effect.succeed([]),
+      summary: () => Effect.succeedNone,
       names: Effect.succeed([]),
       get: () => Effect.succeedNone,
       unlink: () => Effect.die("unused"),

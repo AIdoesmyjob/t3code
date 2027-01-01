@@ -12,6 +12,7 @@ import {
   type EnvironmentResourceNotFoundError,
 } from "@t3tools/contracts/environmentHttp";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
+import { readPlainHttpUrl } from "@t3tools/shared/url";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -123,8 +124,13 @@ export const layerRemoteHttpClient = (
     HttpObservability.layer,
   );
 
-// Keeps the base path: a linked environment's API sits under its relay prefix.
-const remoteApiBaseUrl = (httpBaseUrl: string): string => urlUnderBase(httpBaseUrl, "/").toString();
+const remoteApiBaseUrl = (httpBaseUrl: string): string => {
+  const plain = readPlainHttpUrl(httpBaseUrl);
+  if (plain !== null && (httpBaseUrl === plain.origin || httpBaseUrl === plain.origin + "/")) {
+    return `${plain.origin}/`;
+  }
+  return urlUnderBase(httpBaseUrl, "/").toString();
+};
 
 export const makeEnvironmentHttpApiClient = (httpBaseUrl: string) =>
   HttpApiClient.make(EnvironmentHttpApi, {

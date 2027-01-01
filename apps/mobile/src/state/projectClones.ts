@@ -4,9 +4,11 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
+import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
+import { whenLaunchQuietOnScreen } from "../lib/launchSettled";
 import { appAtomRegistry } from "./atom-registry";
 import { projectCloneOutcome } from "./projectCloneOutcome";
 import { serverEnvironment } from "./server";
@@ -32,8 +34,12 @@ const environmentProjectClonesAtom = Atom.family((environmentId: EnvironmentId) 
   }).pipe(Atom.withLabel(`mobile-project-clones:${environmentId}`)),
 );
 
+const launchQuietAtom = Atom.make(Effect.promise(whenLaunchQuietOnScreen)).pipe(Atom.keepAlive);
+
+/** For project icons, which Home shows. A launch does not ask every machine for its clones first. */
 export const environmentProjectCloneListAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): ReadonlyArray<ProjectCloneSnapshot> => {
+    if (!AsyncResult.isSuccess(get(launchQuietAtom))) return EMPTY_CLONES;
     const clones = get(environmentProjectClonesAtom(environmentId));
     return clones === "pending" ? EMPTY_CLONES : clones;
   }).pipe(Atom.withLabel(`mobile-project-clone-list:${environmentId}`)),
