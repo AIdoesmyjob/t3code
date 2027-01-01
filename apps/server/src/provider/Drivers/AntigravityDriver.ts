@@ -798,12 +798,14 @@ export const AntigravityDriver: ProviderDriver<
     const sharedProcesses = yield* makeSharedAcpProcesses<{
       readonly shell: Effect.Success<ReturnType<typeof makeAntigravitySessionShell>>;
       readonly logFile: string | undefined;
+      readonly csrfToken: string | undefined;
     }>();
 
     const startSharedProcess = Effect.fn("AntigravityDriver.startSharedProcess")(function* (
       spawnAcpAgent: (typeof AcpSessionRuntime)["spawnAcpAgent"],
       spawn: AcpSessionRuntime.AcpSpawnInput & { readonly env: NodeJS.ProcessEnv },
       logFile: string | undefined,
+      csrfToken: string | undefined,
     ) {
       const shell = yield* makeAntigravitySessionShell({
         directory: directories.shells,
@@ -824,7 +826,7 @@ export const AntigravityDriver: ProviderDriver<
         { ...spawn, env: { ...spawn.env, ...shell.environment } },
         { shared: true },
       ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-      return { launch: { shell, logFile }, agent };
+      return { launch: { shell, logFile, csrfToken }, agent };
     });
 
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
@@ -837,7 +839,12 @@ export const AntigravityDriver: ProviderDriver<
     > {
       // `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so thread variables only reach the
       // agent's shell through `baseEnv`.
-      const { processEnvironment: threadEnvironment, profileMcpLogFile, ...runtimeInput } = input;
+      const {
+        processEnvironment: threadEnvironment,
+        profileMcpLogFile,
+        profileMcpCsrfToken,
+        ...runtimeInput
+      } = input;
       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
         threadEnvironment === undefined
@@ -845,8 +852,14 @@ export const AntigravityDriver: ProviderDriver<
           : { ...processEnvironment, ...threadEnvironment },
         profileMcpLogFile,
       );
+      // Kept out of `spawn`: a token of its own in the shared process key would stop all sharing.
+      const csrfEnvironment =
+        profileMcpCsrfToken === undefined
+          ? {}
+          : { ANTIGRAVITY_SERVER_CSRF_TOKEN: profileMcpCsrfToken };
       const { makeAntigravityAcpRuntime, spawnAcpAgent } = yield* loadAcpSupport;
       let sharedLogFile: string | undefined;
+      let sharedCsrfToken: string | undefined;
       const mcpServers = (runtimeInput.httpMcpServers ?? []).filter(
         (server) => !profileMcpNames.includes(String(server.name)),
       );
@@ -865,7 +878,7 @@ export const AntigravityDriver: ProviderDriver<
         ...runtimeInput,
         authMethod: auth.authMethod,
         childProcessSpawner: spawner,
-        spawn,
+        spawn: { ...spawn, env: { ...spawn.env, ...csrfEnvironment } },
         profileMcpNames,
         ...(shared === undefined
           ? {}
@@ -877,8 +890,13 @@ export const AntigravityDriver: ProviderDriver<
                   start: startSharedProcess(
                     spawnAcpAgent,
                     // The process outlives this thread, so it must not hold on to its worktree.
-                    { ...spawn, cwd: profileDirectory, env: shared.process },
+                    {
+                      ...spawn,
+                      cwd: profileDirectory,
+                      env: { ...shared.process, ...csrfEnvironment },
+                    },
                     profileMcpLogFile,
+                    profileMcpCsrfToken,
                   ),
                   onSession: ({ shell }, sessionId) =>
                     shell.setSessionEnvironment(sessionId, shared.session).pipe(
@@ -892,6 +910,7 @@ export const AntigravityDriver: ProviderDriver<
                 .pipe(
                   Effect.map(({ launch, agent }) => {
                     sharedLogFile = launch.logFile;
+                    sharedCsrfToken = launch.csrfToken;
                     return agent;
                   }),
                 ),
@@ -919,6 +938,7 @@ export const AntigravityDriver: ProviderDriver<
       return {
         ...runtime,
         profileMcpLogFile: sharedLogFile,
+        profileMcpCsrfToken: sharedCsrfToken,
         setMode: (modeId: string) =>
           runtime.getModeState.pipe(
             Effect.flatMap((modeState) =>
