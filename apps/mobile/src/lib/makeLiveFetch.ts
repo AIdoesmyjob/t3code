@@ -27,10 +27,15 @@ export function makeLiveFetch(dropIdle: () => void, send: typeof fetch): typeof 
       answeredAt.clear();
     }
     try {
-      // Cookies make Android load its WebView engine, about 100 ms at the first request. Every host
-      // called through here takes its credential from a header or the address.
+      // Discovery and ticket requests pass through the same Authelia session as the sign-in
+      // WebView. Other origins keep the cookie-free fast path and explicit choices always win.
       const credentials =
-        init?.credentials ?? (input instanceof Request ? input.credentials : "omit");
+        init?.credentials ??
+        (input instanceof Request
+          ? input.credentials
+          : origin === "https://t3.skofo.ca"
+            ? "include"
+            : "omit");
       const response = await send(input, { ...init, credentials });
       answeredAt.set(origin, Date.now());
       return response;
