@@ -12,7 +12,6 @@ import {
   type ScheduledTaskWebhookSignature,
 } from "@t3tools/contracts/scheduledTask";
 
-import { toAsciiDigits } from "@t3tools/client-runtime/ascii-digits";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -88,7 +87,7 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
 }
 
 export function parseIntervalMinutes(value: string): number {
-  return Number(toAsciiDigits(value.trim()).replace(/[,\u066b]/, "."));
+  return Number(value.trim().replace(",", "."));
 }
 
 export function scheduleFromDraft(
@@ -102,7 +101,7 @@ export function scheduleFromDraft(
     const coalesceKey = draft.coalesceKey.trim();
     if ([replayKey, coalesceKey].some((key) => key && !isWebhookDedupeTemplate(key))) return null;
     const coalesceWindowSeconds = draft.coalesceWindowSeconds?.trim()
-      ? Number(toAsciiDigits(draft.coalesceWindowSeconds))
+      ? Number(draft.coalesceWindowSeconds)
       : undefined;
     if (
       coalesceWindowSeconds !== undefined &&
