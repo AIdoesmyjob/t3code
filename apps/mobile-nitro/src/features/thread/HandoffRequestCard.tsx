@@ -3,7 +3,6 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   HANDOFF_LINK_DEFAULT_ACCESS,
   handoffLinkCandidates,
-  handoffOptionUnanswered,
   handoffRequestDisplay,
   type HandoffRequestItem,
   handoffRequestTarget,
@@ -55,8 +54,6 @@ function ChoiceRow(props: {
   readonly description?: string;
   readonly selected: boolean;
   readonly disabled: boolean;
-  /** Drawn as disabled while it can still be pressed. */
-  readonly dimmed?: boolean;
   readonly onPress: () => void;
 }) {
   const theme = useTheme();
@@ -74,7 +71,7 @@ function ChoiceRow(props: {
         paddingTop: 10,
         paddingBottom: 10,
       }}
-      style={{ opacity: props.disabled || props.dimmed ? 0.5 : 1 }}
+      style={{ opacity: props.disabled ? 0.5 : 1 }}
     >
       <View layout={{ flex: 1, gap: 2 }}>
         <Text
@@ -303,17 +300,10 @@ function PendingHandoffRequest(props: {
                 selected={chosen?.environmentId === option.environmentId}
                 disabled={
                   busy !== null ||
-                  !canMove ||
-                  (handoffOptionUnanswered(option)
-                    ? targetsResult.waiting
-                    : option.reason !== null && !option.projectSelectionRequired)
+                  (option.reason !== null && !option.projectSelectionRequired) ||
+                  !canMove
                 }
-                dimmed={handoffOptionUnanswered(option)}
-                onPress={() => {
-                  // Asks again; once it answers, the row can be picked.
-                  if (handoffOptionUnanswered(option)) refreshTargets();
-                  else setPicked(option.environmentId);
-                }}
+                onPress={() => setPicked(option.environmentId)}
               />
             )),
             ...linkable.map((machine) => (
