@@ -29,10 +29,9 @@ import {
   composerRunsDraftLocally,
   FORK_UNAVAILABLE,
 } from "@t3tools/client-runtime/state/composer-dispatch";
-import {
-  hasNewApproval,
-  type ThreadPendingApproval,
-  type ThreadPendingUserInput,
+import type {
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { isBackgroundWorkRefusal } from "@t3tools/client-runtime/state/thread-execution";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
@@ -1647,11 +1646,10 @@ export const Composer = memo(function Composer(props: {
   const queuedFollowUp = useRef<{
     readonly draftKey: string;
     readonly followUp: ActiveTurnComposerAction | undefined;
-    readonly approvals: ReadonlyArray<ThreadPendingApproval>;
   } | null>(null);
   const sendDictation = (followUp?: ActiveTurnComposerAction) => {
     if (canSendDictation && attachmentsCurrent() && dictation.queueSend()) {
-      queuedFollowUp.current = { draftKey, followUp, approvals: props.run?.approvals ?? [] };
+      queuedFollowUp.current = { draftKey, followUp };
     }
   };
   // Cancel only the queued send so the transcript can still reach the editable draft.
@@ -1667,8 +1665,6 @@ export const Composer = memo(function Composer(props: {
     if (!dictation.takeQueuedSend()) return;
     queuedFollowUp.current = null;
     if (queued !== null && queued.draftKey !== draftKey) return;
-    if (queuedEdit === null && hasNewApproval(queued?.approvals ?? [], props.run?.approvals ?? []))
-      return;
     void send(queued?.followUp);
   });
   // Wait until the render includes both the voice result and any late imports.

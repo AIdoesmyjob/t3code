@@ -2384,10 +2384,9 @@ function ThreadDetailBody(
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}
-                        approvalsToDecline={
+                        redirectsApproval={
+                          props.activePendingApprovals.length > 0 &&
                           props.activePendingUserInput === null
-                            ? props.activePendingApprovals
-                            : undefined
                         }
                         canStopThread={props.canStopThread}
                         environmentId={props.environmentId}
