@@ -844,12 +844,11 @@ interface LineImageToken {
 
 /**
  * Finds all non-code bare markdown & HTML `<img>` tokens on a single paragraph line,
- * skipping inline code spans. Linked images stay inline even at the end of a paragraph.
+ * skipping inline code spans and linked images (`[![alt](img)](href)`).
  */
 function findLineImages(
   line: string,
   definitions: ReadonlyMap<string, string>,
-  includeLinked = false,
 ): ReadonlyArray<LineImageToken> {
   const tokens: LineImageToken[] = [];
   let pos = 0;
@@ -873,7 +872,6 @@ function findLineImages(
       if (inner !== null && line[inner.end] === "]" && line[inner.end + 1] === "(") {
         const closeHref = line.indexOf(")", inner.end + 2);
         if (closeHref > inner.end + 1) {
-          if (includeLinked) tokens.push(inner);
           pos = closeHref + 1;
           continue;
         }
@@ -1129,10 +1127,7 @@ export function markdownPartsWithTemplates(markdown: string): ReadonlyArray<Mark
  * Extracts inline markdown image destinations that remained inside a markdown text part
  * (e.g. inside bullet lists, blockquotes, tables, or mid-sentence prose), outside code blocks.
  */
-export function extractInlineMarkdownImageUrls(
-  markdown: string,
-  options?: { readonly includeLinked?: boolean },
-): ReadonlyArray<string> {
+export function extractInlineMarkdownImageUrls(markdown: string): ReadonlyArray<string> {
   if (!markdown.includes("![") && !/<img\b/i.test(markdown)) return [];
   const scan = mediaScanSource(markdown);
   const definitions = markdown.includes("]:")
@@ -1142,7 +1137,7 @@ export function extractInlineMarkdownImageUrls(
   const seen = new Set<string>();
   visitMarkdownLines(scan, (line, _start, code) => {
     if (code) return;
-    for (const token of findLineImages(line, definitions, options?.includeLinked)) {
+    for (const token of findLineImages(line, definitions)) {
       if (!seen.has(token.image.url)) {
         seen.add(token.image.url);
         urls.push(token.image.url);
