@@ -8664,5 +8664,14 @@
   "57dc123a383c3d0f": [["count"], " en cours"],
   "2489aef3d8315cca": "Affiche sa demande dans la discussion du capitaine",
   "883a983b7d95bde8": "Dirige ce fil",
-  "62231e7cc643ba4d": "Démarrer un fil ordinaire"
+  "62231e7cc643ba4d": "Démarrer un fil ordinaire",
+  "d96509587d8219de": "Impossible de déconnecter les environnements liés. Réessayez.",
+  "e8e374030158bf9f": "Arrêter la lecture à voix haute",
+  "b1c4e85ffa5ac8fa": "Connexion impossible. Vérifiez le code de jumelage et la connexion à la passerelle.",
+  "1611480df10baf87": "Connecter les environnements liés",
+  "bb2c2762d91bb487": "Code de jumelage des environnements liés",
+  "0befadb3099faf26": "Déconnecter les environnements liés",
+  "41833b0e77b1f5a1": "Ce téléphone",
+  "78258a630e2c20fe": ["Associé depuis ", ["environment"]],
+  "2df509a65b64dab9": "Connectez ce téléphone aux machines liées ici avec un code de jumelage de cet environnement."
 }

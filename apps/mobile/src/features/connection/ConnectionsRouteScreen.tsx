@@ -3,10 +3,11 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MobileLinkedEnvironments } from "./MobileLinkedEnvironments";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -123,11 +124,18 @@ export function ConnectionsRouteScreen() {
         {connectedEnvironments
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => (
-            <LinkSeveralEnvironmentsAction
-              key={environment.environmentId}
-              environmentId={environment.environmentId}
-              environmentLabel={environment.environmentLabel}
-            />
+            <Fragment key={environment.environmentId}>
+              {!environment.isRelayManaged ? (
+                <MobileLinkedEnvironments
+                  environmentId={environment.environmentId}
+                  label={environment.environmentLabel}
+                />
+              ) : null}
+              <LinkSeveralEnvironmentsAction
+                environmentId={environment.environmentId}
+                environmentLabel={environment.environmentLabel}
+              />
+            </Fragment>
           ))}
         {connectedEnvironments.length > 1 ? (
           <View className="mt-6">

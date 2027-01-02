@@ -72,6 +72,8 @@ const SETTINGS_ROW_TARGET: Readonly<
   SettingsDiagnostics: "SettingsAbout",
   SettingsOpenSourceLicenses: "SettingsAbout",
   SettingsOpenSourceLicense: "SettingsAbout",
+  // This phone opens directly from its native row without a sidebar target.
+  SettingsThisPhone: null,
   SettingsUsage: null,
   SettingsUsageAccount: null,
 };

@@ -50,7 +50,7 @@ it("keeps them while the saved address of a LAN that the phone has left stays si
   expect(dropIdle).toHaveBeenCalledTimes(1);
 });
 
-it("sends no cookies unless the caller asks for them", async () => {
+it("keeps unrelated origins cookie-free unless the caller opts in", async () => {
   await liveFetch(RELAY);
   await liveFetch(RELAY, { method: "POST", cache: "no-store" });
   await liveFetch(LAN, { credentials: "include" });
@@ -122,4 +122,22 @@ it("takes a request for stuck only when it was cancelled after a while", async (
   await cancelAfter(2_500);
   await liveFetch(RELAY);
   expect(dropIdle).toHaveBeenCalledTimes(1);
+});
+
+it("sends the gateway session for discovery and linked tickets only on the exact HTTPS origin", async () => {
+  const gateway = "https://t3.skofo.ca";
+  await liveFetch(new URL("/.well-known/t3/environment", gateway));
+  await liveFetch(gateway + "/linked/peer/api/auth/ws-ticket", { method: "POST" });
+  await liveFetch(gateway + "/api", { credentials: "omit" });
+  await liveFetch("https://t3.skofo.ca.example.org/ws");
+  await liveFetch("http://t3.skofo.ca/api");
+  await liveFetch("https://t3.skofo.ca:444/api");
+  expect(send.mock.calls.map(([, init]) => init?.credentials)).toEqual([
+    "include",
+    "include",
+    "omit",
+    "omit",
+    "omit",
+    "omit",
+  ]);
 });

@@ -9297,5 +9297,14 @@
   "57dc123a383c3d0f": [["count"], " w toku"],
   "2489aef3d8315cca": "Pokazuje prośbę na czacie kapitana",
   "883a983b7d95bde8": "Prowadzi ten wątek",
-  "62231e7cc643ba4d": "Rozpocznij zwykły wątek"
+  "62231e7cc643ba4d": "Rozpocznij zwykły wątek",
+  "d96509587d8219de": "Nie udało się odłączyć połączonych środowisk. Spróbuj ponownie.",
+  "e8e374030158bf9f": "Zatrzymaj czytanie na głos",
+  "b1c4e85ffa5ac8fa": "Nie udało się zalogować. Sprawdź kod parowania i logowanie do bramy.",
+  "1611480df10baf87": "Połącz powiązane środowiska",
+  "bb2c2762d91bb487": "Kod parowania połączonych środowisk",
+  "0befadb3099faf26": "Odłącz połączone środowiska",
+  "41833b0e77b1f5a1": "Ten telefon",
+  "78258a630e2c20fe": ["Połączono z ", ["environment"]],
+  "2df509a65b64dab9": "Połącz ten telefon z powiązanymi tu komputerami za pomocą kodu parowania z tego środowiska."
 }

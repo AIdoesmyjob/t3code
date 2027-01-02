@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/contracts",
-  "version": "0.1.18",
+  "version": "0.1.18-skofo.20270102.1-beta-ui",
   "private": true,
   "files": [
     "dist"

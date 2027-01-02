@@ -248,6 +248,12 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadImport: Schema.optionalKey(Schema.Boolean),
   /** Accepts a gzip-compressed tar for a No project thread move. */
   scratchHandoffGzip: Schema.optionalKey(Schema.Boolean),
+  /** Issues browser sign-ins to an environment linked here with full access,
+      so a browser signed in there can open this one through its
+      `/linked/<environmentId>/` relay. */
+  linkedBrowserRelay: Schema.optionalKey(Schema.Boolean),
+  /** Sends and receives project folders over a full-access link, for one without a git remote. */
+  linkedProjectCopy: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
   mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
@@ -268,6 +274,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Server can transcribe 16 kHz mono PCM audio on the environment machine. */
   voiceTranscription: Schema.optionalKey(Schema.Boolean),
   cloudVoiceTranscription: Schema.optionalKey(Schema.Boolean),
+  voiceSpeechOutput: Schema.optionalKey(Schema.Boolean),
   /** Server reads 16-bit PCM voice uploads; older servers read only Float32 and reject them. */
   voicePcm16: Schema.optionalKey(Schema.Boolean),
   /** Both modes forward AAC to compatible providers. Decode also supports local STT and WAV-only providers. */

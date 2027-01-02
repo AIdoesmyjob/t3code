@@ -7,6 +7,7 @@ import kotlin.concurrent.thread
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -60,6 +61,29 @@ class SocketsTest {
     .webSocketUpgrade(listener)
     .addHeader("Sec-WebSocket-Extensions", "permessage-deflate")
     .build()
+
+  @Test fun `gateway uses a fresh session for linked and direct upgrades without losing authentication`() {
+    for (path in listOf("/ws", "/linked/peer/ws")) {
+      val request = Request.Builder().url("wss://t3.skofo.ca$path")
+        .header("Authorization", "DPoP test").build()
+      val signed = request.withGatewaySession {
+        assertEquals("https://t3.skofo.ca$path", it)
+        "session=first"
+      }
+      assertEquals("DPoP test", signed.header("Authorization"))
+      assertEquals("session=first", signed.header("Cookie"))
+      assertEquals("session=next", request.withGatewaySession { "session=next" }.header("Cookie"))
+      assertNull(request.withGatewaySession { null }.header("Cookie"))
+      assertEquals(signed, signed.withGatewaySession { error("explicit cookie") })
+    }
+  }
+
+  @Test fun `unrelated sockets never read gateway cookies`() {
+    for (origin in listOf("ws://t3.skofo.ca", "wss://t3.skofo.ca.example.org", "wss://t3.skofo.ca:444")) {
+      val request = Request.Builder().url("$origin/ws").build()
+      assertNull(request.withGatewaySession { error("unexpected cookie lookup") }.header("Cookie"))
+    }
+  }
 
   @Test fun `carries headers, text and bytes, and reports the close of the server once`() {
     server.enqueue(upgrade())

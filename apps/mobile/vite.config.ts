@@ -14,6 +14,7 @@ const unitSetup = [
 ];
 
 const reactTests = [
+  "src/features/connection/MobileLinkedEnvironments.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",

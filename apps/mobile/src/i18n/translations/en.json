@@ -8144,5 +8144,14 @@
   "57dc123a383c3d0f": [["count"], " working"],
   "2489aef3d8315cca": "Shows its request in the captain's chat",
   "883a983b7d95bde8": "Runs this thread",
-  "62231e7cc643ba4d": "Start an ordinary thread"
+  "62231e7cc643ba4d": "Start an ordinary thread",
+  "d96509587d8219de": "Could not disconnect linked environments. Try again.",
+  "e8e374030158bf9f": "Stop reading aloud",
+  "b1c4e85ffa5ac8fa": "Could not sign in. Check the pairing code and gateway sign-in.",
+  "1611480df10baf87": "Connect linked environments",
+  "bb2c2762d91bb487": "Linked environments pairing code",
+  "0befadb3099faf26": "Disconnect linked environments",
+  "41833b0e77b1f5a1": "This phone",
+  "78258a630e2c20fe": ["Linked from ", ["environment"]],
+  "2df509a65b64dab9": "Connect this phone to the machines linked here with a pairing code from this environment."
 }

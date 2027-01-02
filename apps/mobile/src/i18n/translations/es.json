@@ -8644,5 +8644,14 @@
   "57dc123a383c3d0f": [["count"], " en curso"],
   "2489aef3d8315cca": "Muestra su solicitud en el chat del capitán",
   "883a983b7d95bde8": "Dirige este hilo",
-  "62231e7cc643ba4d": "Iniciar un hilo normal"
+  "62231e7cc643ba4d": "Iniciar un hilo normal",
+  "d96509587d8219de": "No se pudieron desconectar los entornos vinculados. Inténtalo de nuevo.",
+  "e8e374030158bf9f": "Detener la lectura en voz alta",
+  "b1c4e85ffa5ac8fa": "No se pudo iniciar sesión. Revisa el código de vinculación y el acceso a la puerta de enlace.",
+  "1611480df10baf87": "Conectar entornos vinculados",
+  "bb2c2762d91bb487": "Código de vinculación de entornos",
+  "0befadb3099faf26": "Desconectar entornos vinculados",
+  "41833b0e77b1f5a1": "Este teléfono",
+  "78258a630e2c20fe": ["Vinculado desde ", ["environment"]],
+  "2df509a65b64dab9": "Conecta este teléfono a los equipos vinculados aquí con un código de vinculación de este entorno."
 }

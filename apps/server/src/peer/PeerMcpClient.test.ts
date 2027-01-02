@@ -58,6 +58,11 @@ const layerFixedPeerLink = (
     PeerLinks.PeerLinks.of({
       link: () => Effect.die("unused"),
       linkUnlessLinked: () => Effect.die("unused"),
+      browserPairing: () => Effect.die("unused"),
+      copyProject: () => Effect.die("unused"),
+      relayOrigin: () => Effect.die("unused"),
+      relaySession: () => Effect.die("unused"),
+      invalidateRelaySession: () => Effect.die("unused"),
       list: Effect.succeed([]),
       summary: () => Effect.succeedNone,
       names: Effect.succeed([]),

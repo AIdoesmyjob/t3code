@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { MobileLinkedEnvironments } from "../connection/MobileLinkedEnvironments";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -190,6 +191,18 @@ export function SettingsEnvironmentsRouteScreen() {
               )}
             </SettingsSection>
           )}
+          {connectedEnvironments
+            .filter(
+              (environment) =>
+                !environment.isRelayManaged && environment.connectionState === "connected",
+            )
+            .map((environment) => (
+              <MobileLinkedEnvironments
+                key={environment.environmentId}
+                environmentId={environment.environmentId}
+                label={environment.environmentLabel}
+              />
+            ))}
           {catalog.entries.size < 2 ? null : (
             <SettingsSection
               title={gt({ context: "section of settings for every machine" })`All environments`}
