@@ -3,7 +3,7 @@ import {
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
 import { Menu } from "../../components/ui/Menu";
-import { T, msg, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
@@ -95,7 +95,6 @@ import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
-import { threadProviderSwitchAwaitsWorktree } from "@t3tools/client-runtime/state/thread-workflows";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -302,7 +301,6 @@ type ThreadSettingsSessionProps = {
   readonly projectId: ProjectId | null;
   readonly cwd: string | null;
   readonly lockedProviderInstanceId?: ProviderInstanceId;
-  readonly providerSwitchAwaitsWorktree?: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   /** Leaves out providers the model can't come from, as `providerGroups` already does. */
   readonly offersProvider?: (provider: ServerProvider) => boolean;
@@ -339,7 +337,6 @@ export type ExistingThreadSettingsRouteParams = {
 type ThreadSettingsSessionValue = {
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
-  readonly providerSwitchAwaitsWorktree: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
@@ -625,7 +622,6 @@ function ThreadSettingsSessionProvider(
   const value = {
     environmentId,
     ...(providerInstanceId ? { providerInstanceId } : {}),
-    providerSwitchAwaitsWorktree: props.providerSwitchAwaitsWorktree === true,
     providerGroups,
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
@@ -901,14 +897,7 @@ function buildThreadSettingsCatalogItems(
     }
   }
   if (!items.some((item) => item.kind !== "header" && item.kind !== "noModel"))
-    items.push({ kind: "empty", key: "empty" });
-  if (
-    session.providerSwitchAwaitsWorktree &&
-    (session.rail === FAVORITES_SECTION_KEY || session.rail === session.providerInstanceId)
-  ) {
-    const text = resolve(msg("Switch providers once the worktree is set up."));
-    items.splice(searching ? 0 : 1, 0, { kind: "notice", key: "notice:switch", text });
-  }
+    return [...items, { kind: "empty", key: "empty" }];
   return items;
 }
 
@@ -1263,9 +1252,7 @@ function ThreadSettingsMainContent(props: {
     }
     if (item.kind === "noModel") return <NoModelRow choice={item.choice} />;
     if (item.kind === "notice") {
-      // Under the heading it lines up with the model names; below the list it stays inset.
-      const position = item.key === "notice:switch" ? "mx-[20px] mb-[6px]" : "mx-8 mt-2";
-      return <Text className={`${position} text-xs text-foreground-muted`}>{item.text}</Text>;
+      return <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
     }
     if (item.kind === "empty") {
       return (
@@ -1439,11 +1426,6 @@ export function ExistingThreadSettingsRouteScreen({
       projectId={selectedThread.projectId}
       cwd={selectedThreadCwd}
       {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
-      providerSwitchAwaitsWorktree={
-        threadProviderSwitchAwaitsWorktree(structure?.projection) &&
-        buildModelOptions(serverConfig, modelSelection, undefined, selectedThread.projectId)
-          .length > modelOptions.length
-      }
       providerGroups={groupByProvider(modelOptions)}
       selectedModel={modelSelection}
       prompt={prompt}
