@@ -2,6 +2,7 @@ package expo.modules.t3websocket
 
 import java.util.concurrent.TimeUnit
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -20,12 +21,23 @@ private const val MAX_REASON_BYTES = 123
 /** Whether a close frame can carry this code. OkHttp throws for the others. */
 private fun isSendable(code: Int) = code in 1000..1003 || code in 1007..1014 || code in 3000..4999
 
+// OkHttp normalizes wss to https. Look up only this destination, including the linked path,
+// on each handshake so a refreshed WebView session is used without caching it here.
+internal fun HttpUrl.isSkofoGateway() = isHttps && host == "t3.skofo.ca" && port == 443
+
+internal fun Request.withGatewaySession(readCookie: (String) -> String?): Request {
+  if (!url.isSkofoGateway() || header("Cookie") != null) return this
+  val cookie = readCookie(url.toString())?.takeIf { it.isNotBlank() } ?: return this
+  return newBuilder().header("Cookie", cookie).build()
+}
+
 /**
  * The app's sockets, over OkHttp, which offers permessage-deflate on every handshake. Each socket
  * ends with exactly one "close" event, as in the iOS module.
  */
 internal class Sockets(
   handshakeTimeoutMs: Long = HANDSHAKE_TIMEOUT_MS,
+  private val readCookie: (String) -> String? = { null },
   /** Runs under the lock, so that no event is on its way once [destroy] returns. */
   private val emit: (event: String, body: Map<String, Any?>) -> Unit
 ) {
@@ -51,6 +63,13 @@ internal class Sockets(
     .callTimeout(handshakeTimeoutMs, TimeUnit.MILLISECONDS)
     .build()
 
+  // Run WebView access on the OkHttp worker. A portal redirect must never carry a manually
+  // supplied Cookie header to a different origin.
+  private val gatewayClient = client.newBuilder()
+    .followRedirects(false)
+    .addInterceptor { chain -> chain.proceed(chain.request().withGatewaySession(readCookie)) }
+    .build()
+
   fun connect(url: String, protocols: List<String>, headers: Map<String, String>): Int {
     val request = Request.Builder().url(url).apply {
       if (protocols.isNotEmpty()) header("Sec-WebSocket-Protocol", protocols.joinToString(", "))
@@ -61,7 +80,8 @@ internal class Sockets(
       if (destroyed) return id
       val connection = Connection()
       connections[id] = connection
-      connection.socket = client.newWebSocket(request, Listener(id))
+      val transport = if (request.url.isSkofoGateway()) gatewayClient else client
+      connection.socket = transport.newWebSocket(request, Listener(id))
       id
     }
   }

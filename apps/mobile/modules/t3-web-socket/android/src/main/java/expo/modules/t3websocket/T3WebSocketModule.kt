@@ -1,5 +1,6 @@
 package expo.modules.t3websocket
 
+import android.webkit.CookieManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import okhttp3.OkHttpClient
@@ -9,7 +10,9 @@ import okhttp3.OkHttpClient
  * every address it dials, which loads WebView first, and cannot cancel a socket that is connecting.
  */
 class T3WebSocketModule : Module() {
-  private val sockets = Sockets { event, body -> sendEvent(event, body) }
+  private val sockets = Sockets(
+    readCookie = { url -> CookieManager.getInstance().getCookie(url) }
+  ) { event, body -> sendEvent(event, body) }
 
   override fun definition() = ModuleDefinition {
     Name("T3WebSocket")
