@@ -362,6 +362,7 @@ import {
   type ForkLatest,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { AttachmentAddition } from "@t3tools/client-runtime/state/attachments";
+import { hasNewApproval } from "@t3tools/client-runtime/state/thread-requests";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
   providerSkillHasFile,
@@ -1797,11 +1798,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const addComposerFilesToDraft = (
     files: ComposerFileAttachment[],
-    options?: { readonly allowDuplicates?: boolean; readonly addition?: AttachmentAddition },
+    options?: {
+      readonly allowDuplicates?: boolean;
+      readonly addition?: AttachmentAddition;
+      readonly appendReference?: boolean;
+    },
   ) =>
     addComposerDraftFiles(attachmentDraftTarget, files, {
       ...options,
-      appendReference: questionAttachmentTarget === null,
+      appendReference: options?.appendReference ?? questionAttachmentTarget === null,
     });
 
   const removeComposerImageFromDraft = (imageId: string) => {
@@ -2435,7 +2440,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !canOperateThread ||
     environmentUnavailable !== null ||
     projectSelectionRequired ||
-    isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const openDraftRoute = () =>
@@ -3058,7 +3062,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
-      options?: { readonly afterDictation?: boolean },
+      options?: {
+        readonly afterDictation?: boolean;
+        readonly approvalsAtSend?: ReadonlyArray<PendingApproval>;
+      },
     ) => void
   >(() => {});
   const turnActive = phase === "running" || phase === "connecting";
@@ -3091,6 +3098,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submissionIntent?: ComposerSubmissionIntent,
     options?: {
       readonly afterDictation?: boolean;
+      readonly approvalsAtSend?: ReadonlyArray<PendingApproval>;
       readonly fromShortcut?: boolean;
       readonly ctrlEnter?: boolean;
       readonly sendsQueuedMessage?: boolean;
@@ -3117,12 +3125,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       const capturedSendContext =
         capturedDetachedSend !== null ? (composerRef.current?.getSendContext() ?? null) : null;
       const capturedSubmissionTarget = submissionTarget;
+      // The typing guard may still hide an approval, which the user has not seen.
+      const approvalsAtSend = pendingApprovals.filter(
+        (approval) => !heldRequestIds.has(approval.requestId),
+      );
       submitAfterDictation((transcribedText) => {
         if (composerAttachmentCancelGeneration(queuedOwnerKey) !== cancelGeneration) return;
         const stillLive =
           composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;
         if (stillLive) {
-          submitComposerRef.current(dispatchMode, sendIntent, { afterDictation: true });
+          submitComposerRef.current(dispatchMode, sendIntent, {
+            afterDictation: true,
+            approvalsAtSend,
+          });
           return;
         }
         if (!capturedDetachedSend || !capturedSendContext) return;
@@ -3184,6 +3199,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     if (composerSendHeld) {
       event?.preventDefault();
+      return false;
+    }
+    if (
+      options?.approvalsAtSend &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      hasNewApproval(options.approvalsAtSend, pendingApprovals)
+    ) {
+      // Show the approval that held the draft, even if the typing guard still hides it.
+      onTypingGuardSend();
       return false;
     }
     // Sending now would leave a still-compressing image out of the answer, so wait for it.
@@ -4227,7 +4252,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!paste.text) return true;
     }
     const remaining = importPastedComposerText(
-      { ...clipboard, text: paste.text },
+      {
+        ...clipboard,
+        // A removed key line can take a file's chip with it, and only question answers keep files without one.
+        text: questionAttachmentTarget
+          ? paste.text
+          : ensureInlineContextReferences(
+              paste.text,
+              clipboard.context?.records.filter((record) => record.kind === "file") ?? [],
+            ),
+      },
       importContextFragment,
     );
     if (selection && (remaining || selection.start !== selection.end)) {
@@ -5705,7 +5739,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     isPreparingWorktree={isPreparingWorktree}
                     hasSendableContent={hasMessageToSend || voiceInputActive}
                     canResume={showResumeAction}
-                    preserveComposerFocusOnPointerDown={isMobileViewport}
+                    // Blurring on press would release held approvals before the click reads them.
+                    preserveComposerFocusOnPointerDown={
+                      isMobileViewport || (voiceInputActive && heldRequestIds.size > 0)
+                    }
                     isEditingQueuedMessage={isEditingQueuedMessage}
                     onSubmitMessage={handleSubmitMessageStable}
                     onResume={onResume}

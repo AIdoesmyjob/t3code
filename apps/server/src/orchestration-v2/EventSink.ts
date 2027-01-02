@@ -267,7 +267,7 @@ export interface EventSinkV2Shape {
       readonly receipt: CommandReceiptStore.CommandReceiptV2;
       readonly storedEvents: ReadonlyArray<OrchestrationV2StoredEvent>;
       readonly committed: boolean;
-      readonly cancelledEffectCount: number;
+      readonly cancelledEffectIds: ReadonlyArray<string>;
     },
     EventSinkV2Error
   >;
@@ -607,6 +607,22 @@ const layerBase: Layer.Layer<
       Effect.fnUntraced(function* (events: ReadonlyArray<OrchestrationV2DomainEvent>) {
         const staleRequests = new Set<RuntimeRequestId>();
         const staleNodes = new Set<NodeId>();
+        // A live adapter can send the node and card separately, after the request
+        // cancellation lost a race to an answer. Turn-end batches are checked below.
+        const single = events.length === 1 ? events[0] : undefined;
+        if (single?.type === "node.updated" || single?.type === "turn-item.updated") {
+          const requestId =
+            single.type === "node.updated" && single.payload.kind === "user_input_request"
+              ? single.payload.runtimeRequestId
+              : single.type === "turn-item.updated" && single.payload.type === "user_input_request"
+                ? single.payload.requestId
+                : null;
+          if (requestId !== null && single.payload.status === "cancelled") {
+            const request = yield* projectionStore.getRuntimeRequest(single.threadId, requestId);
+            if (request?.status === "resolved") return [];
+          }
+          return events;
+        }
         for (const event of events) {
           if (event.type !== "runtime-request.updated" || event.payload.status !== "cancelled")
             continue;
@@ -1111,6 +1127,7 @@ const layerBase: Layer.Layer<
         input.events.length === 1 &&
         input.effects.length === 0 &&
         input.onlyIf === undefined &&
+        !(input.guardPendingRequestCancellations && event.type === "node.updated") &&
         input.replaceProviderSessionSequences === undefined &&
         input.commandId === undefined &&
         input.unlessNativeThreadOwned === undefined &&
@@ -1199,7 +1216,7 @@ const layerBase: Layer.Layer<
           if (imported?.nativeThreadRef != null) {
             const owners = yield* sql`
               SELECT 1
-              FROM orchestration_v2_projection_provider_threads
+              FROM orchestration_v2_projection_provider_threads AS owner
               WHERE driver = ${imported.driver}
                 AND provider_instance_id = ${imported.providerInstanceId}
                 AND thread_id IS NOT ${imported.appThreadId}
@@ -1208,6 +1225,20 @@ const layerBase: Layer.Layer<
                     WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId')
                   END
                 ) = ${imported.nativeThreadRef.nativeId}
+                -- An individually deleted thread still owns its session. After project removal
+                -- a new import can claim it once the old provider has finished detaching.
+                AND NOT EXISTS (
+                  SELECT 1 FROM orchestration_v2_projection_threads AS thread
+                  JOIN projection_projects AS project ON project.project_id = thread.project_id
+                  WHERE thread.thread_id = owner.thread_id
+                    AND thread.deleted_at IS NOT NULL AND project.deleted_at IS NOT NULL
+                    AND NOT EXISTS (
+                      SELECT 1 FROM orchestration_v2_effect_outbox AS job
+                      WHERE job.thread_id = thread.thread_id
+                        AND job.effect_type = 'provider-session.detach'
+                        AND job.status IN ('pending', 'running')
+                    )
+                )
               LIMIT 1
             `;
             if (owners.length > 0) return { committed: [], outcomes: [] };
@@ -1718,7 +1749,7 @@ const layerBase: Layer.Layer<
               receipt: { ...reserved, resultSequence: storedEvents.at(-1)!.sequence },
               storedEvents,
               committed: true,
-              cancelledEffectCount: 0,
+              cancelledEffectIds: [],
             };
           }
           const existing = yield* sql
@@ -1728,7 +1759,7 @@ const layerBase: Layer.Layer<
             receipt: existing.receipt,
             storedEvents: existing.storedEvents,
             committed: false,
-            cancelledEffectCount: 0,
+            cancelledEffectIds: [],
           };
         }
       }
@@ -1880,7 +1911,7 @@ const layerBase: Layer.Layer<
         receipt: result.receipt,
         storedEvents: result.storedEvents,
         committed: result.committed,
-        cancelledEffectCount: result.cancelledEffectIds.length,
+        cancelledEffectIds: result.cancelledEffectIds,
       };
     });
 
