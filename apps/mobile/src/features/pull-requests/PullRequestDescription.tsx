@@ -50,12 +50,7 @@ export function PullRequestDescription(props: {
     const resolveUrl = (url: string) => resolvePullRequestMediaUrl(url, changeRequest);
     const content = pullRequestDescriptionContent(
       document,
-      splitPullRequestBody(
-        props.markdown,
-        markdownReferenceDefinitions,
-        resolveUrl,
-        mediaContext?.host,
-      ),
+      splitPullRequestBody(props.markdown, markdownReferenceDefinitions, resolveUrl),
       messages,
       resolveUrl,
     );
@@ -63,7 +58,7 @@ export function PullRequestDescription(props: {
       ...content,
       attachments: content.attachments.filter((attachment) => !isBotBadgeImage(attachment.uri)),
     };
-  }, [props.markdown, messages, changeRequest, mediaContext?.host]);
+  }, [props.markdown, messages, changeRequest]);
   const gallery: FilePreviewItem[] = content.attachments
     .filter((attachment) => attachment.kind === "image")
     .map((attachment) => {
