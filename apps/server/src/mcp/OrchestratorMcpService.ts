@@ -4478,8 +4478,15 @@ const make = Effect.gen(function* () {
                     ),
                   );
               }
-              const projection = yield* loadThreadRecords(threadId, ["runs"]);
-              const run = projection.runs.at(-1);
+              // Later messages can queue other runs, or restart this one as their own.
+              const projection = yield* loadThreadRecords(
+                threadId,
+                ["runs"],
+                initialMessage === undefined
+                  ? { runIds: [] }
+                  : { runForMessageId: initialMessage.messageId },
+              );
+              const run = projection.runs[0];
               yield* threadManagement
                 .dispatch({
                   type: "thread.created.record",
