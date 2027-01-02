@@ -1,7 +1,3 @@
-import {
-  NO_FILES_VIEWED_READS,
-  recordFilesViewedRead,
-} from "@t3tools/client-runtime/pull-request-files-viewed";
 import { errorDisplayMessage, gitCommandErrorDetail } from "@t3tools/client-runtime/errors";
 import {
   createIssueEnvironmentAtoms,
@@ -78,7 +74,7 @@ export const pullRequestListStatsFamily = Atom.family((_environmentId: string) =
 
 /** Completed host reads of each pull request's viewed files; a cached answer is not one. */
 export const filesViewedReadsFamily = Atom.family((_key: string) =>
-  Atom.make(NO_FILES_VIEWED_READS).pipe(Atom.setIdleTTL(5 * 60_000)),
+  Atom.make(0).pipe(Atom.setIdleTTL(5 * 60_000)),
 );
 
 // Spelled field by field so the key does not depend on the order a caller built the reference in.
@@ -152,11 +148,9 @@ export const pullRequests = createPullRequestEnvironmentAtoms(connectionAtomRunt
         registry.refresh(pullRequests.filesViewed(target));
       }
     }),
-  filesViewed: (target, value, registry) =>
+  filesViewed: (target, _value, registry) =>
     Effect.sync(() =>
-      registry.update(filesViewedReadsFamily(filesViewedReadsKey(target)), (reads) =>
-        recordFilesViewedRead(reads, value),
-      ),
+      registry.update(filesViewedReadsFamily(filesViewedReadsKey(target)), (reads) => reads + 1),
     ),
   list: (target, value, registry) =>
     Effect.sync(() => {

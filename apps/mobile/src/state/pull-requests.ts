@@ -1,8 +1,4 @@
 import {
-  NO_FILES_VIEWED_READS,
-  recordFilesViewedRead,
-} from "@t3tools/client-runtime/pull-request-files-viewed";
-import {
   createPullRequestEnvironmentAtoms,
   editHeldPullRequestListEntries,
   createPullRequestStackAtomFamily,
@@ -66,7 +62,7 @@ export const filesViewedReadsKey = (target: {
 
 /** Completed server reads of each viewed-files query; unchanged answers are structurally shared. */
 export const filesViewedReadsFamily = Atom.family((_key: string) =>
-  Atom.make(NO_FILES_VIEWED_READS).pipe(Atom.setIdleTTL(5 * 60_000)),
+  Atom.make(0).pipe(Atom.setIdleTTL(5 * 60_000)),
 );
 
 export const composerPullRequests = createPullRequestEnvironmentAtoms(connectionAtomRuntime, {
@@ -128,11 +124,9 @@ export const composerPullRequests = createPullRequestEnvironmentAtoms(connection
       if (Option.isSome(previous) && previous.value.headSha !== value.headSha)
         registry.refresh(composerPullRequests.filesViewed(target));
     }),
-  filesViewed: (target, value, registry) =>
+  filesViewed: (target, _value, registry) =>
     Effect.sync(() =>
-      registry.update(filesViewedReadsFamily(filesViewedReadsKey(target)), (reads) =>
-        recordFilesViewedRead(reads, value),
-      ),
+      registry.update(filesViewedReadsFamily(filesViewedReadsKey(target)), (reads) => reads + 1),
     ),
   list: (target, value, registry) =>
     Effect.sync(() => {
